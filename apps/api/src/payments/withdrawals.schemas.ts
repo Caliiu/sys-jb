@@ -7,7 +7,8 @@ import {
   isValidBrPhone,
 } from '@sysjb/contracts';
 import { z } from 'zod';
-import { checkPeriod } from '../admin/admin.schemas.js';
+import { checkPeriod, regionFilterSchema } from '../admin/admin.schemas.js';
+import { walletSearchSchema } from './payments.schemas.js';
 
 const EMAIL = /^[^\s@<>"'`]+@[^\s@<>"'`]+\.[^\s@<>"'`]+$/;
 const RANDOM_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -69,7 +70,10 @@ export const resolveWithdrawalSchema = z.strictObject({
   paid: z.boolean({ error: 'Informe se o saque foi pago.' }),
 });
 
-/** Limites de saque da banca. O banco confere de novo (mínimo ≤ máximo, automático ≤ máximo). */
+/**
+ * Limites de saque e taxa do gateway (paga pela banca, nunca descontada do cliente). O banco confere de novo (mínimo ≤
+ * máximo, automático ≤ máximo, faixas da taxa). Taxa omitida = mantém a atual (tela que ainda não tem os campos).
+ */
 export const withdrawalSettingsSchema = z
   .strictObject({
     enabled: z.boolean({ error: 'Informe se os saques ficam ligados.' }),
@@ -77,6 +81,18 @@ export const withdrawalSettingsSchema = z
     maxCents: z.number().int().min(WITHDRAWAL_LIMITS.minCents).max(WITHDRAWAL_LIMITS.maxCents),
     dailyCount: z.number().int().min(1).max(WITHDRAWAL_LIMITS.maxDailyCount),
     autoLimitCents: z.number().int().min(0).max(WITHDRAWAL_LIMITS.maxCents),
+    feeFixedCents: z
+      .number({ error: 'Taxa fixa inválida.' })
+      .int('Taxa fixa inválida.')
+      .min(0, 'A taxa fixa não pode ser negativa.')
+      .max(WITHDRAWAL_LIMITS.maxFeeFixedCents, 'Taxa fixa de até R$ 1.000,00.')
+      .optional(),
+    feePercentBps: z
+      .number({ error: 'Taxa percentual inválida.' })
+      .int('Taxa percentual inválida.')
+      .min(0, 'A taxa percentual não pode ser negativa.')
+      .max(WITHDRAWAL_LIMITS.maxFeePercentBps, 'Taxa percentual de até 100%.')
+      .optional(),
   })
   .superRefine((input, ctx) => {
     if (input.minCents > input.maxCents) {
@@ -101,7 +117,10 @@ export const listWithdrawalsQuerySchema = z
     pageSize: z.coerce.number().int().min(1).max(100).default(25),
     userId: z.uuid({ error: 'userId deve ser um UUID.' }).optional(),
     promoterId: z.uuid({ error: 'promoterId deve ser um UUID.' }).optional(),
+    region: regionFilterSchema,
     status: z.enum(WITHDRAWAL_STATUSES, { error: 'Situação inválida.' }).optional(),
+    search: walletSearchSchema,
   })
+
   .superRefine((query, ctx) => checkPeriod(query, ctx, OPERATION_SUMMARY_MAX_DAYS));
 export type ListWithdrawalsQuery = z.output<typeof listWithdrawalsQuerySchema>;

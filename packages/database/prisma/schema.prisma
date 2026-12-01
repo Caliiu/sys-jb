@@ -49,6 +49,7 @@ model Tenant {
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   users                User[]
+  unitRegions          UnitRegion[]
   wallets              Wallet[]
   sessions             Session[]
   loginFailures        LoginFailure[]
@@ -81,8 +82,21 @@ model Tenant {
   pixWithdrawals       PixWithdrawal[]
   casinoCommissions    CasinoCommissionPayout[]
   depositBonuses       DepositBonus[]
+  caixaQuotes          CaixaQuote[]
+  caixaResults         CaixaResult[]
+  caixaCancellations   CaixaContestCancellation[]
 
   @@map("tenants")
+}
+
+model UnitRegion {
+  tenantId String @map("tenant_id") @db.Uuid
+  name     String
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, name])
+  @@map("unit_regions")
 }
 
 model User {
@@ -109,7 +123,7 @@ model User {
   // Promotor que indicou este usuário (pelo link de convite, só no cadastro). Nunca muda depois.
   referredByUserId      String?    @map("referred_by_user_id") @db.Uuid
   // Configurações da unidade (só operadores alteram). Ver migration quote_tables_unit_settings.
-  // UF da unidade (sigla, ex.: SP). Null = não informada.
+  // Nome da região da unidade. Cadastros existentes podem ter uma sigla de UF.
   region                String?
   // Comissão da unidade sobre as próprias apostas (centésimos de %, 0 a 10000). 0 = sem comissão.
   unitCommissionBps     Int        @default(dbgenerated("0")) @map("unit_commission_bps")
@@ -224,16 +238,17 @@ model Operator {
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tenant              Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant              Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   sessions            OperatorSession[]
   auditLogs           AuditLog[]
   walletEntries       WalletEntry[]
   commissionClosings  CommissionClosing[]
   paymentGateways     PaymentGateway[]
-  reviewedDeposits    PixDeposit[]             @relation("PixDepositReviewer")
-  reviewedWithdrawals PixWithdrawal[]          @relation("PixWithdrawalReviewer")
-  resolvedWithdrawals PixWithdrawal[]          @relation("PixWithdrawalResolver")
+  reviewedDeposits    PixDeposit[]               @relation("PixDepositReviewer")
+  reviewedWithdrawals PixWithdrawal[]            @relation("PixWithdrawalReviewer")
+  resolvedWithdrawals PixWithdrawal[]            @relation("PixWithdrawalResolver")
   casinoCommissions   CasinoCommissionPayout[]
+  caixaCancellations  CaixaContestCancellation[]
 
   @@unique([tenantId, id])
   @@map("operators")
@@ -362,6 +377,7 @@ model FazendinhaBetNumber {
 // negativos = débito. O banco exige, ao fim de cada transação, saldo = soma das movimentações.
 // Tipos: FAZENDINHA_BET (função fazendinha_debit), MANUAL_ADJUSTMENT (função wallet_manual_adjust, com
 // motivo), OPERATOR_CREDIT (crédito pelo painel, função wallet_operator_credit, com operador e motivo),
+// OPERATOR_DEBIT (débito pelo painel, função wallet_operator_debit, com operador e motivo; a bolsa nunca fica negativa),
 // OPENING_BALANCE (saldos anteriores ao registro, criados pelas migrations).
 model WalletEntry {
   id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -376,9 +392,9 @@ model WalletEntry {
   prizesGamesDelta         BigInt   @default(0) @map("prizes_games_delta")
   // Motivo (obrigatório no ajuste manual e no crédito pelo painel).
   note                     String?
-  // Operador que creditou pelo painel (OPERATOR_CREDIT).
+  // Operador que creditou ou debitou pelo painel (OPERATOR_CREDIT, OPERATOR_DEBIT).
   operatorId               String?  @map("operator_id") @db.Uuid
-  // Chave do crédito pelo painel: repetir a mesma chave não credita de novo.
+  // Chave do crédito/débito pelo painel: repetir a mesma chave não lança de novo.
   idempotencyKey           String?  @map("idempotency_key") @db.Uuid
   // Pagamento de comissão do fechamento mensal (COMMISSION).
   commissionPayoutId       String?  @map("commission_payout_id") @db.Uuid
@@ -428,6 +444,7 @@ model WalletEntry {
   @@unique([tenantId, casinoCommissionPayoutId])
   @@unique([tenantId, depositBonusId])
   @@index([tenantId, userId, createdAt(sort: Desc)])
+  @@index([tenantId, kind, createdAt])
   @@map("wallet_entries")
 }
 
@@ -446,6 +463,9 @@ model TenantSettings {
   withdrawalMaxCents       Int      @default(dbgenerated("500000")) @map("withdrawal_max_cents")
   withdrawalDailyCount     Int      @default(dbgenerated("3")) @map("withdrawal_daily_count")
   withdrawalAutoLimitCents Int      @default(dbgenerated("20000")) @map("withdrawal_auto_limit_cents")
+  // Taxa de saque cobrada pelo gateway, paga pela banca: fixa (centavos) + percentual (centésimos de %). 0 = sem taxa.
+  withdrawalFeeFixedCents  Int      @default(dbgenerated("0")) @map("withdrawal_fee_fixed_cents")
+  withdrawalFeePercentBps  Int      @default(dbgenerated("0")) @map("withdrawal_fee_percent_bps")
   // Bônus de recarga de Loterias (Configurações > Personalização > Bônus): % (centésimos) e teto (centavos)
   // de cada regra, e a recarga mínima para ganhar. Gravados só por deposit_bonus_settings_save (Gerente).
   depositBonusMinCents     Int      @default(dbgenerated("1000")) @map("deposit_bonus_min_cents")
@@ -584,6 +604,7 @@ model QuoteTable {
   tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   traditionalQuotes TraditionalQuote[]
   fazendinhaQuotes  FazendinhaQuote[]
+  caixaQuotes       CaixaQuote[]
   users             User[]
 
   @@unique([tenantId, id])
@@ -623,6 +644,22 @@ model FazendinhaQuote {
   @@map("fazendinha_quotes")
 }
 
+// Cotação da Quininha, Seninha e Super15 por tabela: prêmio para cada R$ 1,00 por código da tabela de pagamentos
+// (QUI12 = Quininha com 12 dezenas). Sem linha = padrão (@sysjb/contracts, CAIXA_QUOTE_CODES). 0 = não vende.
+model CaixaQuote {
+  tenantId     String   @map("tenant_id") @db.Uuid
+  quoteTableId String   @map("quote_table_id") @db.Uuid
+  code         String
+  prizeCents   Int      @map("prize_cents")
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  quoteTable QuoteTable @relation(fields: [tenantId, quoteTableId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, quoteTableId, code])
+  @@map("caixa_quotes")
+}
+
 // Pule de loteria (Tradicional): uma extração de uma compra. Criado pela API junto com os itens e o débito
 // (função lottery_debit); um trigger adiado recusa o commit de pule sem débito. Somente inclusão.
 model LotteryTicket {
@@ -643,8 +680,11 @@ model LotteryTicket {
   totalCents  BigInt    @map("total_cents")
   // Rótulo dos valores da tabela de cotação do comprador na compra (centena/1/milhar, ex.: 800/1/8000), não o nome.
   quoteTable  String    @map("quote_table")
-  // Jogo: tradicional (1/7) ou tradicional_10 (1/10). Define colocações e sorteios aceitos; nunca muda.
+  // Jogo: tradicional (1/7) ou tradicional_10 (1/10), que valem nos sorteios do cadastro; ou quininha, seninha e
+  // super15, que valem num concurso da Caixa (contest). Nunca muda.
   game        String    @default("tradicional")
+  // Concurso da Caixa (só nos jogos da Caixa): a aposta vale por ele, mesmo se a Caixa adiar a data.
+  contest     Int?
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   // Cancelado pelo jogador antes do horário limite (função lottery_cancel): aposta devolvida e comissão estornada.
   canceledAt  DateTime? @map("canceled_at") @db.Timestamptz(3)
@@ -657,10 +697,11 @@ model LotteryTicket {
   settlement     PuleSettlement?
 
   @@unique([tenantId, id])
-  @@unique([tenantId, userId, purchaseKey, lottery, drawHour])
+  @@unique([tenantId, userId, purchaseKey, drawDate, lottery, drawHour], map: "lottery_tickets_tenant_id_user_id_purchase_key_lottery_draw_key")
   @@index([tenantId, userId, createdAt(sort: Desc)])
   @@index([tenantId, createdAt])
   @@index([tenantId, lottery, drawHour, drawDate])
+  @@index([tenantId, game, contest])
   @@map("lottery_tickets")
 }
 
@@ -670,6 +711,7 @@ model LotteryTicketItem {
   tenantId           String   @map("tenant_id") @db.Uuid
   ticketId           String   @map("ticket_id") @db.Uuid
   position           Int      @db.SmallInt
+  parentPosition     Int?     @map("parent_position") @db.SmallInt
   modality           String
   placement          String
   guesses            String[]
@@ -686,6 +728,8 @@ model LotteryTicketItem {
 
   tenant Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   ticket LotteryTicket @relation(fields: [tenantId, ticketId], references: [tenantId, id], onDelete: Restrict)
+  parent LotteryTicketItem? @relation("TicketItemValendos", fields: [ticketId, parentPosition], references: [ticketId, position], onDelete: NoAction, onUpdate: Restrict, map: "lottery_ticket_items_valendo_parent_fkey")
+  valendos LotteryTicketItem[] @relation("TicketItemValendos")
 
   @@unique([ticketId, position])
   @@index([tenantId, ticketId])
@@ -819,6 +863,7 @@ model PulePrize {
   @@unique([tenantId, game, puleNumber])
   @@index([tenantId, drawDate])
   @@index([tenantId, userId, drawDate])
+  @@index([tenantId, settledAt])
   @@map("pule_prizes")
 }
 
@@ -835,7 +880,9 @@ model PuleSettlement {
   lotteryTicketId   String?  @map("lottery_ticket_id") @db.Uuid
   fazendinhaBetId   String?  @map("fazendinha_bet_id") @db.Uuid
   drawDate          DateTime @map("draw_date") @db.Date
-  resultId          String   @map("result_id") @db.Uuid
+  // Resultado conferido: o da extração (Loterias e Fazendinha) ou o do concurso (jogos da Caixa); exatamente um.
+  resultId          String?  @map("result_id") @db.Uuid
+  caixaResultId     String?  @map("caixa_result_id") @db.Uuid
   settledRevision   Int      @map("settled_revision")
   prizeCents        BigInt   @map("prize_cents")
   settledAt         DateTime @default(now()) @map("settled_at") @db.Timestamptz(3)
@@ -848,13 +895,15 @@ model PuleSettlement {
   user          User           @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict)
   lotteryTicket LotteryTicket? @relation(fields: [tenantId, lotteryTicketId], references: [tenantId, id], onDelete: Restrict)
   fazendinhaBet FazendinhaBet? @relation(fields: [tenantId, fazendinhaBetId], references: [tenantId, id], onDelete: Restrict)
-  result        LotteryResult  @relation(fields: [resultId], references: [id], onDelete: Restrict)
+  result        LotteryResult? @relation(fields: [resultId], references: [id], onDelete: Restrict)
+  caixaResult   CaixaResult?   @relation(fields: [caixaResultId], references: [id], onDelete: Restrict)
 
   @@unique([tenantId, game, puleNumber])
   @@unique([tenantId, lotteryTicketId])
   @@unique([tenantId, fazendinhaBetId])
   @@index([tenantId, drawDate])
   @@index([resultId])
+  @@index([caixaResultId])
   @@map("pule_settlements")
 }
 
@@ -958,6 +1007,82 @@ model LotteryResultRevision {
 
   @@unique([resultId, revision])
   @@map("lottery_result_revisions")
+}
+
+// Próximo concurso de cada jogo da Caixa (numeroConcursoProximo / dataProximoConcurso da API da Caixa), global (sem
+// banca). Atualizado pela sincronização da API; a venda decide o concurso por aqui (nunca por calendário fixo).
+model CaixaSchedule {
+  // quininha, seninha ou super15.
+  game        String   @id
+  nextContest Int      @map("next_contest")
+  nextDate    DateTime @map("next_date") @db.Date
+  syncedAt    DateTime @default(now()) @map("synced_at") @db.Timestamptz(3)
+
+  @@map("caixa_schedules")
+}
+
+// Resultado de um concurso da Caixa (dezenas sorteadas). Oficial (tenant_id null: API da Caixa ou a reserva) vale para
+// todas as bancas; manual (tenant_id preenchido, lançado no painel quando as APIs falham) só para a banca que lançou e
+// só enquanto não houver o oficial (que o substitui ao chegar). Um oficial por jogo + concurso e um manual por banca
+// (índices parciais na migration caixa_games). Gravado só pelas funções caixa_result_store / caixa_result_manual; a
+// troca por dezenas diferentes guarda a versão anterior em caixa_result_revisions (trigger).
+model CaixaResult {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String?  @map("tenant_id") @db.Uuid
+  game       String
+  contest    Int
+  drawDate   DateTime @map("draw_date") @db.Date
+  // Dezenas em ordem crescente, 2 dígitos.
+  numbers    String[]
+  // CAIXA, RESERVA ou MANUAL: por onde chegou a versão atual.
+  source     String
+  revision   Int      @default(1)
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  tenant      Tenant?               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  revisions   CaixaResultRevision[]
+  settlements PuleSettlement[]
+
+  @@index([game, contest])
+  @@index([game, drawDate(sort: Desc)])
+  @@map("caixa_results")
+}
+
+// Versão substituída de um resultado da Caixa (somente inclusão, gravada pelo trigger do banco).
+model CaixaResultRevision {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  resultId   String   @map("result_id") @db.Uuid
+  revision   Int
+  numbers    String[]
+  source     String
+  receivedAt DateTime @map("received_at") @db.Timestamptz(3)
+  replacedAt DateTime @default(now()) @map("replaced_at") @db.Timestamptz(3)
+
+  result CaixaResult @relation(fields: [resultId], references: [id], onDelete: Restrict)
+
+  @@unique([resultId, revision])
+  @@map("caixa_result_revisions")
+}
+
+// Concurso da Caixa cancelado de vez, pelo painel da banca (função caixa_contest_cancel): as apostas dos pules do
+// concurso foram devolvidas e a venda dele fica fechada. Um por banca, jogo e concurso. Somente inclusão.
+model CaixaContestCancellation {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  game          String
+  contest       Int
+  operatorId    String   @map("operator_id") @db.Uuid
+  reason        String
+  refundedCount Int      @map("refunded_count")
+  refundedCents BigInt   @map("refunded_cents")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  operator Operator @relation(fields: [tenantId, operatorId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, game, contest])
+  @@map("caixa_contest_cancellations")
 }
 
 // Atrasados de grupo na cabeça (API de atrasados da Loteria Integrada): cache por loteria/extração do provedor,
@@ -1145,6 +1270,8 @@ model PixWithdrawal {
   // Clique duplo / reenvio da tela: a mesma chave devolve o mesmo saque.
   idempotencyKey        String    @map("idempotency_key") @db.Uuid
   amountCents           BigInt    @map("amount_cents")
+  // Taxa do gateway paga pela banca (retrato da configuração no pedido); nunca descontada do cliente.
+  feeCents              BigInt    @default(dbgenerated("0")) @map("fee_cents")
   // De onde saiu (reservado na solicitação): prêmios das loterias e prêmios de games (cassino).
   fromPrizesJbCents     BigInt    @map("from_prizes_jb_cents")
   fromPrizesGamesCents  BigInt    @map("from_prizes_games_cents")

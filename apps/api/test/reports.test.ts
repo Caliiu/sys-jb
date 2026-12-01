@@ -280,8 +280,9 @@ describe('GET /v1/me/reports/lottery-movement (Movimento loterias)', () => {
       const session = await loginOperator(app, 'aurora');
       const list = (await session.http.get('/v1/admin/draws')).body as AdminDrawsResponse;
       const current = list.draws.find((d) => d.name === draw.name)!;
-      const { id: _id, hour: _hour, ...save } = current;
-      expect((await session.http.put(`/v1/admin/draws/${current.id}`, { ...save, code: 'NOVO23' })).status).toBe(200);
+      const { id: _id, hour: _hour, hasBets: _hasBets, ...save } = current;
+      const renamed = await session.http.put(`/v1/admin/draws/${current.id}`, { ...save, code: 'NOVO23' });
+      expect(renamed.status, JSON.stringify(renamed.body)).toBe(200);
       expect((await http.get(`/v1/me/reports/lottery-movement?date=${TODAY}`)).body.rows).toEqual([
         { code: 'TREL23', totalCents: 300 },
       ]);

@@ -29,6 +29,7 @@ interface PaymentDetailsProps {
   onRestart: () => void;
   /** Pagamento confirmado: a carteira já com o crédito. */
   onPaid: (wallet: PublicWallet) => void;
+  onReturnToCart?: () => void;
 }
 
 /** Desfecho do depósito para a tela: pago (creditado), em análise (pago por outra conta) ou recusado. */
@@ -96,10 +97,18 @@ function useDepositOutcome(
 }
 
 /** Etapa 2 da recarga: chave Pix (copia e cola), QR Code e tempo para pagar; depois, a confirmação. */
-export default function PaymentDetails({ holderName, holderDocument, charge, onRestart, onPaid }: PaymentDetailsProps) {
+export default function PaymentDetails({
+  holderName, holderDocument, charge, onRestart, onPaid, onReturnToCart,
+}: PaymentDetailsProps) {
   const seconds = useSecondsUntil(charge.expiresAt);
   const expired = seconds === 0;
   const { outcome, bonusCents } = useDepositOutcome(charge.depositId, onPaid);
+  const returnClass = 'mt-4 w-full rounded-xl bg-brand-primary py-3.5 text-[15px] font-bold text-white';
+  const returnButton = onReturnToCart ? (
+    <button type="button" onClick={onReturnToCart} className={returnClass}>Voltar ao carrinho</button>
+  ) : (
+    <Link href={ROUTES.home} className={returnClass}>Voltar ao início</Link>
+  );
 
   if (outcome === 'review' || outcome === 'rejected') {
     return (
@@ -113,12 +122,7 @@ export default function PaymentDetails({ holderName, holderDocument, charge, onR
             ? `Recebemos ${formatBrl(charge.amountCents)}, mas o Pix não saiu de uma conta no seu CPF. O valor fica retido até a banca analisar.`
             : 'O Pix não saiu de uma conta no seu CPF e não foi creditado. Fale com o suporte para a devolução.'}
         </p>
-        <Link
-          href={ROUTES.home}
-          className="mt-4 w-full rounded-xl bg-brand-primary py-3.5 text-[15px] font-bold text-white"
-        >
-          Voltar ao início
-        </Link>
+        {returnButton}
       </section>
     );
   }
@@ -139,12 +143,7 @@ export default function PaymentDetails({ holderName, holderDocument, charge, onR
             </>
           )}
         </p>
-        <Link
-          href={ROUTES.home}
-          className="mt-4 w-full rounded-xl bg-brand-primary py-3.5 text-[15px] font-bold text-white"
-        >
-          Voltar ao início
-        </Link>
+        {returnButton}
         <button type="button" onClick={onRestart} className="text-[14px] font-semibold text-brand-primary">
           Fazer outra recarga
         </button>

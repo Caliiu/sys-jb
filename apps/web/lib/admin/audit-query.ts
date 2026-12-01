@@ -74,6 +74,7 @@ export const AUDIT_ACTION_TONES: Record<AuditAction, AuditTone> = {
   'promoter.update': 'neutral',
   'promoter.disable': 'danger',
   'wallet.credit': 'success',
+  'wallet.debit': 'danger',
   'commission.rate': 'neutral',
   'commission.close': 'success',
   'quote.create': 'success',
@@ -108,6 +109,8 @@ export const AUDIT_ACTION_TONES: Record<AuditAction, AuditTone> = {
   'deposit.bonus.settings': 'neutral',
   'user.unit': 'neutral',
   'gift.milhar.settings': 'neutral',
+  'caixa.result': 'neutral',
+  'caixa.cancel': 'danger',
 };
 
 export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
@@ -118,6 +121,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'promoter.update': 'Comissão alterada',
   'promoter.disable': 'Deixou de ser promotor',
   'wallet.credit': 'Carteira creditada',
+  'wallet.debit': 'Carteira debitada',
   'commission.rate': 'Indique e ganhe alterado',
   'commission.close': 'Comissões do mês fechadas',
   'quote.create': 'Tabela de cotação criada',
@@ -152,6 +156,8 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'deposit.bonus.settings': 'Bônus de recarga alterado',
   'user.unit': 'Configurações da unidade alteradas',
   'gift.milhar.settings': 'Milhar Brinde alterado',
+  'caixa.result': 'Resultado da Caixa lançado',
+  'caixa.cancel': 'Concurso da Caixa cancelado',
 };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -228,7 +234,7 @@ export function describeAuditDetails(entry: AdminAuditEntry): string {
   }
   if (typeof details.amount === 'number') {
     const bucket = details.fields.map((field) => FIELD_LABELS[field] ?? field).join(', ');
-    return `${bucket}: + ${formatBrl(details.amount)}`;
+    return `${bucket}: ${entry.action === 'wallet.debit' ? '−' : '+'} ${formatBrl(details.amount)}`;
   }
   const casino = details.fields.includes('casinoCommissionBps')
     ? `cassino de ${commission(details.casinoFrom)} para ${commission(details.casinoTo)}`

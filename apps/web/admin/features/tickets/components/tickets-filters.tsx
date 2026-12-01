@@ -6,9 +6,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import type { PlayerOption } from '@/app/admin/actions';
-import { DayPicker } from '@/admin/components/day-picker';
+import { type PeriodValue, PeriodPicker } from '@/admin/components/period-picker';
+import { isValidPeriod } from '@/lib/admin/period';
+import { OPERATION_SUMMARY_MAX_DAYS } from '@sysjb/contracts';
 import { PlayerCombobox } from '@/admin/components/player-combobox';
 import { Button } from '@/admin/components/ui/button';
+import { RegionFilter } from '@/admin/components/region-filter';
 import { Label } from '@/admin/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/admin/components/ui/select';
 import { ADMIN_ROUTES } from '@/lib/admin/admin-routes';
@@ -23,6 +26,7 @@ type TicketsFiltersProps = {
   today: string;
   /** null = não deu para carregar (o filtro fica só com "todos"). */
   promoters: AdminPromoterOption[] | null;
+  regions?: string[];
   draws: AdminTicketDrawOption[] | null;
   /** Apostador da URL (nome para o campo). */
   player: PlayerOption | null;
@@ -32,23 +36,33 @@ type TicketsFiltersProps = {
 export const drawOptionLabel = (draw: AdminTicketDrawOption) => `${draw.name} ${draw.drawTime}`;
 
 /** Filtros da tela (na URL): Pesquisar navega para a lista com eles, desde a primeira página. */
-export function TicketsFilters({ query, today, promoters, draws, player: initialPlayer }: TicketsFiltersProps) {
+export function TicketsFilters({ query, today, promoters, regions = [], draws, player: initialPlayer }: TicketsFiltersProps) {
   const router = useRouter();
+  const [region, setRegion] = useState(query.region ?? '');
   // Pesquisa por número (?ticket=): a lista é de todas as datas; escolher um dia volta à lista do dia.
-  const [date, setDate] = useState(query.ticket !== null ? '' : query.date);
+  const [period, setPeriod] = useState<PeriodValue>({ from: query.ticket !== null ? '' : query.date, to: query.to ?? query.date });
+  const [invalidPeriod, setInvalidPeriod] = useState(false);
   const [drawId, setDrawId] = useState(query.drawId || ALL);
   const [promoterId, setPromoterId] = useState(query.promoterId || ALL);
   // Apostador da URL sem o nome (falha ao carregar): continua filtrado.
   const [player, setPlayer] = useState<PlayerOption | null>(
-    initialPlayer ?? (query.userId ? { id: query.userId, displayId: 0, name: 'Apostador filtrado' } : null),
+    initialPlayer ?? (query.userId ? { id: query.userId, displayId: 0, name: 'Unidade filtrada' } : null),
   );
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    const from = period.from || today;
+    const to = period.from ? period.to || from : today;
+    if (!isValidPeriod(`${today}T15:00:00Z`, from, to, OPERATION_SUMMARY_MAX_DAYS)) {
+      setInvalidPeriod(true);
+      return;
+    }
     router.push(
       ticketsHref({
-        date: date || today,
+        date: from,
+        to,
         drawId: drawId === ALL ? '' : drawId,
+        region,
         promoterId: promoterId === ALL ? '' : promoterId,
         userId: player?.id ?? '',
         pageSize: query.pageSize,
@@ -63,8 +77,36 @@ export function TicketsFilters({ query, today, promoters, draws, player: initial
       className="flex flex-col gap-4 rounded-md border p-4 sm:flex-row sm:flex-wrap sm:items-end print:hidden"
     >
       <div className="grid gap-2">
-        <Label htmlFor="tickets-date">Data</Label>
-        <DayPicker id="tickets-date" value={date} today={today} onChange={setDate} placeholder="Todas as datas" />
+        <Label htmlFor="tickets-date">Período</Label>
+        <PeriodPicker id="tickets-date" value={period} today={today} invalid={invalidPeriod} onChange={(value) => {
+          setPeriod(value);
+          setInvalidPeriod(false);
+        }} />
+        {invalidPeriod && <p role="alert">Escolha um período de até {OPERATION_SUMMARY_MAX_DAYS} dias.</p>}
+      </div>
+      <RegionFilter id="tickets-region" regions={regions} value={region} onChange={setRegion} />
+      <div className="grid gap-2">
+        <Label htmlFor="tickets-promoter">Cobradores</Label>
+        <Select value={promoterId} onValueChange={setPromoterId}>
+          <SelectTrigger id="tickets-promoter" className="w-full sm:w-60">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Todos os cobradores</SelectItem>
+            {(promoters ?? []).map((promoter) => (
+              <SelectItem key={promoter.id} value={promoter.id}>
+                {promoter.displayId} · {promoter.name}
+              </SelectItem>
+            ))}
+            {promoterId !== ALL && !promoters?.some((p) => p.id === promoterId) && (
+              <SelectItem value={promoterId}>Cobrador filtrado</SelectItem>
+            )}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="tickets-player">Unidades</Label>
+        <PlayerCombobox id="tickets-player" value={player} onChange={setPlayer} allLabel="Todas as unidades" />
       </div>
       <div className="grid gap-2">
         <Label htmlFor="tickets-draw">Loterias</Label>
@@ -84,29 +126,6 @@ export function TicketsFilters({ query, today, promoters, draws, player: initial
             )}
           </SelectContent>
         </Select>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="tickets-promoter">Promotor</Label>
-        <Select value={promoterId} onValueChange={setPromoterId}>
-          <SelectTrigger id="tickets-promoter" className="w-full sm:w-60">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Todos os promotores</SelectItem>
-            {(promoters ?? []).map((promoter) => (
-              <SelectItem key={promoter.id} value={promoter.id}>
-                {promoter.displayId} · {promoter.name}
-              </SelectItem>
-            ))}
-            {promoterId !== ALL && !promoters?.some((p) => p.id === promoterId) && (
-              <SelectItem value={promoterId}>Promotor filtrado</SelectItem>
-            )}
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="tickets-player">Apostador</Label>
-        <PlayerCombobox id="tickets-player" value={player} onChange={setPlayer} />
       </div>
       <div className="flex gap-2">
         <Button type="submit">

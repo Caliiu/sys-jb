@@ -14,7 +14,7 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('SectionMenuPage', () => {
   it.each([
-    [RESULTS_MENU, ['Resultado loterias']],
+    [RESULTS_MENU, ['Resultado loterias', 'Concursos Caixa (Quininha, Seninha, Super15)']],
     [REPORTS_MENU, ['Consultar saldo', 'Consultar pule', 'Movimento loterias', 'Cotações', 'Cotadas']],
     [PRIZES_MENU, ['Consultar premiadas', 'Reclame']],
     [PULE_LOOKUP_MENU, ['Consultar por código', 'Consultar por data']],

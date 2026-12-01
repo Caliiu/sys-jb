@@ -38,7 +38,8 @@ export default async function Page({
   const raw = await searchParams;
   const query = parseTicketsQuery(raw, nowIso);
   const pule = parsePuleKey(raw.pule);
-  const [promoters, draws, player, listed, searched, opened] = await Promise.all([
+  const [regions, promoters, draws, player, listed, searched, opened] = await Promise.all([
+    adminApi.listRegionOptions?.(session) ?? null,
     adminApi.listPromoterOptions(session),
     adminApi.ticketDrawOptions(session),
     query.userId ? adminApi.getUser(session, query.userId) : null,
@@ -89,8 +90,10 @@ export default async function Page({
     <Tickets
       query={query}
       today={drawDateOf(nowIso, 0)}
+      nowIso={nowIso}
       // Sem as opções (falha pontual), os filtros ficam só com "todos".
       promoters={promoters.ok ? promoters.data : null}
+      regions={regions?.ok ? regions.data : []}
       draws={draws.ok ? draws.data : null}
       player={player?.ok ? { id: player.data.id, displayId: player.data.displayId, name: player.data.name } : null}
       result={result}

@@ -144,6 +144,11 @@ export interface AdminDraw extends PublicDraw {
   code: string;
   active: boolean;
   sortOrder: number;
+  /**
+   * Já houve aposta vendida com este nome e hora (mesma regra da trava do banco): nome, hora do sorteio e
+   * exclusão ficam bloqueados.
+   */
+  hasBets: boolean;
 }
 
 export interface AdminDrawException extends PublicDrawException {

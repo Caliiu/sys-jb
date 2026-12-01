@@ -22,9 +22,10 @@ export interface InversionTable {
 }
 
 /**
- * Tabela de Inversão da operação. Três linhas do texto original foram corrigidas pela conta (um teste recalcula todas):
- * Centena (5) 11112 = 4 (e não 5); Centena (10) de 378 inversões é 1122345678 (o texto repetia 1122334567); Milhar (10)
- * de 128 inversões é 1111222234 (1111222333 dá 79).
+ * Tabela de Inversão da operação. Duas linhas do texto original foram corrigidas pela conta (um teste recalcula todas):
+ * Centena (5) 11112 = 4 (e não 5); Milhar (10) de 128 inversões é 1111222234 (1111222333 dá 79). A centena invertida
+ * vai até 8 algarismos e a milhar até 10 (limites da tabela de pagamentos): as linhas de centena com 9 e 10 algarismos
+ * do texto original saíram.
  */
 export const COMBINATION_TABLES: readonly CombinationTable[] = [
   {
@@ -125,32 +126,6 @@ export const INVERSION_TABLES: readonly InversionTable[] = [
       ['11122334', 52],
       ['11122234', 44],
       ['11122233', 26],
-      ['123456789', 504],
-      ['112345678', 357],
-      ['112234567', 246],
-      ['112233456', 165],
-      ['112233445', 108],
-      ['111234567', 229],
-      ['111223456', 151],
-      ['111223345', 97],
-      ['111223344', 61],
-      ['111222345', 86],
-      ['111222334', 53],
-      ['111222333', 27],
-      ['1234567890', 720],
-      ['1123456789', 528],
-      ['1122345678', 378],
-      ['1122334567', 264],
-      ['1122334456', 180],
-      ['1122334455', 120],
-      ['1112345678', 358],
-      ['1112234567', 247],
-      ['1112233456', 166],
-      ['1112233445', 109],
-      ['1112223456', 152],
-      ['1112223345', 98],
-      ['1112223344', 62],
-      ['1112223334', 54],
     ],
   },
   {

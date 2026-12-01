@@ -8,7 +8,7 @@ import {
   PAYMENT_GATEWAYS,
 } from '@sysjb/contracts';
 import { z } from 'zod';
-import { checkPeriod } from '../admin/admin.schemas.js';
+import { checkPeriod, regionFilterSchema } from '../admin/admin.schemas.js';
 
 export const paymentGatewayParamSchema = z.enum(PAYMENT_GATEWAYS, { error: 'Gateway desconhecido.' });
 
@@ -48,7 +48,15 @@ export const reviewDepositSchema = z.strictObject({
   approve: z.boolean({ error: 'Informe se libera ou recusa.' }),
 });
 
-/** Carteira > Depósitos: período (dias de Brasília), apostador, promotor, situação e paginação. */
+/** Busca de Carteira > Depósitos e Saques (TxID, nome ou ID do jogador). Vazia = sem busca. */
+export const walletSearchSchema = z
+  .string()
+  .trim()
+  .max(100, 'Busca com até 100 caracteres.')
+  .optional()
+  .transform((value) => value || undefined);
+
+/** Carteira > Depósitos: período (dias de Brasília), apostador, promotor, situação, busca e paginação. */
 export const listDepositsQuerySchema = z
   .strictObject({
     from: z.string({ error: 'Informe o início do período.' }),
@@ -57,8 +65,11 @@ export const listDepositsQuerySchema = z
     pageSize: z.coerce.number().int().min(1).max(100).default(25),
     userId: z.uuid({ error: 'userId deve ser um UUID.' }).optional(),
     promoterId: z.uuid({ error: 'promoterId deve ser um UUID.' }).optional(),
+    region: regionFilterSchema,
     status: z.enum(DEPOSIT_STATUSES, { error: 'Situação inválida.' }).optional(),
+    search: walletSearchSchema,
   })
+
   .superRefine((query, ctx) => checkPeriod(query, ctx, OPERATION_SUMMARY_MAX_DAYS));
 export type ListDepositsQuery = z.output<typeof listDepositsQuerySchema>;
 

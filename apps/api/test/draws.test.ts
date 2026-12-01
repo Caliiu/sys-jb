@@ -6,6 +6,7 @@ import {
   type DrawSchedule,
   type LoginResponse,
   type SaveDrawRequest,
+  dayOffsetOf,
   defaultQuotes,
   drawDateOf,
   fazendinhaPrizeFrom,
@@ -22,6 +23,8 @@ import {
   resetUsers,
   runtimePool,
   startApp,
+  notSunday,
+  saleDayWhere,
   tenantId,
 } from './helpers.js';
 
@@ -39,8 +42,9 @@ afterAll(async () => {
 beforeEach(resetUsers);
 
 const NOW = () => new Date().toISOString();
-const TOMORROW = drawDateOf(NOW(), 1);
-const IN_TWO_DAYS = drawDateOf(NOW(), 2);
+// Os dois próximos dias da janela em que a PT RIO 09HS corre (ela não corre no domingo).
+const TOMORROW = saleDayWhere(notSunday);
+const IN_TWO_DAYS = saleDayWhere(notSunday, dayOffsetOf(NOW(), TOMORROW)! + 1);
 
 async function player(funds = 10_000) {
   const person = await createUser(app, 'aurora');
@@ -68,7 +72,7 @@ const fazendinhaBet = (lottery: string, hour: number, drawDate = TOMORROW) => ({
 const findDraw = (body: AdminDrawsResponse, name: string) => body.draws.find((d) => d.name === name)!;
 
 const toSave = (
-  { id: _id, hour: _hour, ...draw }: AdminDraw,
+  { id: _id, hour: _hour, hasBets: _hasBets, ...draw }: AdminDraw,
   patch: Partial<SaveDrawRequest> = {},
 ): SaveDrawRequest => ({
   ...draw,
@@ -89,13 +93,13 @@ const NEW_DRAW: SaveDrawRequest = {
 };
 
 describe('GET /v1/draws (jogador)', () => {
-  it('lista os sorteios ativos do cadastro padrão, com a Federal às quartas e domingos', async () => {
+  it('lista os sorteios ativos do cadastro padrão, com a Federal às quartas', async () => {
     const http = await player();
     const res = await http.get('/v1/draws');
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
     const body = res.body as DrawSchedule;
-    expect(body.draws).toHaveLength(72);
+    expect(body.draws).toHaveLength(71);
     expect(body.draws[0]).toEqual({
       id: expect.any(String),
       group: 'RIO/FEDERAL',
@@ -103,7 +107,7 @@ describe('GET /v1/draws (jogador)', () => {
       hour: 9,
       drawTime: '09:20',
       closesAt: '09:18',
-      weekdays: [0, 1, 2, 3, 4, 5, 6],
+      weekdays: [1, 2, 3, 4, 5, 6],
       games: ['lotteries', 'fazendinha'],
       result: { lottery: 'rj', extraction: 9 },
     });
@@ -111,7 +115,7 @@ describe('GET /v1/draws (jogador)', () => {
     expect(body.draws.find((d) => d.name === 'LT FEDERAL')).toMatchObject({
       hour: 20,
       closesAt: '19:58',
-      weekdays: [0, 3],
+      weekdays: [3],
       result: { lottery: 'fd', extraction: 19 },
     });
     expect(body.draws.find((d) => d.name === 'LT BAND 15HS')!.result).toEqual({ lottery: 'sp', extraction: 15 });
@@ -127,7 +131,7 @@ describe('GET /v1/draws (jogador)', () => {
     expect(resultOf('LT ALVORADA 12HS')).toEqual({ lottery: 'mg', extraction: 12 });
     expect(resultOf('LT MINAS PREF 21HS')).toEqual({ lottery: 'mg', extraction: 21 });
     // Que o provedor não tem: sem ligação (o painel define).
-    for (const name of ['LT CAPITAL 10HS', 'LT CAPITAL 22HS', 'LT MALUQ FEDERAL']) {
+    for (const name of ['LT CAPITAL 10HS', 'LT CAPITAL 22HS']) {
       expect(resultOf(name), name).toBeNull();
     }
     expect(body.draws.filter((d) => d.result !== null)).toHaveLength(63);
@@ -249,11 +253,15 @@ describe('painel: /v1/admin/draws', () => {
     expect((await http.post('/v1/fazendinha/bets', fazendinhaBet('LT PT RIO 09HS', 9))).status).toBe(201);
 
     const session = await loginOperator(app, 'aurora');
-    const draw = findDraw((await session.http.get('/v1/admin/draws')).body, 'LT PT RIO 09HS');
+    const listed: AdminDrawsResponse = (await session.http.get('/v1/admin/draws')).body;
+    const draw = findDraw(listed, 'LT PT RIO 09HS');
+    // O painel sabe quais sorteios já venderam (trava nome, hora e exclusão); só este tem aposta.
+    expect(draw.hasBets).toBe(true);
+    expect(listed.draws.filter((d) => d.hasBets).map((d) => d.name)).toEqual(['LT PT RIO 09HS']);
     const blocked: Array<Partial<SaveDrawRequest>> = [
       { active: false },
       { games: ['lotteries'] },
-      { weekdays: [0, 1, 2, 3, 4, 5, 6].filter((w) => w !== weekdayOfDate(TOMORROW)) },
+      { weekdays: draw.weekdays.filter((w) => w !== weekdayOfDate(TOMORROW)) },
       { name: 'LT PT RIO 09HS NOVO' },
       { drawTime: '10:20', closesAt: '10:18' },
     ];
@@ -443,9 +451,7 @@ describe('exceções de data', () => {
     const session = await loginOperator(app, 'aurora');
     const federal = findDraw((await session.http.get('/v1/admin/draws')).body, 'LT FEDERAL');
     // Um dia da janela sem Federal.
-    const date = [1, 2, 3, 4, 5, 6]
-      .map((offset) => drawDateOf(NOW(), offset))
-      .find((d) => ![0, 3].includes(weekdayOfDate(d)))!;
+    const date = [1, 2, 3, 4, 5, 6].map((offset) => drawDateOf(NOW(), offset)).find((d) => weekdayOfDate(d) !== 3)!;
 
     const http = await player();
     expect((await http.post('/v1/fazendinha/bets', fazendinhaBet('LT FEDERAL', 20, date))).status).toBe(400);

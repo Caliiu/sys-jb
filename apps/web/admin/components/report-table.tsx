@@ -1,5 +1,13 @@
 import { type ReactNode } from 'react';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/admin/components/ui/table';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/admin/components/ui/table';
 
 /** Coluna da tabela: título e conteúdo da célula de uma linha. */
 export interface ReportColumn<T> {
@@ -16,15 +24,19 @@ type ReportTableProps<T> = {
   rowKey: (row: T) => string;
   /** Texto quando não há linhas. */
   emptyText: ReactNode;
+  /** Linha(s) de rodapé (ex.: totais do filtro inteiro), já com as células (`<TableRow>`). */
+  footer?: ReactNode;
 };
 
 /**
  * Tabela no estilo do template, sem ordenar pelo cabeçalho: as listas vêm paginadas do servidor e ordenar só a página
  * aberta enganaria.
  */
-export function ReportTable<T>({ label, columns, rows, rowKey, emptyText }: ReportTableProps<T>) {
+export function ReportTable<T>({ label, columns, rows, rowKey, emptyText, footer }: ReportTableProps<T>) {
   return (
-    <div className="overflow-hidden rounded-md border">
+    // @container (inline-size): a largura da tabela não empurra a página; ela rola dentro deste quadro e o texto de
+    // "vazio" (fora da área que rola) fica centralizado na largura visível, também no celular.
+    <div className="@container w-full min-w-0 overflow-hidden rounded-md border">
       <Table aria-label={label}>
         <TableHeader>
           <TableRow>
@@ -44,6 +56,7 @@ export function ReportTable<T>({ label, columns, rows, rowKey, emptyText }: Repo
             ))}
           </TableBody>
         )}
+        {footer && <TableFooter>{footer}</TableFooter>}
       </Table>
       {/* Fora da área que rola de lado: no celular o texto fica inteiro na largura da tela. */}
       {rows.length === 0 && (

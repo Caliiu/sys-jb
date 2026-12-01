@@ -41,14 +41,17 @@ export type Permission = (typeof PERMISSIONS)[number];
 /**
  * Permissões de cada perfil (fonte única, usada pela API para autorizar e pelo web para
  * decidir o que mostrar; a API é quem garante).
- * - MANAGER (Gerente): tudo (inclusive promover a promotor, definir a comissão, ver a auditoria e creditar
- *   carteiras; o banco confere o perfil de novo no crédito — ver migration operator_wallet_credit).
+ * - MANAGER (Gerente): tudo (inclusive promover a promotor, definir a comissão, ver a auditoria e creditar ou debitar
+ *   carteiras; o banco confere o perfil de novo no lançamento — ver migrations operator_wallet_credit e
+ *   operator_wallet_debit).
  * - SUPPORT (Suporte): consulta e corrige dados de cadastro; não bloqueia; não vê promotores.
  * - FINANCE (Financeiro): somente consulta (usuários, promotores, comissões, cotações e sorteios).
  * Cotações: `quotes.manage` cria, edita, exclui e escolhe a padrão das tabelas de prêmios da banca (Tradicional e
- * Fazendinha) e configura o Milhar Brinde da banca (prêmio pago pela cotação da milhar); `quotes.read` consulta.
+ * Fazendinha) e configura o Milhar Brinde da banca (prêmio pela cotação MILHAR BRINDE); `quotes.read` consulta.
  * Sorteios: `draws.manage` cadastra/altera sorteios e exceções de data (o banco recusa o que deixaria apostas
- * vendidas sem sorteio).
+ * vendidas sem sorteio). Concursos da Caixa (Quininha, Seninha e Super15): `draws.read` consulta; `draws.manage` lança
+ * resultado à mão, cancela concurso (devolve as apostas) e pede a busca na Caixa — o banco confere o perfil MANAGER de
+ * novo no lançamento e no cancelamento (migration caixa_games).
  * Identidade visual: `branding.manage` altera nome, logo, cores e o texto da barra de convite (só o Gerente).
  * Mural: `murals.manage` cadastra/altera/exclui os avisos com imagem do app do jogador (só o Gerente).
  * Comissões: `commissions.manage` define a % do "Indique e ganhe" e fecha o mês (o banco confere o perfil
@@ -149,7 +152,7 @@ export interface AdminUnitQuoteTable {
 /** Configurações da unidade (jogador), vistas pelo painel na lista e no detalhe do usuário. */
 export interface AdminUnitSettings {
   /** UF da unidade; null = não informada. */
-  region: BrazilianUf | null;
+  region: string | null;
   /**
    * Comissão da unidade sobre as próprias apostas de Loterias e Fazendinha (centésimos de %, 0 a 10000; 0 = sem). Paga
    * no Saldo na apuração do pule, só sobre a parte paga com Saldo e Prêmios, como a de indicação/promotor.
@@ -174,7 +177,7 @@ export const MAX_DAILY_LIMIT_CENTS = 100_000_000;
  * já gravado).
  */
 export interface UpdateUnitSettingsRequest {
-  region?: BrazilianUf | null;
+  region?: string | null;
   unitCommissionBps?: number;
   quoteTableId?: string | null;
   giftMilharEnabled?: boolean;
@@ -267,6 +270,20 @@ export const BRAZILIAN_UFS = [
   'TO',
 ] as const;
 export type BrazilianUf = (typeof BRAZILIAN_UFS)[number];
+
+export const ADMIN_REGION_MAX_LENGTH = 80;
+
+/** Nome da região da unidade, incluindo siglas de UF já cadastradas. */
+export function parseAdminRegion(value: string): string | null {
+  const name = value.trim();
+  if (
+    !name || [...name].length > ADMIN_REGION_MAX_LENGTH ||
+    /[\u0000-\u001F\u007F-\u009F]/u.test(value) ||
+    /^(none|sem)$/i.test(name)
+  ) return null;
+  const upper = name.toUpperCase();
+  return (BRAZILIAN_UFS as readonly string[]).includes(upper) ? upper : name;
+}
 /** Comissão de cassino do promotor: 0% (sem comissão de cassino) a 100% do GGR. */
 export const MIN_CASINO_COMMISSION_BPS = 0;
 
@@ -310,6 +327,8 @@ export interface AdminUserListQuery {
   /** Nome, CPF, telefone ou ID do usuário. */
   search?: string;
   status?: UserStatus;
+  region?: MovementRegionFilter;
+  userId?: string;
   /** Só os jogadores indicados por este promotor. */
   promoterId?: string;
 }
@@ -363,6 +382,7 @@ export type AdminTicketStatus = (typeof ADMIN_TICKET_STATUSES)[number];
 
 /** Aposta do pule. Na Fazendinha, um item por número comprado (todos na mesma modalidade, valor e cabeça). */
 export interface AdminTicketDetailItem {
+  parentPosition?: number;
   /** Ordem no pule (1 em diante); na Fazendinha, a ordem crescente dos números. */
   position: number;
   /** Id da modalidade (Loterias: ex. milhar; Fazendinha: grupo, dezena ou centena). */
@@ -396,8 +416,10 @@ export interface AdminTicketDetailItem {
 export interface AdminTicketDetail extends AdminTicketListItem {
   /** Hora da extração (0–23). */
   drawHour: number;
-  /** Loterias: tradicional (1/7) ou tradicional_10 (1/10); null na Fazendinha. */
+  /** Loterias: tradicional (1/7), tradicional_10 (1/10), quininha, seninha ou super15; null na Fazendinha. */
   lotteryGame: string | null;
+  /** Concurso da Caixa (Quininha, Seninha, Super15); null nos outros jogos. */
+  contest: number | null;
   /** ISO 8601 da apuração; null = não apurado. */
   settledAt: string | null;
   /**
@@ -409,29 +431,34 @@ export interface AdminTicketDetail extends AdminTicketListItem {
    * null = sem correção.
    */
   correctedPrizeCents: number | null;
-  /** Resultado do sorteio (o da apuração, ou o ligado ao sorteio se ainda não apurado); null = sem resultado. */
+  /**
+   * Resultado do sorteio (o da apuração, ou o ligado ao sorteio se ainda não apurado); null = sem resultado. Nos jogos
+   * da Caixa, `prizes` são as dezenas sorteadas do concurso.
+   */
   result: { prizes: string[]; revision: number; receivedAt: string } | null;
   items: AdminTicketDetailItem[];
 }
 
-/** GET /v1/admin/tickets: bilhetes vendidos no dia (Brasília), mais recentes primeiro, e o total apostado. */
+/** GET /v1/admin/tickets: bilhetes vendidos no período (Brasília), mais recentes primeiro, e o total apostado. */
 export interface AdminTicketList extends Page<AdminTicketListItem> {
   /** Soma dos bilhetes válidos do filtro (não só da página; cancelados não contam). */
   totalCents: number;
 }
 
-export interface AdminTicketListQuery {
-  /** Dia da venda (YYYY-MM-DD, Brasília). */
-  date: string;
+/** Data legada ou período de venda (YYYY-MM-DD, Brasília, inclusivo). */
+export type AdminTicketListQuery = (
+  { date: string; from?: never; to?: never } | { date?: never; from: string; to: string }
+) & {
   page?: number;
   pageSize?: number;
+  region?: MovementRegionFilter;
   /** Só os bilhetes dos indicados deste promotor. */
   promoterId?: string;
   /** Só os bilhetes deste apostador. */
   userId?: string;
   /** Só os bilhetes deste sorteio (pelo nome e hora da venda, que não mudam depois de vender). */
   drawId?: string;
-}
+};
 
 /** Opção do filtro "Horário (Extração)" (GET /v1/admin/tickets/draw-options): sorteios da banca, por horário. */
 export interface AdminTicketDrawOption {
@@ -548,6 +575,7 @@ export interface AdminPrizeListQuery {
   to: string;
   page?: number;
   pageSize?: number;
+  region?: MovementRegionFilter;
   /** Só os pules dos indicados deste promotor. */
   promoterId?: string;
   /** Só os pules deste apostador. */
@@ -570,6 +598,14 @@ export type AdminPrizeStatusFilter = (typeof ADMIN_PRIZE_STATUS_FILTERS)[number]
 
 /** Maior período (dias, contando o primeiro e o último) do resumo da operação. */
 export const OPERATION_SUMMARY_MAX_DAYS = 366;
+
+export interface AdminAccessSummary {
+  /** Sessões de jogadores iniciadas com sucesso nos últimos sete dias de Brasília, incluindo hoje. */
+  logins: number;
+  /** Jogadores distintos no período inteiro. */
+  uniquePlayers: number;
+  days: { date: string; logins: number; uniquePlayers: number }[];
+}
 
 /** Entradas e saídas de um jogo no período. */
 export interface OperationGameTotals {
@@ -600,7 +636,11 @@ export interface AdminOperationSummary {
     /** Média do primeiro depósito. */
     firstDepositAverageCents: number;
   };
-  cashflow: { depositsCents: number; withdrawalsCents: number; netCents: number };
+  /**
+   * Caixa do período. `withdrawalsCents`: saques pagos (o valor inteiro que os clientes receberam);
+   * `withdrawalFeesCents`: a taxa do gateway desses saques (custo da banca). netCents = depósitos − saques − taxas.
+   */
+  cashflow: { depositsCents: number; withdrawalsCents: number; withdrawalFeesCents: number; netCents: number };
   balances: {
     /** Disponível para saque agora. */
     withdrawableCents: number;
@@ -736,6 +776,92 @@ export interface AdminSalesByDrawQuery {
   /** Só os pules dos indicados deste promotor. */
   promoterId?: string;
   userId?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Movimento geral (Relatórios > Movimento geral)
+// ---------------------------------------------------------------------------
+
+/** Sintético: uma linha por região; analítico: uma linha por unidade (apostador). */
+export const MOVEMENT_REPORT_MODES = ['synthetic', 'analytic'] as const;
+export type MovementReportMode = (typeof MOVEMENT_REPORT_MODES)[number];
+
+/** Filtro de região "Sem região" (unidades sem região gravada). */
+export const MOVEMENT_NO_REGION = 'none';
+export type MovementRegionFilter = string;
+
+/** Colunas de valor que ordenam o relatório. Sem ordenação: por região (sem região por último) e nome. */
+export const MOVEMENT_REPORT_SORTS = ['sales', 'commission', 'debits', 'credits', 'prizes', 'total'] as const;
+export type MovementReportSort = (typeof MOVEMENT_REPORT_SORTS)[number];
+
+/** Valores do período em centavos, do ponto de vista da banca. */
+export interface MovementTotals {
+  /** Pules vendidos (Loterias e Fazendinha), pela data da venda, sem os cancelados. */
+  salesCents: number;
+  /** Todas as comissões creditadas no período (indique e ganhe + promotor + unidade), menos os estornos. */
+  commissionCents: number;
+  /** Débitos pelo painel (OPERATOR_DEBIT) e a parte negativa dos ajustes manuais, em dinheiro. Positivo. */
+  debitsCents: number;
+  /**
+   * Créditos pelo painel (OPERATOR_CREDIT) e a parte positiva dos ajustes manuais, só em dinheiro (saldo, prêmios e
+   * games); bônus fica de fora.
+   */
+  creditsCents: number;
+  /** Prêmios apurados no período. */
+  prizesCents: number;
+  /** Vendas − comissão + débitos − créditos − prêmios. */
+  totalCents: number;
+}
+
+/** Uma linha: a região (sintético) ou a unidade com a região dela (analítico). */
+export interface AdminMovementRow extends MovementTotals {
+  /** Saldo Loterias (saldo, bônus e prêmios) antes do primeiro dia do período. */
+  openingBalanceCents?: number;
+  /** Saldo Loterias (saldo, bônus e prêmios) ao final do último dia do período. */
+  closingBalanceCents?: number;
+  /** Limite restante de hoje, em Brasília. Null quando a unidade está sem limite. */
+  availableDailyLimitCents?: number | null;
+  /** Prêmios de loteria retidos para saque agora. */
+  retainedPrizesCents?: number;
+  /** Nome da região ou sigla da UF. */
+  region: string | null;
+  /** A unidade (só no analítico; null no sintético). */
+  unit: { id: string; displayId: number; name: string } | null;
+}
+
+/**
+ * GET /v1/admin/reports/movement: movimento do período (dias de Brasília, inclusivos), por região ou por unidade,
+ * paginado. Linhas sem nenhum valor ficam de fora. `totals` soma todas as linhas do filtro (não só a página).
+ */
+export interface AdminMovementReport extends Page<AdminMovementRow> {
+  from: string;
+  to: string;
+  mode: MovementReportMode;
+  /** Região do filtro; null = todas. */
+  region: MovementRegionFilter | null;
+  totals: MovementTotals;
+  /** Regiões com movimento no período (ignorando o filtro de região), em ordem; null = sem região (por último). */
+  regions: Array<string | null>;
+}
+
+export interface AdminMovementReportQuery {
+  /** Inclui os saldos históricos por unidade somente no modo analítico. */
+  includeBalances?: boolean;
+  /** Período (YYYY-MM-DD, Brasília), inclusivo; até OPERATION_SUMMARY_MAX_DAYS dias e até hoje. */
+  from: string;
+  to: string;
+  /** Região cadastrada ou 'none' (sem região); ausente = todas. */
+  region?: MovementRegionFilter;
+  promoterId?: string;
+  userId?: string;
+  /** Padrão: sintético. */
+  mode?: MovementReportMode;
+  page?: number;
+  /** Até 100; padrão 10. */
+  pageSize?: number;
+  sort?: MovementReportSort;
+  /** Padrão: decrescente (só com `sort`). */
+  dir?: 'asc' | 'desc';
 }
 
 // ---------------------------------------------------------------------------
@@ -878,6 +1004,7 @@ export const STATEMENT_KINDS = [
   'LOTTERY_REFUND',
   'FAZENDINHA_BET',
   'OPERATOR_CREDIT',
+  'OPERATOR_DEBIT',
   'MANUAL_ADJUSTMENT',
   'COMMISSION',
   'COMMISSION_REVERSAL',
@@ -950,6 +1077,7 @@ export const AUDIT_ACTIONS = [
   'promoter.update',
   'promoter.disable',
   'wallet.credit',
+  'wallet.debit',
   'commission.rate',
   'commission.close',
   'quote.create',
@@ -984,11 +1112,14 @@ export const AUDIT_ACTIONS = [
   'deposit.bonus.settings',
   'user.unit',
   'gift.milhar.settings',
+  'caixa.result',
+  'caixa.cancel',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 /** Registro da auditoria: quem fez o quê, em quem e quando. Nunca traz valores pessoais. */
 export interface AdminAuditEntry {
+  unitCommission?: { beforeBps: number; afterBps: number };
   id: string;
   /** ISO 8601. */
   createdAt: string;
@@ -1072,6 +1203,27 @@ export interface AdminWalletCreditRequest {
   /** UUID gerado pelo painel por tentativa: repetir a mesma chave não credita de novo. */
   idempotencyKey: string;
   bucket: WalletCreditBucket;
+  /** Centavos, de 1 a MAX_WALLET_CREDIT_CENTS. */
+  amountCents: number;
+  /** Motivo (3 a 200 caracteres), guardado no registro de movimentações. */
+  note: string;
+}
+
+/**
+ * Bolsas que o painel pode debitar: só dinheiro — saldo, prêmios das Loterias (sacável) e disponível em games. Bônus
+ * não (não é dinheiro); prêmios de games não (só o cassino e o saque mexem neles).
+ */
+export const WALLET_DEBIT_BUCKETS = ['balance', 'prizes', 'games'] as const;
+export type WalletDebitBucket = (typeof WALLET_DEBIT_BUCKETS)[number];
+
+/**
+ * POST /v1/admin/users/:id/wallet/debits: debita a carteira (lançamento OPERATOR_DEBIT). Responde com o detalhe do
+ * usuário. A bolsa nunca fica negativa: sem saldo na bolsa, 409 INSUFFICIENT_FUNDS. Mesmo limite do crédito.
+ */
+export interface AdminWalletDebitRequest {
+  /** UUID gerado pelo painel por tentativa: repetir a mesma chave não debita de novo. */
+  idempotencyKey: string;
+  bucket: WalletDebitBucket;
   /** Centavos, de 1 a MAX_WALLET_CREDIT_CENTS. */
   amountCents: number;
   /** Motivo (3 a 200 caracteres), guardado no registro de movimentações. */

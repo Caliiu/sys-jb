@@ -1,5 +1,21 @@
 import { type Permission } from '@sysjb/contracts';
-import { BadgeDollarSign, FileText, House, Store, Trophy } from 'lucide-react';
+import {
+  BadgeDollarSign,
+  CalendarClock,
+  ChartColumn,
+  Clover,
+  FileText,
+  Gift,
+  HandCoins,
+  House,
+  Landmark,
+  MapPin,
+  Megaphone,
+  Paintbrush,
+  Store,
+  Trophy,
+  Wallet,
+} from 'lucide-react';
 import { ADMIN_ROUTES } from '@/lib/admin/admin-routes';
 import { type NavGroup, type NavItem, type NavPermission, type NavSubItem, type SidebarData } from '../types';
 
@@ -11,13 +27,24 @@ import { type NavGroup, type NavItem, type NavPermission, type NavSubItem, type 
 export const sidebarData: SidebarData = {
   navGroups: [
     {
-      title: 'Geral',
+      // Sem título: o Início fica sozinho no topo, acima de todos os grupos.
       items: [
         {
           title: 'Início',
           url: ADMIN_ROUTES.home,
           icon: House,
           permission: 'users.read',
+        },
+      ],
+    },
+    {
+      title: 'Geral',
+      items: [
+        {
+          title: 'Movimento Geral',
+          url: ADMIN_ROUTES.movementReport,
+          icon: ChartColumn,
+          permission: 'operation.read',
         },
       ],
     },
@@ -31,10 +58,16 @@ export const sidebarData: SidebarData = {
           permission: 'users.read',
         },
         {
-          title: 'Cotações',
-          url: ADMIN_ROUTES.quotes,
-          icon: BadgeDollarSign,
-          permission: 'quotes.read',
+          title: 'Financeiro',
+          url: ADMIN_ROUTES.unitFinance,
+          icon: Wallet,
+          permission: 'operation.read',
+        },
+        {
+          title: 'Regiões',
+          url: ADMIN_ROUTES.regions,
+          icon: MapPin,
+          permission: 'users.read',
         },
       ],
     },
@@ -47,16 +80,86 @@ export const sidebarData: SidebarData = {
           icon: FileText,
           permission: 'tickets.read',
         },
-      ],
-    },
-    {
-      title: 'Prêmios',
-      items: [
         {
           title: 'Pules Premiadas',
           url: ADMIN_ROUTES.prizes,
           icon: Trophy,
           permission: 'tickets.read',
+        },
+      ],
+    },
+    {
+      title: 'Carteira',
+      items: [
+        {
+          title: 'Recargas',
+          url: ADMIN_ROUTES.deposits,
+          icon: Wallet,
+          permission: 'users.read',
+        },
+        {
+          title: 'Saques',
+          url: ADMIN_ROUTES.withdrawals,
+          icon: HandCoins,
+          permission: 'users.read',
+        },
+      ],
+    },
+    {
+      title: 'Jogos e cotações',
+      items: [
+        {
+          title: 'Cotações',
+          url: ADMIN_ROUTES.quotes,
+          icon: BadgeDollarSign,
+          permission: 'quotes.read',
+        },
+        {
+          title: 'Loterias',
+          url: ADMIN_ROUTES.draws,
+          icon: CalendarClock,
+          permission: 'draws.read',
+        },
+        {
+          title: 'Concursos Caixa',
+          url: ADMIN_ROUTES.caixa,
+          icon: Clover,
+          permission: 'draws.read',
+        },
+      ],
+    },
+    {
+      title: 'Pagamentos e bônus',
+      items: [
+        {
+          title: 'Bônus',
+          url: ADMIN_ROUTES.bonus,
+          icon: Gift,
+          permission: 'commissions.read',
+        },
+        {
+          title: 'Gateway de Pagamento',
+          url: ADMIN_ROUTES.payments,
+          icon: Landmark,
+          permission: 'payments.read',
+        },
+      ],
+    },
+    {
+      title: 'Comunicação e marca',
+      items: [
+        {
+          title: 'Mural',
+          url: ADMIN_ROUTES.murals,
+          icon: Megaphone,
+          permission: 'murals.read',
+        },
+        {
+          // Abas Identidade visual e Cards do início (branding.read) e Valores (commissions.read): basta uma delas.
+          title: 'Personalização',
+          url: ADMIN_ROUTES.personalization,
+          icon: Paintbrush,
+          permission: ['branding.read', 'commissions.read'],
         },
       ],
     },

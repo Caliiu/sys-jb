@@ -35,6 +35,7 @@ export function TicketsTable({ items, pdfHref, ticket, detailHref, onOpen }: Tic
         onSearchChange={setSearch}
         placeholder="Pesquisar pule, apostador ou loteria..."
         pdfHref={pdfHref}
+        counts={{ shown: rows.length, onPage: items.length }}
       >
         {searchAll && (
           <Link

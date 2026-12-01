@@ -1,11 +1,18 @@
 import { Body, Controller, Get, Header, HttpCode, Inject, Post, Query, Res, UseGuards } from '@nestjs/common';
-import { type LotteryResultsResponse, RESULTS_DAYS_BACK, isReportDate } from '@sysjb/contracts';
+import {
+  type CaixaResultsResponse,
+  type LotteryResultsResponse,
+  RESULTS_DAYS_BACK,
+  isReportDate,
+} from '@sysjb/contracts';
 import type { Response } from 'express';
 import { SessionGuard } from '../auth/session.guard.js';
+import { CaixaService } from '../caixa-results/caixa.service.js';
 import { AppError } from '../common/app-error.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { type ReportDateQuery, reportDateQuerySchema } from '../reports/reports.schemas.js';
-import { TenantGuard } from '../tenancy/tenant.guard.js';
+import { CurrentTenant, TenantGuard } from '../tenancy/tenant.guard.js';
+import type { ResolvedTenant } from '../tenancy/tenant.types.js';
 import { ResultsWebhookGuard } from './results-webhook.guard.js';
 import { ResultsService, type WebhookAck } from './results.service.js';
 
@@ -32,7 +39,17 @@ export class ResultsWebhookController {
 @Controller('v1/results')
 @UseGuards(TenantGuard, SessionGuard)
 export class ResultsController {
-  constructor(@Inject(ResultsService) private readonly results: ResultsService) {}
+  constructor(
+    @Inject(ResultsService) private readonly results: ResultsService,
+    @Inject(CaixaService) private readonly caixa: CaixaService,
+  ) {}
+
+  /** Resultados dos concursos da Caixa (Quininha, Seninha e Super15): os últimos de cada jogo. */
+  @Get('caixa')
+  @Header('Cache-Control', 'no-store')
+  caixaResults(@CurrentTenant() tenant: ResolvedTenant): Promise<CaixaResultsResponse> {
+    return this.caixa.results(tenant);
+  }
 
   @Get()
   @Header('Cache-Control', 'no-store')

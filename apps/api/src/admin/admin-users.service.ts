@@ -11,7 +11,7 @@ import type { AdminUpdateUserInput } from '../users/user.schemas.js';
 import { UsersRepository } from '../users/users.repository.js';
 import { AdminUsersRepository } from './admin-users.repository.js';
 import { toAdminDetail, toAdminListItem, UNIT_SELECT } from './admin-user.mapper.js';
-import type { ListUsersQuery, UpdateUnitSettingsInput, WalletCreditInput } from './admin.schemas.js';
+import type { ListUsersQuery, UpdateUnitSettingsInput, WalletCreditInput, WalletDebitInput } from './admin.schemas.js';
 import { recordAudit } from './audit.js';
 import type { AuthenticatedOperator } from './operator.types.js';
 
@@ -19,6 +19,13 @@ import type { AuthenticatedOperator } from './operator.types.js';
 const CREDIT_FIELD: Record<WalletCreditInput['bucket'], string> = {
   balance: 'balanceJb',
   bonus: 'bonusJb',
+  games: 'balanceGames',
+};
+
+/** Nome do campo da carteira debitado, para a auditoria. */
+const DEBIT_FIELD: Record<WalletDebitInput['bucket'], string> = {
+  balance: 'balanceJb',
+  prizes: 'prizesJb',
   games: 'balanceGames',
 };
 
@@ -46,6 +53,37 @@ export class AdminUsersService {
       total,
       totalPages: Math.max(1, Math.ceil(total / query.pageSize)),
     };
+  }
+
+  regionOptions(tenant: ResolvedTenant): Promise<string[]> {
+    return this.db.withTenant(tenant.id, async (tx) => {
+      const rows = await tx.$queryRaw<{ region: string }[]>`
+        SELECT "region" FROM "users"
+        WHERE "tenant_id" = ${tenant.id}::uuid AND "region" IS NOT NULL
+        UNION
+        SELECT "name" AS "region" FROM "unit_regions"
+        WHERE "tenant_id" = ${tenant.id}::uuid
+        ORDER BY "region"
+      `;
+      return rows.map(({ region }) => region);
+    });
+  }
+
+  createRegion(tenant: ResolvedTenant, name: string): Promise<{ name: string }> {
+    return this.db.withTenant(tenant.id, async (tx) => {
+      const [region] = await tx.$queryRaw<{ name: string }[]>`
+        INSERT INTO "unit_regions" ("tenant_id", "name")
+        SELECT ${tenant.id}::uuid, ${name}
+        WHERE NOT EXISTS (
+          SELECT 1 FROM "users"
+          WHERE "tenant_id" = ${tenant.id}::uuid AND lower("region") = lower(${name})
+        )
+        ON CONFLICT DO NOTHING
+        RETURNING "name"
+      `;
+      if (!region) throw new AppError(409, 'CONFLICT', 'Já existe uma região com esse nome.');
+      return region;
+    });
   }
 
   get(tenant: ResolvedTenant, id: string): Promise<AdminUserDetail> {
@@ -113,6 +151,50 @@ export class AdminUsersService {
       if (hasSqlState(error, '23505')) return this.get(tenant, id);
       if (hasSqlState(error, 'SJ003')) {
         throw new AppError(409, 'CONFLICT', 'Chave de crédito já usada em outro lançamento.');
+      }
+      if (hasSqlState(error, '42501')) throw Errors.permissionDenied();
+      throw error;
+    }
+  }
+
+  /**
+   * Debita a carteira (saldo, prêmios ou disponível em games) pela função do banco, que trava a carteira, confere perfil,
+   * limite, a chave anti-repetição e o saldo da bolsa (nunca fica negativa), e grava a movimentação com o operador e o
+   * motivo. A auditoria vai na mesma transação e só quando o débito aconteceu agora.
+   */
+  async debitWallet(
+    tenant: ResolvedTenant,
+    operator: AuthenticatedOperator,
+    id: string,
+    input: WalletDebitInput,
+  ): Promise<AdminUserDetail> {
+    try {
+      return await this.db.withTenant(tenant.id, async (tx) => {
+        const user = await tx.user.findFirst({ where: { id, tenantId: tenant.id }, select: { id: true } });
+        if (!user) throw Errors.userNotFound();
+        const [result] = await tx.$queryRaw<Array<{ created: boolean }>>`
+          SELECT wallet_operator_debit(${id}::uuid, ${operator.id}::uuid, ${input.bucket}, ${input.amountCents}::bigint,
+                                       ${input.note}, ${input.idempotencyKey}::uuid) AS created`;
+        if (result?.created) {
+          await recordAudit(tx, {
+            tenantId: tenant.id,
+            operatorId: operator.id,
+            action: 'wallet.debit',
+            targetType: 'user',
+            targetId: id,
+            details: { fields: [DEBIT_FIELD[input.bucket]], amount: input.amountCents },
+          });
+        }
+        return this.detail(tx, tenant.id, id);
+      });
+    } catch (error) {
+      // Mesma chave em cliques simultâneos: o outro já debitou; devolve o estado atual.
+      if (hasSqlState(error, '23505')) return this.get(tenant, id);
+      if (hasSqlState(error, 'SJ001')) {
+        throw new AppError(409, 'INSUFFICIENT_FUNDS', 'Saldo insuficiente na bolsa escolhida.');
+      }
+      if (hasSqlState(error, 'SJ003')) {
+        throw new AppError(409, 'CONFLICT', 'Chave de débito já usada em outro lançamento.');
       }
       if (hasSqlState(error, '42501')) throw Errors.permissionDenied();
       throw error;

@@ -1,7 +1,7 @@
 'use client';
 
 import { type AdminQuoteTable, MAX_QUOTE_PRIZE_CENTS } from '@sysjb/contracts';
-import { Pencil } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Pencil } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Fragment, useMemo, useState, useTransition } from 'react';
 import { toast } from 'sonner';
@@ -17,6 +17,7 @@ import { cn } from '@/admin/lib/utils';
 import { ADMIN_ROUTES } from '@/lib/admin/admin-routes';
 import {
   filterQuoteRows,
+  groupQuoteRows,
   QUOTE_PRIZE_HELP,
   type QuoteGameId,
   type QuoteRow,
@@ -28,6 +29,11 @@ import { formatCents } from '@/lib/currency';
 const GAMES: ReadonlyArray<{ id: QuoteGameId; title: string; hint: string }> = [
   { id: 'tradicional', title: 'Tradicional', hint: 'prêmio para cada R$ 1,00 apostado' },
   { id: 'fazendinha', title: 'Fazendinha', hint: 'prêmio de cada número, pelo valor da aposta' },
+  {
+    id: 'caixa',
+    title: 'Quininha, Seninha e Super15',
+    hint: 'prêmio para cada R$ 1,00 com todas as dezenas sorteadas entre as marcadas (0 = não vende)',
+  },
 ];
 
 const FILTER_MAX = 60;
@@ -43,9 +49,10 @@ type QuoteValuesTableProps = {
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
 /**
- * Valores de pagamento da tabela (Código, Descrição, Valor), com filtro na tela. Com `quotes.manage`, os valores são
- * editados na própria tabela e salvar envia só os alterados. Montada por tabela (key = id): trocar de tabela zera a
- * edição.
+ * Valores de pagamento da tabela (Código, Descrição, Valor), com filtro na tela. As linhas ficam agrupadas por família
+ * (Centena, Milhar, Duque de dezena…) com cabeçalhos recolhíveis: a tabela abre recolhida e o filtro mostra abertas as
+ * famílias com resultado. Com `quotes.manage`, os valores são editados na própria tabela e salvar envia só os
+ * alterados. Montada por tabela (key = id): trocar de tabela zera a edição.
  */
 export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteValuesTableProps) {
   const router = useRouter();
@@ -63,6 +70,25 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // Famílias abertas (a tabela abre recolhida). Com filtro, as famílias com resultado aparecem abertas.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const filtering = filter.trim() !== '';
+  const allFamilies = useMemo(() => [...new Set(rows.map((row) => row.family))], [rows]);
+  const allExpanded = allFamilies.every((family) => expanded.has(family));
+
+  const toggleFamily = (family: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(family)) next.delete(family);
+      else next.add(family);
+      return next;
+    });
+
+  /** Abre as famílias destas linhas (as que voltaram com erro): o erro não fica escondido. */
+  const expandRows = (keys: readonly string[]) => {
+    const families = rows.filter((row) => keys.includes(row.key)).map((row) => row.family);
+    if (families.length > 0) setExpanded((prev) => new Set([...prev, ...families]));
+  };
 
   const changedCount = useMemo(
     () => rows.filter((row) => draft[row.key] !== undefined && draft[row.key] !== row.prizeCents).length,
@@ -101,6 +127,7 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
     const diff = quoteValuesDiff(rows, draft);
     if (!diff.ok) {
       setErrors(diff.fieldErrors);
+      expandRows(Object.keys(diff.fieldErrors));
       setMessage('Corrija os valores destacados.');
       return;
     }
@@ -120,9 +147,11 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
         const general = Object.entries(fieldErrors)
           .filter(([field]) => !rowKeys.has(field))
           .map(([, text]) => text);
-        setErrors(Object.fromEntries(Object.entries(fieldErrors).filter(([field]) => rowKeys.has(field))));
+        const rowErrors = Object.fromEntries(Object.entries(fieldErrors).filter(([field]) => rowKeys.has(field)));
+        setErrors(rowErrors);
+        expandRows(Object.keys(rowErrors));
         setMessage([result.message, ...general].join(' '));
-        // Parte pode ter sido salva (o Tradicional antes da Fazendinha) ou a tabela pode ter mudado: recarrega.
+        // Parte pode ter sido salva (um jogo antes do outro) ou a tabela pode ter mudado: recarrega.
         router.refresh();
         return;
       }
@@ -133,9 +162,10 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
     });
   };
 
-  const groups = GAMES.map((game) => ({ ...game, rows: visible.filter((row) => row.game === game.id) })).filter(
-    (group) => group.rows.length > 0,
-  );
+  const groups = GAMES.map((game) => ({
+    ...game,
+    families: groupQuoteRows(visible.filter((row) => row.game === game.id)),
+  })).filter((group) => group.families.length > 0);
 
   return (
     <section aria-label="Valores de pagamento" className="flex flex-col gap-3">
@@ -149,11 +179,23 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
           onChange={(event) => setFilter(event.target.value)}
           className="h-9 w-full sm:w-72"
         />
-        {canManage && !editing && (
-          <Button type="button" variant="outline" onClick={() => setEditing(true)}>
-            <Pencil /> Editar valores
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {!filtering && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setExpanded(allExpanded ? new Set() : new Set(allFamilies))}
+            >
+              {allExpanded ? <ChevronsDownUp /> : <ChevronsUpDown />}
+              {allExpanded ? 'Recolher todas' : 'Expandir todas'}
+            </Button>
+          )}
+          {canManage && !editing && (
+            <Button type="button" variant="outline" onClick={() => setEditing(true)}>
+              <Pencil /> Editar valores
+            </Button>
+          )}
+        </div>
       </div>
 
       {editing && (
@@ -166,9 +208,9 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
         <Table aria-label={`Tabela de pagamento ${current.name}`} aria-busy={pending || undefined}>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-28">Código</TableHead>
+              <TableHead className="w-16 sm:w-28">Código</TableHead>
               <TableHead>Descrição</TableHead>
-              <TableHead className="w-48 text-right">Valor do pagamento (R$)</TableHead>
+              <TableHead className="w-28 text-right whitespace-normal sm:w-48">Valor do pagamento (R$)</TableHead>
             </TableRow>
           </TableHeader>
           {groups.length > 0 && (
@@ -180,45 +222,102 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
                       {group.title} <span className="font-normal text-muted-foreground">· {group.hint}</span>
                     </TableHead>
                   </TableRow>
-                  {group.rows.map((row) => {
-                    const value = draft[row.key] ?? row.prizeCents;
-                    const error = errors[row.key];
-                    const changed = value !== row.prizeCents;
-                    const errorId = `quote-${row.key.replace(/:/g, '-')}-error`;
+                  {group.families.map((family) => {
+                    const open = filtering || expanded.has(family.id);
+                    const changes = family.rows.filter(
+                      (row) => draft[row.key] !== undefined && draft[row.key] !== row.prizeCents,
+                    ).length;
+                    const failed = family.rows.some((row) => errors[row.key]);
                     return (
-                      <TableRow
-                        key={row.key}
-                        data-changed={changed || undefined}
-                        className={cn(changed && 'bg-accent/50')}
-                      >
-                        <TableCell className="font-mono text-xs font-medium">{row.code}</TableCell>
-                        <TableCell>{row.description}</TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {editing ? (
-                            <div className="ms-auto flex w-44 flex-col gap-1">
-                              <MoneyInput
-                                aria-label={`Valor do pagamento ${row.code} (${row.description})`}
-                                value={value}
-                                allowZero
-                                maxCents={MAX_QUOTE_PRIZE_CENTS}
-                                onValueChange={(cents) => change(row, cents ?? 0)}
-                                disabled={pending}
-                                aria-invalid={!!error}
-                                aria-describedby={error ? errorId : undefined}
-                                className="h-8 text-right"
-                              />
-                              <FieldError id={errorId} message={error} />
-                            </div>
-                          ) : row.prizeCents === 0 ? (
-                            <span className="inline-flex items-center gap-2 text-muted-foreground">
-                              <Badge variant="outline">Desligada</Badge>
-                              {formatCents(0)}
-                            </span>
-                          ) : (
-                            formatCents(row.prizeCents)
-                          )}
-                        </TableCell>
-                      </TableRow>
+                      <Fragment key={family.id}>
+                        <TableRow className="hover:bg-transparent">
+                          <TableHead colSpan={3} scope="colgroup" className="h-auto p-0">
+                            <button
+                              type="button"
+                              aria-expanded={open}
+                              disabled={filtering}
+                              onClick={() => toggleFamily(family.id)}
+                              className="flex w-full items-center gap-2 px-2 py-2 text-left text-sm font-medium outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:hover:bg-transparent"
+                            >
+                              {open ? (
+                                <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                              ) : (
+                                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                              )}
+                              {family.title}{' '}
+                              <span className="font-normal text-muted-foreground">
+                                · {family.rows.length} {plural(family.rows.length, 'código', 'códigos')}
+                              </span>
+                              <span className="ms-auto flex gap-1">
+                                {changes > 0 && (
+                                  <Badge variant="secondary">
+                                    {changes} {plural(changes, 'alterado', 'alterados')}
+                                  </Badge>
+                                )}
+                                {failed && <Badge variant="destructive">Com erro</Badge>}
+                              </span>
+                            </button>
+                          </TableHead>
+                        </TableRow>
+                        {open &&
+                          family.rows.map((row) => {
+                            const value = draft[row.key] ?? row.prizeCents;
+                            const error = errors[row.key];
+                            const changed = value !== row.prizeCents;
+                            const id = row.key.replace(/:/g, '-');
+                            const errorId = `quote-${id}-error`;
+                            const hintId = row.hint ? `quote-${id}-hint` : undefined;
+                            const describedBy = [error ? errorId : null, hintId].filter(Boolean).join(' ');
+                            return (
+                              <Fragment key={row.key}>
+                                <TableRow
+                                  data-changed={changed || undefined}
+                                  className={cn(changed && 'bg-accent/50', row.hint && 'border-b-0')}
+                                >
+                                  <TableCell className="ps-4 font-mono text-xs font-medium sm:ps-8">
+                                    {row.code}
+                                  </TableCell>
+                                  <TableCell className="whitespace-normal">{row.description}</TableCell>
+                                  <TableCell className="text-right tabular-nums">
+                                    {editing ? (
+                                      <div className="ms-auto flex w-28 flex-col gap-1 sm:w-44">
+                                        <MoneyInput
+                                          aria-label={`Valor do pagamento ${row.code} (${row.description})`}
+                                          value={value}
+                                          allowZero
+                                          maxCents={MAX_QUOTE_PRIZE_CENTS}
+                                          onValueChange={(cents) => change(row, cents ?? 0)}
+                                          disabled={pending}
+                                          aria-invalid={!!error}
+                                          aria-describedby={describedBy || undefined}
+                                          className="h-8 text-right"
+                                        />
+                                        <FieldError id={errorId} message={error} />
+                                      </div>
+                                    ) : row.prizeCents === 0 ? (
+                                      <span className="inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-muted-foreground">
+                                        <Badge variant="outline">Desligada</Badge>
+                                        {formatCents(0)}
+                                      </span>
+                                    ) : (
+                                      formatCents(row.prizeCents)
+                                    )}
+                                  </TableCell>
+                                </TableRow>
+                                {/* Dica abaixo da linha, na largura toda (no celular não espreme a descrição). */}
+                                {row.hint && (
+                                  <TableRow className={cn('hover:bg-transparent', changed && 'bg-accent/50')}>
+                                    <TableCell colSpan={3} className="ps-4 pt-0 whitespace-normal sm:ps-8">
+                                      <p id={hintId} className="max-w-prose text-xs text-muted-foreground">
+                                        {row.hint}
+                                      </p>
+                                    </TableCell>
+                                  </TableRow>
+                                )}
+                              </Fragment>
+                            );
+                          })}
+                      </Fragment>
                     );
                   })}
                 </Fragment>

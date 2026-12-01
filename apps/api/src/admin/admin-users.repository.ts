@@ -44,6 +44,8 @@ export class AdminUsersRepository {
     const where: Prisma.UserWhereInput = {
       tenantId,
       ...(query.status ? { status: query.status } : {}),
+      ...(query.userId ? { id: query.userId } : {}),
+      ...(query.region !== undefined ? { region: query.region === 'none' ? null : query.region } : {}),
       ...(query.search ? searchFilter(query.search) : {}),
       // Indicados do promotor: quem indicou tem de ser promotor (id de jogador comum não lista nada).
       ...(query.promoterId

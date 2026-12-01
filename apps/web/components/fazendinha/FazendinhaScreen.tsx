@@ -73,7 +73,9 @@ export default function FazendinhaScreen({
   const mode = FAZENDINHA_MODES.find((m) => m.id === modeId) ?? FAZENDINHA_MODES[0]!;
   const lotteries = openLotteries(schedule, now, drawDate, query);
   const sold = soldByDay[drawDate] ?? {};
-  const balance = <BalancePill wallet={wallet} />;
+  const balance = (
+    <BalancePill wallet={wallet} availableCents={wallet.balanceGames + wallet.prizesGames} />
+  );
 
   useEffect(() => {
     if (soldByDay[drawDate]) return;

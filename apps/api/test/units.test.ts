@@ -46,6 +46,17 @@ beforeEach(async () => {
 
 type Session = Awaited<ReturnType<typeof loginOperator>>;
 
+it('cadastra uma região sem unidades e rejeita nome duplicado na banca', async () => {
+  const manager = await loginOperator(app, 'aurora');
+  const path = '/v1/admin/users/region-options';
+  const name = `Rolândia ${randomUUID()}`;
+  const created = await manager.http.post(path, { name });
+  expect(created.status, JSON.stringify(created.body)).toBe(201);
+  expect(created.body).toEqual({ name });
+  expect((await manager.http.get(path)).body).toContain(name);
+  expect((await manager.http.post(path, { name: name.toLowerCase() })).status).toBe(409);
+});
+
 const TOMORROW = drawDateOf(new Date().toISOString(), 1);
 let nextNumber = 0;
 
@@ -210,15 +221,25 @@ describe('configurações da unidade (painel)', () => {
       { field: 'quoteTableId', from: 'VIP', to: null },
       { field: 'dailyLimitEnabled', from: true, to: false },
     ]);
+    expect(audit[0].unitCommission).toEqual({ beforeBps: 250, afterBps: 250 });
+    const changed = await settings(manager, person.id, { unitCommissionBps: 700 });
+    expect(changed.status).toBe(200);
+    const history = (await manager.http.get(`/v1/admin/audit?action=user.unit&userId=${person.id}`)).body.items;
+    expect(history.map((entry: { unitCommission: unknown }) => entry.unitCommission)).toEqual([
+      { beforeBps: 250, afterBps: 700 },
+      { beforeBps: 250, afterBps: 250 },
+      { beforeBps: 0, afterBps: 250 },
+    ]);
   });
 
-  it('validação: UF, comissão 0–100%, limite positivo e obrigatório para ligar, tabela da banca, corpo vazio', async () => {
+  it('validação: região, comissão 0–100%, limite positivo e obrigatório para ligar, tabela da banca, corpo vazio', async () => {
     const manager = await loginOperator(app, 'aurora');
     const { person } = await unit();
     const bad = [
       {},
-      { region: 'XX' },
-      { region: 'sp' },
+      { region: ' ' },
+      { region: 'sem' },
+      { region: 'a'.repeat(81) },
       { unitCommissionBps: -1 },
       { unitCommissionBps: 10_001 },
       { unitCommissionBps: 2.5 },

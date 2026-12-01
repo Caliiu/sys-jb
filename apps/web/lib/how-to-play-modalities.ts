@@ -99,9 +99,24 @@ export const MODALITY_RULES: readonly ModalityRule[] = [
     wins: 'Acertando 03 dezenas da ESQUERDA do milhar do 1/3 prêmio, em qualquer ordem.',
   },
   {
+    name: 'Terno de Dezena Seco Meio',
+    plays: 'Joga-se com 03 dezenas.',
+    wins: 'Acertando 03 dezenas do MEIO do milhar do 1/3 prêmio, em qualquer ordem.',
+  },
+  {
     name: 'Terno de Dezena',
     plays: 'Joga-se com 03 dezenas ou até 10 dezenas (combinado).',
     wins: 'Acertando três dezenas do 1/5 prêmio. O prêmio é pago proporcionalmente ao número de combinações selecionadas.',
+  },
+  {
+    name: 'Terno de Dezena Esquerda',
+    plays: 'Joga-se com 03 dezenas ou até 10 dezenas (combinado).',
+    wins: 'Acertando três dezenas da ESQUERDA do milhar do 1/5 prêmio. O prêmio é pago proporcionalmente ao número de combinações selecionadas.',
+  },
+  {
+    name: 'Terno de Dezena Meio',
+    plays: 'Joga-se com 03 dezenas ou até 10 dezenas (combinado).',
+    wins: 'Acertando três dezenas do MEIO do milhar do 1/5 prêmio. O prêmio é pago proporcionalmente ao número de combinações selecionadas.',
   },
   {
     name: 'Grupo',
@@ -135,17 +150,17 @@ export const MODALITY_RULES: readonly ModalityRule[] = [
   },
   {
     name: 'Terno de Grupo',
-    plays: 'Joga-se com 03 grupos ou até 06 grupos (combinado).',
+    plays: 'Joga-se com 03 grupos ou até 10 grupos (combinado).',
     wins: `Acertando 03 grupos dentro das posições selecionadas. ${PROPORTIONAL}`,
   },
   {
     name: 'Terno de Grupo Esquerda',
-    plays: 'Joga-se com 03 grupos ou até 06 grupos (combinado).',
+    plays: 'Joga-se com 03 grupos ou até 10 grupos (combinado).',
     wins: `Acertando 03 grupos da ESQUERDA dentro das posições selecionadas. ${PROPORTIONAL}`,
   },
   {
     name: 'Terno de Grupo Meio',
-    plays: 'Joga-se com 03 grupos ou até 06 grupos (combinado).',
+    plays: 'Joga-se com 03 grupos ou até 10 grupos (combinado).',
     wins: `Acertando 03 grupos do MEIO, baseado nas posições selecionadas. ${PROPORTIONAL}`,
   },
   {
@@ -200,20 +215,21 @@ export const MODALITY_RULES: readonly ModalityRule[] = [
   },
   {
     name: 'Seninha',
-    plays: 'Joga-se a partir de 14 dezenas.',
-    wins: 'Acertando 06 dezenas.',
-    extra: 'Sorte Extra: ganhe com 4, 5 e 6 acertos.',
+    plays: 'Joga-se com 13 a 20, 25, 30, 35 ou 40 dezenas, de 01 a 60, no concurso da Mega-Sena.',
+    wins: 'Acertando as 06 dezenas sorteadas no concurso (todas entre as marcadas).',
+    extra: 'Não há prêmio para menos acertos. A aposta vale para o concurso, mesmo se a Caixa adiar a data.',
   },
   {
     name: 'Quininha',
-    plays: 'Joga-se a partir de 13 dezenas.',
-    wins: 'Acertando 05 dezenas.',
-    extra: 'Sorte Extra: ganhe com 3, 4 e 5 acertos.',
+    plays: 'Joga-se com 12 a 20, 25, 30, 35, 40 ou 45 dezenas, de 01 a 80, no concurso da Quina.',
+    wins: 'Acertando as 05 dezenas sorteadas no concurso (todas entre as marcadas).',
+    extra: 'Não há prêmio para menos acertos. A aposta vale para o concurso, mesmo se a Caixa adiar a data.',
   },
   {
-    name: 'Lotinha',
-    plays: 'Joga-se a partir de 16 dezenas.',
-    wins: 'Acertando 15 dezenas.',
+    name: 'Super15',
+    plays: 'Joga-se com 17 a 23 dezenas, de 01 a 25, no concurso da Lotofácil.',
+    wins: 'Acertando as 15 dezenas sorteadas no concurso (todas entre as marcadas).',
+    extra: 'Não há prêmio para menos acertos. A aposta vale para o concurso, mesmo se a Caixa adiar a data.',
   },
   {
     name: 'Passe Vai',

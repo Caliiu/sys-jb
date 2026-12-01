@@ -32,6 +32,7 @@ const PRIZE_KIND = 'PRIZE';
 const ENTRY_LABELS: Record<string, string> = {
   MANUAL_ADJUSTMENT: 'Ajuste',
   OPERATOR_CREDIT: 'Crédito',
+  OPERATOR_DEBIT: 'Débito',
   OPENING_BALANCE: 'Saldo inicial',
   DEPOSIT: 'Recarga Pix',
   WITHDRAWAL: 'Saque',

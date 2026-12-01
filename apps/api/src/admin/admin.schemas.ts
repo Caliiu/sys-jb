@@ -4,7 +4,10 @@ import {
   ADMIN_PRIZES_MAX_DAYS,
   AUDIT_ACTIONS,
   AUDIT_PERIODS,
-  BRAZILIAN_UFS,
+  CAIXA_CONTEST_MAX,
+  CAIXA_GAMES,
+  CAIXA_QUOTE_CODES,
+  type CaixaQuoteCode,
   casinoClosingMonths,
   dayOffsetOf,
   DRAW_MAX_DAY_OFFSET,
@@ -24,10 +27,30 @@ import {
   MAX_WALLET_CREDIT_CENTS,
   MIN_CASINO_COMMISSION_BPS,
   MIN_COMMISSION_BPS,
+  MOVEMENT_NO_REGION,
+  MOVEMENT_REPORT_MODES,
+  MOVEMENT_REPORT_SORTS,
+  parseAdminRegion,
   USER_STATUSES,
   WALLET_CREDIT_BUCKETS,
+  WALLET_DEBIT_BUCKETS,
 } from '@sysjb/contracts';
 import { z } from 'zod';
+
+const adminRegionSchema = z.string({ error: 'Região inválida.' }).transform((value, ctx) => {
+  const region = parseAdminRegion(value);
+  if (region !== null) return region;
+  ctx.addIssue({ code: 'custom', message: 'Região inválida.' });
+  return z.NEVER;
+});
+
+export const createRegionSchema = z.strictObject({ name: adminRegionSchema });
+export type CreateRegionInput = z.output<typeof createRegionSchema>;
+
+export const regionFilterSchema = z.union(
+  [z.literal(MOVEMENT_NO_REGION), adminRegionSchema],
+  { error: 'Região inválida.' },
+).optional();
 
 /** Login do operador por e-mail + senha. Mensagens genéricas: a credencial é decidida no serviço. */
 export const operatorLoginSchema = z.strictObject({
@@ -53,6 +76,8 @@ export const listUsersQuerySchema = z.strictObject({
     .optional()
     .transform((value) => value || undefined),
   status: z.enum(USER_STATUSES).optional(),
+  region: regionFilterSchema,
+  userId: z.uuid({ error: 'userId deve ser um UUID.' }).optional(),
   promoterId: z.uuid({ error: 'promoterId deve ser um UUID.' }).optional(),
 });
 
@@ -96,7 +121,7 @@ export const setUserStatusSchema = z.strictObject({ status: z.enum(USER_STATUSES
  */
 export const updateUnitSettingsSchema = z
   .strictObject({
-    region: z.enum(BRAZILIAN_UFS, { error: 'UF inválida.' }).nullable().optional(),
+    region: adminRegionSchema.nullable().optional(),
     unitCommissionBps: z
       .number({ error: 'Informe a comissão da unidade.' })
       .int('A comissão deve ser um inteiro (centésimos de %).')
@@ -128,6 +153,22 @@ export const walletCreditSchema = z.strictObject({
     .int('Valor em centavos.')
     .min(1, 'Informe um valor maior que zero.')
     .max(MAX_WALLET_CREDIT_CENTS, 'O valor máximo por crédito é R$ 100.000,00.'),
+  note: z
+    .string({ error: 'Informe o motivo.' })
+    .trim()
+    .min(3, 'Informe o motivo (3 a 200 caracteres).')
+    .max(200, 'Motivo muito longo.'),
+});
+
+/** Débito de carteira pelo painel: bolsa de dinheiro, valor em centavos (até R$ 100.000,00), motivo e chave. */
+export const walletDebitSchema = z.strictObject({
+  idempotencyKey: z.uuid({ error: 'Chave inválida.' }),
+  bucket: z.enum(WALLET_DEBIT_BUCKETS, { error: 'Escolha saldo, prêmios ou games.' }),
+  amountCents: z
+    .number({ error: 'Informe o valor.' })
+    .int('Valor em centavos.')
+    .min(1, 'Informe um valor maior que zero.')
+    .max(MAX_WALLET_CREDIT_CENTS, 'O valor máximo por débito é R$ 100.000,00.'),
   note: z
     .string({ error: 'Informe o motivo.' })
     .trim()
@@ -223,6 +264,51 @@ export const setFazendinhaQuotesSchema = z.strictObject({
     .max(FAZENDINHA_MODE_IDS.length * FAZENDINHA_STAKES_CENTS.length),
 });
 
+/** Códigos alterados da Quininha, Seninha e Super15: ao menos um; o serviço recusa código repetido. */
+export const setCaixaQuotesSchema = z.strictObject({
+  quotes: z
+    .array(
+      z.strictObject({
+        code: z.enum(CAIXA_QUOTE_CODES.map((q) => q.code) as [CaixaQuoteCode, ...CaixaQuoteCode[]]),
+        prizeCents,
+      }),
+    )
+    .min(1, 'Nenhuma alteração.')
+    .max(CAIXA_QUOTE_CODES.length),
+});
+
+/** Concurso da Caixa no painel: jogo e número. */
+const caixaContestFields = {
+  game: z.enum(CAIXA_GAMES, { error: 'Jogo inválido.' }),
+  contest: z
+    .number({ error: 'Informe o concurso.' })
+    .int('Concurso inválido.')
+    .min(1, 'Concurso inválido.')
+    .max(CAIXA_CONTEST_MAX, 'Concurso inválido.'),
+};
+
+/** Resultado lançado à mão: as dezenas (o serviço confere quantidade e faixa do jogo) e a data de apuração. */
+export const saveCaixaResultSchema = z.strictObject({
+  ...caixaContestFields,
+  drawDate: z.iso.date('Data inválida.').refine((v) => v >= '2020-01-01', 'Data inválida.'),
+  numbers: z
+    .array(z.string().regex(/^\d{2}$/, 'Dezena inválida.'))
+    .min(1, 'Informe as dezenas.')
+    .max(15),
+});
+export type SaveCaixaResultInput = z.output<typeof saveCaixaResultSchema>;
+
+/** Cancelamento do concurso: motivo de 3 a 200 caracteres (fica no registro e na auditoria). */
+export const cancelCaixaContestSchema = z.strictObject({
+  ...caixaContestFields,
+  reason: z
+    .string({ error: 'Informe o motivo.' })
+    .trim()
+    .min(3, 'Informe o motivo (3 a 200 caracteres).')
+    .max(200, 'Informe o motivo (3 a 200 caracteres).'),
+});
+export type CancelCaixaContestInput = z.output<typeof cancelCaixaContestSchema>;
+
 /** Mês (fechamento de comissões): YYYY-MM (2000-01 a 2099-12). */
 export const commissionMonthSchema = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/, 'Mês inválido (use AAAA-MM).');
 
@@ -236,20 +322,36 @@ export const listAuditQuerySchema = z.strictObject({
 });
 
 /**
- * Bilhetes: dia da venda (data real, de 2000 até hoje em Brasília), página, tamanho (padrão 25) e filtros opcionais
- * por promotor, apostador e sorteio. Chaves desconhecidas são rejeitadas.
+ * Bilhetes: dia ou período da venda em Brasília, paginação e filtros opcionais.
  */
-export const listTicketsQuerySchema = z.strictObject({
-  date: z.string({ error: 'Informe a data.' }).refine((date) => {
-    const offset = dayOffsetOf(new Date().toISOString(), date);
-    return offset !== null && offset <= 0 && date >= '2000-01-01';
-  }, 'Data inválida ou futura.'),
-  page: z.coerce.number().int().min(1).max(1_000_000).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(25),
-  promoterId: z.uuid({ error: 'promoterId deve ser um UUID.' }).optional(),
-  userId: z.uuid({ error: 'userId deve ser um UUID.' }).optional(),
-  drawId: z.uuid({ error: 'drawId deve ser um UUID.' }).optional(),
-});
+export const listTicketsQuerySchema = z
+  .strictObject({
+    date: z.string().optional(),
+    from: z.string().optional(),
+    to: z.string().optional(),
+    page: z.coerce.number().int().min(1).max(1_000_000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(25),
+    region: regionFilterSchema,
+    promoterId: z.uuid({ error: 'promoterId deve ser um UUID.' }).optional(),
+    userId: z.uuid({ error: 'userId deve ser um UUID.' }).optional(),
+    drawId: z.uuid({ error: 'drawId deve ser um UUID.' }).optional(),
+  })
+  .transform(({ date, from, to, ...query }, ctx) => {
+    if (date !== undefined) {
+      const offset = dayOffsetOf(new Date().toISOString(), date);
+      if (from !== undefined || to !== undefined || offset === null || offset > 0 || date < '2000-01-01') {
+        ctx.addIssue({ code: 'custom', path: ['date'], message: 'Data inválida ou futura.' });
+        return z.NEVER;
+      }
+      return { ...query, from: date, to: date };
+    }
+    if (from === undefined || to === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['from'], message: 'Informe o início e o fim do período.' });
+      return z.NEVER;
+    }
+    checkPeriod({ from, to }, ctx, OPERATION_SUMMARY_MAX_DAYS);
+    return { ...query, from, to };
+  });
 
 const prizeFilterCents = z.coerce
   .number({ error: 'Valor de prêmio inválido.' })
@@ -264,6 +366,7 @@ export const listPrizesQuerySchema = z
     to: z.string({ error: 'Informe o fim do período.' }),
     page: z.coerce.number().int().min(1).max(1_000_000).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(25),
+    region: regionFilterSchema,
     promoterId: z.uuid({ error: 'promoterId deve ser um UUID.' }).optional(),
     userId: z.uuid({ error: 'userId deve ser um UUID.' }).optional(),
     drawId: z.uuid({ error: 'drawId deve ser um UUID.' }).optional(),
@@ -352,6 +455,24 @@ export const generalReportQuerySchema = z
 
 export type GeneralReportQuery = z.output<typeof generalReportQuerySchema>;
 
+/** Movimento geral: o mesmo período do relatório geral, região, modo, paginação e ordenação. */
+export const movementReportQuerySchema = z
+  .strictObject({
+    from: z.string({ error: 'Informe o início do período.' }),
+    to: z.string({ error: 'Informe o fim do período.' }),
+    region: regionFilterSchema,
+    promoterId: z.uuid({ error: 'promoterId deve ser um UUID.' }).optional(),
+    userId: z.uuid({ error: 'userId deve ser um UUID.' }).optional(),
+    mode: z.enum(MOVEMENT_REPORT_MODES, { error: 'Modo inválido.' }).default('synthetic'),
+    includeBalances: z.literal('true').optional().transform((value) => value === 'true'),
+    page: z.coerce.number().int().min(1).max(1_000_000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(10),
+    sort: z.enum(MOVEMENT_REPORT_SORTS, { error: 'Ordenação inválida.' }).optional(),
+    dir: z.enum(['asc', 'desc'], { error: 'Direção inválida.' }).default('desc'),
+  })
+  .superRefine((query, ctx) => checkPeriod(query, ctx, OPERATION_SUMMARY_MAX_DAYS));
+export type MovementReportQuery = z.output<typeof movementReportQuerySchema>;
+
 /** Vendas por extração: período pela data do jogo (até o fim da janela de apostas), promotor e apostador. */
 export const salesByDrawQuerySchema = z
   .strictObject({
@@ -427,8 +548,10 @@ export type UpdateUnitSettingsInput = z.output<typeof updateUnitSettingsSchema>;
 export type ListAuditQuery = z.output<typeof listAuditQuerySchema>;
 export type ListTicketsQuery = z.output<typeof listTicketsQuerySchema>;
 export type WalletCreditInput = z.output<typeof walletCreditSchema>;
+export type WalletDebitInput = z.output<typeof walletDebitSchema>;
 export type SetCommissionSettingsInput = z.output<typeof setCommissionSettingsSchema>;
 export type SetTraditionalQuotesInput = z.output<typeof setTraditionalQuotesSchema>;
 export type SetFazendinhaQuotesInput = z.output<typeof setFazendinhaQuotesSchema>;
+export type SetCaixaQuotesInput = z.output<typeof setCaixaQuotesSchema>;
 export type CreateQuoteTableInput = z.output<typeof createQuoteTableSchema>;
 export type RenameQuoteTableInput = z.output<typeof renameQuoteTableSchema>;

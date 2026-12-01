@@ -27,6 +27,8 @@ import {
   SYNTHETIC_PASSWORD,
   tenantId,
   settleAll,
+  notSunday,
+  saleDayWhere,
 } from './helpers.js';
 
 let app: INestApplication;
@@ -46,7 +48,8 @@ type Session = Awaited<ReturnType<typeof loginOperator>>;
 
 const NOW = new Date().toISOString();
 const TODAY = drawDateOf(NOW, 0);
-const TOMORROW = drawDateOf(NOW, 1);
+// Amanhã, ou depois de amanhã se amanhã for domingo (as PT RIO 09/11/21 não correm no domingo).
+const TOMORROW = saleDayWhere(notSunday);
 const RIO_09 = { name: 'LT PT RIO 09HS', hour: 9 };
 
 /** Jogador (indicado por `referrer`, se houver) com saldo e prêmios para apostar. */

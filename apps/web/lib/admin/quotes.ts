@@ -1,15 +1,21 @@
 import {
   type AdminQuoteTable,
-  FAZENDINHA_MODE_CODES,
+  CAIXA_GAME_INFO,
+  type CaixaGame,
+  type CaixaQuoteCode,
   FAZENDINHA_MODES,
+  FAZENDINHA_MODE_CODES,
   type FazendinhaModeId,
   MAX_QUOTE_PRIZE_CENTS,
   QUOTE_TABLE_NAME_MAX,
+  type SetCaixaQuotesRequest,
   type SetFazendinhaQuotesRequest,
   type SetTraditionalQuotesRequest,
   type TraditionalQuoteModality,
+  fazendinhaQuoteCode,
 } from '@sysjb/contracts';
 import { formatBrl } from '../currency';
+import { TRADITIONAL_QUOTE_CODES } from '../quote-codes';
 import { ADMIN_ROUTES } from './admin-routes';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,55 +32,90 @@ export function parseQuoteTableKey(raw: string | string[] | undefined): string |
 export const quotesHref = (tableId?: string | null): string =>
   tableId ? `${ADMIN_ROUTES.quotes}?tabela=${encodeURIComponent(tableId)}` : ADMIN_ROUTES.quotes;
 
-/** Sigla de cada modalidade do Tradicional na tabela (coluna Código). */
-export const TRADITIONAL_QUOTE_CODES: Record<TraditionalQuoteModality, string> = {
-  unidade: 'U',
-  grupo: 'G',
-  dezena: 'D',
-  centena: 'C',
-  milhar: 'M',
-  duque_gp: 'DG',
-  terno_gp: 'TG',
-  quadra_gp: 'QG',
-  quina_gp_8_5: 'QNG',
-  sena_gp_10_6: 'SNG',
-  duque_dez: 'DD',
-  terno_dez_seco: 'TDS',
-  terno_dez: 'TD',
-  palpitao: 'PLP',
-  passe_vai: 'PV',
-  passe_vai_vem: 'PVV',
-};
+/** Siglas da tabela oficial (compartilhadas com o app: a busca de modalidade aceita o código). */
+export { TRADITIONAL_QUOTE_CODES };
 
-export type QuoteGameId = 'tradicional' | 'fazendinha';
+/** Grupos da tela: Tradicional, Fazendinha e os jogos da Caixa (Quininha, Seninha e Super15, num grupo só). */
+export type QuoteGameId = 'tradicional' | 'fazendinha' | 'caixa';
 
-/** Uma linha da tabela de pagamento (modalidade do Tradicional ou modalidade × valor da Fazendinha). */
+/**
+ * Uma linha da tabela de pagamento (modalidade do Tradicional, modalidade × valor da Fazendinha ou código da Quininha,
+ * Seninha e Super15).
+ */
 export type QuoteRow = {
   /** Chave estável da linha: "tradicional:centena" ou "fazendinha:grupo:100". */
   key: string;
   code: string;
   description: string;
   prizeCents: number;
+  /** Família da linha na tela (cabeçalho recolhível): QUOTE_FAMILIES. */
+  family: string;
+  /** Explicação da linha, quando o valor não é um prêmio comum (ex.: MILHAR E CT só liga/desliga). */
+  hint?: string;
 } & (
   | { game: 'tradicional'; modality: TraditionalQuoteModality }
   | { game: 'fazendinha'; mode: FazendinhaModeId; stakeCents: number }
+  | { game: 'caixa'; caixaCode: CaixaQuoteCode }
 );
 
 export const traditionalKey = (modality: string) => `tradicional:${modality}`;
 export const fazendinhaKey = (mode: string, stakeCents: number) => `fazendinha:${mode}:${stakeCents}`;
+export const caixaKey = (code: string) => `caixa:${code}`;
 
-const MODE_LABELS = new Map(FAZENDINHA_MODES.map((mode) => [mode.id, mode.label]));
+/**
+ * Famílias da tabela na tela, cada uma com cabeçalho recolhível (a tabela tem ~180 linhas). O Tradicional é agrupado
+ * pela sigla da tabela oficial (a base com as derivadas: invertida, esquerda, meio, mais números); a Fazendinha, por
+ * modalidade. A ordem da tela é a das linhas.
+ */
+export const QUOTE_FAMILIES: ReadonlyArray<{ id: string; title: string; match?: RegExp }> = [
+  { id: 'centena', title: 'Centena', match: /^C/ },
+  { id: 'milhar', title: 'Milhar', match: /^M(?!BRINDE$)/ },
+  { id: 'unidade', title: 'Unidade', match: /^U$/ },
+  { id: 'dezena', title: 'Dezena', match: /^D[EM]?$/ },
+  { id: 'duque-dezena', title: 'Duque de dezena', match: /^DD/ },
+  { id: 'terno-dezena', title: 'Terno de dezena', match: /^TD/ },
+  { id: 'grupo', title: 'Grupo', match: /^G[EM]?$/ },
+  { id: 'duque-grupo', title: 'Duque de grupo', match: /^DG/ },
+  { id: 'terno-grupo', title: 'Terno de grupo', match: /^TG/ },
+  { id: 'quadra-quina-sena', title: 'Quadra, quina e sena de grupo', match: /^(QAG|QIG|SG)/ },
+  { id: 'palpitao-passe', title: 'Palpitão e passe', match: /^(PP|PV)/ },
+  { id: 'milhar-brinde', title: 'Milhar Brinde', match: /^MBRINDE$/ },
+  { id: 'outras', title: 'Outras' },
+  ...FAZENDINHA_MODES.map((mode) => ({ id: `fazendinha-${mode.id}`, title: `Fazendinha ${mode.label.toLowerCase()}` })),
+  ...Object.values(CAIXA_GAME_INFO).map((info) => ({
+    id: `caixa-${info.id}`,
+    title: `${info.label} (concurso da ${info.contestName})`,
+  })),
+];
 
-/** As linhas da tabela, na ordem da tela: o Tradicional (ordem da API) e a Fazendinha por modalidade e valor. */
-export function quoteRows(table: Pick<AdminQuoteTable, 'traditional' | 'fazendinha'>): QuoteRow[] {
-  const traditional: QuoteRow[] = table.traditional.map((q) => ({
-    key: traditionalKey(q.modality),
-    game: 'tradicional',
-    modality: q.modality,
-    code: TRADITIONAL_QUOTE_CODES[q.modality] ?? q.modality.toUpperCase(),
-    description: q.label,
-    prizeCents: q.prizeCents,
-  }));
+/** Família de uma linha dos jogos da Caixa ("caixa-quininha"). */
+const caixaFamily = (game: CaixaGame) => `caixa-${game}`;
+
+const traditionalFamily = (code: string) => QUOTE_FAMILIES.find((family) => family.match?.test(code))?.id ?? 'outras';
+
+/** Dica da MILHAR E CT: o valor só liga/desliga (o prêmio é pela milhar e pela centena). */
+export const MILHAR_CENTENA_HINT =
+  'Só liga/desliga: R$ 0,00 = não vende; qualquer valor acima de zero = vende. O prêmio é pago pelas cotações da ' +
+  'MILHAR (M) e da CENTENA (C), metade do valor apostado em cada; o valor digitado aqui não entra no prêmio.';
+
+/**
+ * As linhas da tabela, na ordem da tela: o Tradicional (ordem da API), a Fazendinha por modalidade e valor e os jogos
+ * da Caixa por código (ordem da tabela de pagamentos).
+ */
+export function quoteRows(table: Pick<AdminQuoteTable, 'traditional' | 'fazendinha' | 'caixa'>): QuoteRow[] {
+  const traditional: QuoteRow[] = table.traditional.map((q) => {
+    const code = TRADITIONAL_QUOTE_CODES[q.modality] ?? q.modality.toUpperCase();
+    return {
+      key: traditionalKey(q.modality),
+      game: 'tradicional',
+      modality: q.modality,
+      code,
+      description: q.label,
+      prizeCents: q.prizeCents,
+      family: traditionalFamily(code),
+      ...(q.modality === 'milhar_centena' ? { hint: MILHAR_CENTENA_HINT } : {}),
+    };
+  });
   const modeOrder = new Map(FAZENDINHA_MODES.map((mode, index) => [mode.id, index]));
   const fazendinha: QuoteRow[] = [...table.fazendinha]
     .sort((a, b) => (modeOrder.get(a.mode) ?? 0) - (modeOrder.get(b.mode) ?? 0) || a.stakeCents - b.stakeCents)
@@ -83,11 +124,43 @@ export function quoteRows(table: Pick<AdminQuoteTable, 'traditional' | 'fazendin
       game: 'fazendinha',
       mode: q.mode,
       stakeCents: q.stakeCents,
-      code: `${FAZENDINHA_MODE_CODES[q.mode]}-${q.stakeCents / 100}`,
-      description: `FAZENDINHA ${MODE_LABELS.get(q.mode) ?? q.mode.toUpperCase()} ${formatBrl(q.stakeCents)}`,
+      code: fazendinhaQuoteCode(q.mode, q.stakeCents),
+      description: `FAZENDINHA ${FAZENDINHA_MODE_CODES[q.mode]}-${q.stakeCents / 100}`,
       prizeCents: q.prizeCents,
+      family: `fazendinha-${q.mode}`,
     }));
-  return [...traditional, ...fazendinha];
+  const caixa: QuoteRow[] = table.caixa.map((q) => ({
+    key: caixaKey(q.code),
+    game: 'caixa',
+    caixaCode: q.code,
+    code: q.code,
+    description: q.label,
+    prizeCents: q.prizeCents,
+    family: caixaFamily(q.game),
+  }));
+  return [...traditional, ...fazendinha, ...caixa];
+}
+
+/** Linhas de uma família na tela. */
+export interface QuoteFamilyRows {
+  id: string;
+  title: string;
+  rows: QuoteRow[];
+}
+
+/** Agrupa as linhas por família, na ordem em que a família aparece pela primeira vez. */
+export function groupQuoteRows(rows: readonly QuoteRow[]): QuoteFamilyRows[] {
+  const groups = new Map<string, QuoteFamilyRows>();
+  for (const row of rows) {
+    let group = groups.get(row.family);
+    if (!group) {
+      const title = QUOTE_FAMILIES.find((family) => family.id === row.family)?.title ?? row.family;
+      group = { id: row.family, title, rows: [] };
+      groups.set(row.family, group);
+    }
+    group.rows.push(row);
+  }
+  return [...groups.values()];
 }
 
 /** Texto comparável: sem acentos, sem diferenciar maiúsculas, espaços das pontas removidos. */
@@ -98,17 +171,22 @@ const normalize = (value: string) =>
     .toLowerCase()
     .trim();
 
-/** Filtro da tela por código ou descrição (ex.: "c", "centena", "gp-1"); vazio = todas. */
+/** Filtro da tela por código ou descrição (ex.: "c", "centena", "fzg1", "gp-1"); vazio = todas. */
 export function filterQuoteRows(rows: readonly QuoteRow[], term: string): readonly QuoteRow[] {
   const needle = normalize(term);
   if (!needle) return rows;
-  return rows.filter((row) => normalize(row.code).includes(needle) || normalize(row.description).includes(needle));
+  return rows.filter((row) =>
+    normalize(row.code).includes(needle) ||
+    normalize(row.description).includes(needle) ||
+    (row.game === 'fazendinha' && normalize(row.mode).includes(needle)),
+  );
 }
 
-/** Itens alterados, no formato dos dois endpoints (cada jogo grava separado na API). */
+/** Itens alterados, no formato dos endpoints (cada jogo grava separado na API). */
 export interface QuoteValuesChanges {
   traditional: SetTraditionalQuotesRequest['quotes'];
   fazendinha: SetFazendinhaQuotesRequest['quotes'];
+  caixa: SetCaixaQuotesRequest['quotes'];
 }
 
 export type QuoteValuesDiff =
@@ -122,7 +200,7 @@ export const QUOTE_PRIZE_HELP = `De R$ 0,00 (desligada) a ${formatBrl(MAX_QUOTE_
  */
 export function quoteValuesDiff(rows: readonly QuoteRow[], draft: Readonly<Record<string, number>>): QuoteValuesDiff {
   const fieldErrors: Record<string, string> = {};
-  const changes: QuoteValuesChanges = { traditional: [], fazendinha: [] };
+  const changes: QuoteValuesChanges = { traditional: [], fazendinha: [], caixa: [] };
   for (const row of rows) {
     const prizeCents = draft[row.key];
     if (prizeCents === undefined || prizeCents === row.prizeCents) continue;
@@ -131,10 +209,16 @@ export function quoteValuesDiff(rows: readonly QuoteRow[], draft: Readonly<Recor
       continue;
     }
     if (row.game === 'tradicional') changes.traditional.push({ modality: row.modality, prizeCents });
-    else changes.fazendinha.push({ mode: row.mode, stakeCents: row.stakeCents, prizeCents });
+    else if (row.game === 'fazendinha')
+      changes.fazendinha.push({ mode: row.mode, stakeCents: row.stakeCents, prizeCents });
+    else changes.caixa.push({ code: row.caixaCode, prizeCents });
   }
   if (Object.keys(fieldErrors).length > 0) return { ok: false, fieldErrors };
-  return { ok: true, changes, count: changes.traditional.length + changes.fazendinha.length };
+  return {
+    ok: true,
+    changes,
+    count: changes.traditional.length + changes.fazendinha.length + changes.caixa.length,
+  };
 }
 
 /**

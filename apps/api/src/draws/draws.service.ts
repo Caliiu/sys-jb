@@ -51,7 +51,7 @@ const FIELD_LABELS: Record<keyof SaveDrawInput, string> = {
   sortOrder: 'Ordem',
 };
 
-function toAdminDraw(row: Draw): AdminDraw {
+function toAdminDraw(row: Draw, hasBets = false): AdminDraw {
   return {
     id: row.id,
     group: row.groupName,
@@ -68,10 +68,17 @@ function toAdminDraw(row: Draw): AdminDraw {
         : null,
     active: row.active,
     sortOrder: row.sortOrder,
+    hasBets,
   };
 }
 
-const toPublicDraw = ({ active: _active, sortOrder: _sortOrder, code: _code, ...draw }: AdminDraw): PublicDraw => draw;
+const toPublicDraw = ({
+  active: _active,
+  sortOrder: _sortOrder,
+  code: _code,
+  hasBets: _hasBets,
+  ...draw
+}: AdminDraw): PublicDraw => draw;
 
 const toPublicException = (row: DrawException): PublicDrawException => ({
   date: fromDate(row.date),
@@ -285,16 +292,22 @@ export class DrawsService {
   /** Todos os sorteios e as exceções de hoje em diante. */
   private async load(tx: TenantTx, tenantId: string): Promise<AdminDrawsResponse> {
     const today = toDate(drawDateOf(new Date().toISOString(), 0));
-    const [draws, exceptions] = await Promise.all([
+    const [draws, exceptions, withBets] = await Promise.all([
       tx.draw.findMany({ where: { tenantId }, orderBy: ORDER }),
       tx.drawException.findMany({
         where: { tenantId, date: { gte: today } },
         include: { draw: { select: { name: true } } },
         orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
       }),
+      // Mesma conferência da trava draws_guard_bets (nome + hora, apostas de qualquer data).
+      tx.$queryRaw<Array<{ id: string }>>`
+        SELECT d."id" FROM "draws" d
+        WHERE d."tenant_id" = ${tenantId}::uuid AND "draw_has_bets"(d."tenant_id", d."name", d."draw_minutes" / 60)
+      `,
     ]);
+    const hasBets = new Set(withBets.map((row) => row.id));
     return {
-      draws: draws.map(toAdminDraw),
+      draws: draws.map((row) => toAdminDraw(row, hasBets.has(row.id))),
       exceptions: exceptions.map((row): AdminDrawException => ({
         ...toPublicException(row),
         id: row.id,

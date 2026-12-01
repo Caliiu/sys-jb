@@ -19,13 +19,17 @@ interface RechargeFormProps {
   balanceVisible: boolean;
   /** Bônus de recarga que vale agora (null = sem aviso). */
   bonus?: PublicDepositBonusOffers | null;
+  initialAmountCents?: number;
+  initialDestination?: RechargeDestination;
 }
 
 /** Etapa 1 da recarga: valor e destino do crédito. */
-export default function RechargeForm({ onCharge, balanceCents, balanceVisible, bonus = null }: RechargeFormProps) {
+export default function RechargeForm({
+  onCharge, balanceCents, balanceVisible, bonus = null, initialAmountCents = 0, initialDestination,
+}: RechargeFormProps) {
   const router = useRouter();
-  const [amountCents, setAmountCents] = useState(0);
-  const [destination, setDestination] = useState<RechargeDestination | null>(null);
+  const [amountCents, setAmountCents] = useState(initialAmountCents);
+  const [destination, setDestination] = useState<RechargeDestination | null>(initialDestination ?? null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 

@@ -1,3 +1,4 @@
+import { parseAdminRegion, MOVEMENT_NO_REGION } from '@sysjb/contracts';
 import {
   ADMIN_PRIZE_FILTER_MAX_CENTS,
   ADMIN_PRIZES_MAX_DAYS,
@@ -22,6 +23,7 @@ export interface PrizesQuery {
   page: number;
   pageSize: number;
   /** '' = todos. */
+  region?: string;
   promoterId: string;
   userId: string;
   drawId: string;
@@ -96,6 +98,7 @@ export function parsePrizesQuery(raw: Record<string, string | string[] | undefin
     to: validPeriod ? to : today,
     page: Number.isInteger(page) && page >= 1 && page <= 1_000_000 ? page : 1,
     pageSize: parsePageSize(raw.pageSize),
+    ...(first(raw.regiao) ? { region: first(raw.regiao) === MOVEMENT_NO_REGION ? MOVEMENT_NO_REGION : parseAdminRegion(first(raw.regiao) ?? '') ?? '' } : {}),
     promoterId: uuidOf(raw.promotor),
     userId: uuidOf(raw.apostador),
     drawId: uuidOf(raw.extracao),
@@ -109,6 +112,7 @@ export function parsePrizesQuery(raw: Record<string, string | string[] | undefin
 export function prizesHref(query: Partial<PrizesQuery> & { from: string; to: string }): string {
   const params = new URLSearchParams({ de: query.from, ate: query.to });
   if (query.drawId) params.set('extracao', query.drawId);
+  if (query.region) params.set('regiao', query.region);
   if (query.promoterId) params.set('promotor', query.promoterId);
   if (query.userId) params.set('apostador', query.userId);
   if (query.minPrizeCents != null) params.set('min', reaisText(query.minPrizeCents));

@@ -18,6 +18,8 @@ import { DepositsService } from '../src/payments/deposits.service.js';
 import { misticPayPixKey } from '../src/payments/misticpay.gateway.js';
 import { loadPaymentsConfig } from '../src/payments/payments.config.js';
 import { WithdrawalsService, withdrawalPush } from '../src/payments/withdrawals.service.js';
+import { withdrawalFee } from '@sysjb/contracts';
+
 import { PushService } from '../src/push/push.service.js';
 import {
   SYNTHETIC_PASSWORD,
@@ -512,6 +514,9 @@ describe('análise e conclusão', () => {
 
     const manager = await loginOperator(app, 'aurora');
     const list = await adminList(manager.http, '&status=PAID');
+    expect((await manager.http.patch(`/v1/admin/users/${me.id}/settings`, { region: 'Rolândia' })).status).toBe(200);
+    expect((await adminList(manager.http, '&status=PAID&region=Rol%C3%A2ndia')).items).toHaveLength(1);
+    expect((await adminList(manager.http, '&status=PAID&region=none')).items).toHaveLength(0);
     expect(list.items).toHaveLength(1);
     expect(list.items[0]).toMatchObject({ beneficiaryMatches: true, beneficiary: { document: me.document } });
     expect(list.paidTotalCents).toBe(3000);
@@ -650,6 +655,8 @@ describe('configuração e travas do banco', () => {
       maxCents: 500000,
       dailyCount: 3,
       autoLimitCents: 20000,
+      feeFixedCents: 0,
+      feePercentBps: 0,
     } satisfies WithdrawalSettings);
     const saved = await manager.http.put('/v1/admin/withdrawal-settings', {
       enabled: true,
@@ -740,6 +747,182 @@ describe('configuração e travas do banco', () => {
     await grantPrizes(me, 1234, 766);
     const res = await me.http.get('/v1/me');
     expect((res.body as PublicUser).wallet.withdrawable).toBe(2000);
+  });
+});
+
+/** Grava limites e taxa de saque como Gerente (o resto no padrão). */
+async function feeSettings(fee: { feeFixedCents: number; feePercentBps: number }, extra: Record<string, unknown> = {}) {
+  const manager = await loginOperator(app, 'aurora');
+  const res = await manager.http.put('/v1/admin/withdrawal-settings', {
+    enabled: true,
+    minCents: 1000,
+    maxCents: 500000,
+    dailyCount: 10,
+    autoLimitCents: 20000,
+    ...fee,
+    ...extra,
+  });
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return res.body as WithdrawalSettings;
+}
+
+describe('taxa de saque (custo da banca)', () => {
+  it('conta: fixa, percentual (meio centavo para cima) e as duas', () => {
+    expect(withdrawalFee(4000, { feeFixedCents: 250, feePercentBps: 0 })).toBe(250);
+    expect(withdrawalFee(4000, { feeFixedCents: 0, feePercentBps: 150 })).toBe(60);
+    expect(withdrawalFee(4000, { feeFixedCents: 200, feePercentBps: 150 })).toBe(260);
+    // 1000 × 0,25% = 2,5 centavos → 3; 1001 × 0,15% = 1,5015 → 2; 1234 × 1,5% = 18,51 → 19; 1030 × 0,1% = 1,03 → 1.
+    expect(withdrawalFee(1000, { feeFixedCents: 0, feePercentBps: 25 })).toBe(3);
+    expect(withdrawalFee(1001, { feeFixedCents: 0, feePercentBps: 15 })).toBe(2);
+    expect(withdrawalFee(1234, { feeFixedCents: 0, feePercentBps: 150 })).toBe(19);
+    expect(withdrawalFee(1030, { feeFixedCents: 0, feePercentBps: 10 })).toBe(1);
+    expect(withdrawalFee(5000, { feeFixedCents: 0, feePercentBps: 0 })).toBe(0);
+  });
+
+  it('o cliente recebe o valor inteiro; a taxa só fica registrada; o jogador nunca vê a taxa', async () => {
+    const manager = await configured();
+    await feeSettings({ feeFixedCents: 200, feePercentBps: 150 });
+    const me = await player();
+    await grantPrizes(me, 10000);
+
+    const result = await requested(me, 4000);
+    expect(result.withdrawal).toMatchObject({ amountCents: 4000, status: 'PROCESSING' });
+    expect(await prizes(me)).toEqual({ jb: 6000, games: 0 });
+    const row = await rowOf('aurora', result.withdrawal.id);
+    expect(row).toMatchObject({ amount_cents: '4000', fee_cents: '260' });
+    expect(row).not.toHaveProperty('net_cents');
+    const [payout] = [...fake.payouts.values()];
+    expect(payout!.amount).toBe(40);
+
+    // Nada da taxa chega ao jogador (nem no pedido, nem na lista, nem nos limites).
+    const mine = (await me.http.get('/v1/payments/withdrawals')).body as MyWithdrawals;
+    expect(JSON.stringify(result)).not.toMatch(/fee/i);
+    expect(JSON.stringify(mine)).not.toMatch(/fee|net/i);
+
+    // Mudar a taxa depois não altera o saque já pedido (retrato).
+    await feeSettings({ feeFixedCents: 0, feePercentBps: 0 });
+    expect(await rowOf('aurora', result.withdrawal.id)).toMatchObject({ fee_cents: '260' });
+
+    // Pago: o painel mostra valor, taxa (custo da banca) e custo total; o aviso traz o valor inteiro.
+    payout!.state = 'COMPLETO';
+    await withdrawals.reconcile(await tenantId('aurora'), result.withdrawal.id);
+    const list = await adminList(manager.http, '&status=PAID');
+    expect(list.items[0]).toMatchObject({ amountCents: 4000, feeCents: 260, costCents: 4260 });
+    expect(list.items[0]).not.toHaveProperty('netCents');
+    expect(list).toMatchObject({ paidTotalCents: 4000, paidFeesCents: 260, paidCostCents: 4260 });
+    // Resumo da Operação: saques = o que os clientes receberam; a taxa à parte, como custo; caixa = dep − saq − taxa.
+    const summary = await manager.http.get(`/v1/admin/operation-summary?from=${today()}&to=${today()}`);
+    expect(summary.body).toMatchObject({
+      cashflow: { depositsCents: 0, withdrawalsCents: 4000, withdrawalFeesCents: 260, netCents: -4260 },
+    });
+  });
+
+  it('mínimo e máximo valem sobre o valor pedido, mesmo com taxa alta', async () => {
+    await configured();
+    await feeSettings({ feeFixedCents: 900, feePercentBps: 0 });
+    const me = await player();
+    await grantPrizes(me, 10000);
+    // R$ 10,00 (o mínimo) com taxa de R$ 9,00: o cliente recebe os R$ 10,00 inteiros.
+    expect((await requested(me, 1000)).withdrawal).toMatchObject({ amountCents: 1000 });
+    expect([...fake.payouts.values()][0]!.amount).toBe(10);
+    expect((await request(me, 999)).status).toBe(400);
+  });
+
+  it('automático e análise pelo valor; recusa, falha e cancelamento devolvem o valor inteiro', async () => {
+    const manager = await configured();
+    await feeSettings({ feeFixedCents: 100, feePercentBps: 1000 }, { autoLimitCents: 5000 });
+    const me = await player();
+    await grantPrizes(me, 100000);
+    const auto = await requested(me, 5000);
+    const reviewed = await requested(me, 5100);
+    const canceled = await requested(me, 6000);
+    expect(auto.withdrawal.status).toBe('PROCESSING');
+    expect(reviewed.withdrawal.status).toBe('REVIEW');
+    expect(await prizes(me)).toEqual({ jb: 100000 - 16100, games: 0 });
+
+    const rejected = await manager.http.post(`/v1/admin/withdrawals/${reviewed.withdrawal.id}/review`, {
+      approve: false,
+    });
+    expect((rejected.body as AdminWithdrawalListItem).feeCents).toBe(610);
+    expect(await prizes(me)).toEqual({ jb: 100000 - 11000, games: 0 });
+    expect((await me.http.post(`/v1/payments/withdrawals/${canceled.withdrawal.id}/cancel`, {})).status).toBeLessThan(
+      300,
+    );
+    expect(await prizes(me)).toEqual({ jb: 100000 - 5000, games: 0 });
+    [...fake.payouts.values()][0]!.state = 'FALHA';
+    await withdrawals.reconcile(await tenantId('aurora'), auto.withdrawal.id);
+    expect(await prizes(me)).toEqual({ jb: 100000, games: 0 });
+  });
+
+  it('configuração: faixas da taxa, taxa omitida mantém a atual; auditoria com antes e depois', async () => {
+    const manager = await loginOperator(app, 'aurora');
+    const base = { enabled: true, minCents: 1000, maxCents: 500000, dailyCount: 3, autoLimitCents: 20000 };
+    for (const fee of [
+      { feeFixedCents: -1, feePercentBps: 0 },
+      { feeFixedCents: 100001, feePercentBps: 0 },
+      { feeFixedCents: 0, feePercentBps: 10001 },
+      { feeFixedCents: 0, feePercentBps: 1.5 },
+    ]) {
+      const res = await manager.http.put('/v1/admin/withdrawal-settings', { ...base, ...fee });
+      expect(res.status, JSON.stringify(fee)).toBe(400);
+    }
+
+    expect(await feeSettings({ feeFixedCents: 150, feePercentBps: 75 })).toMatchObject({
+      feeFixedCents: 150,
+      feePercentBps: 75,
+    });
+    // Tela antiga, sem os campos da taxa: mantém a taxa atual.
+    const kept = await manager.http.put('/v1/admin/withdrawal-settings', { ...base, dailyCount: 4 });
+    expect(kept.body).toMatchObject({ dailyCount: 4, feeFixedCents: 150, feePercentBps: 75 });
+
+    const id = await tenantId('aurora');
+    const audits = await asTenant(migratorPool, id, async (c) => {
+      const { rows } = await c.query<{ details: { fields: string[]; changes: unknown[] } }>(
+        `SELECT details FROM audit_logs WHERE action = 'withdrawal.settings' ORDER BY created_at, id`,
+      );
+      return rows.map((r) => r.details);
+    });
+    expect(audits).toHaveLength(2);
+    expect(audits[0]).toEqual({
+      fields: ['dailyCount', 'feeFixedCents', 'feePercentBps'],
+      changes: [
+        { field: 'dailyCount', from: 3, to: 10 },
+        { field: 'feeFixedCents', from: 0, to: 150 },
+        { field: 'feePercentBps', from: 0, to: 75 },
+      ],
+    });
+    expect(audits[1]).toEqual({ fields: ['dailyCount'], changes: [{ field: 'dailyCount', from: 10, to: 4 }] });
+
+    // O banco confere as faixas de novo.
+    await asTenant(migratorPool, id, async (c) => {
+      await expect(
+        c.query('UPDATE tenant_settings SET withdrawal_fee_percent_bps = 10001 WHERE tenant_id = $1', [id]),
+      ).rejects.toThrow(/tenant_settings_withdrawal_fee/);
+    });
+  });
+
+  it('banco: sem taxa = 0; taxa nunca negativa e imutável', async () => {
+    await configured();
+    const me = await player();
+    await grantPrizes(me, 10000);
+    const result = await requested(me, 2000);
+    expect(await rowOf('aurora', result.withdrawal.id)).toMatchObject({ fee_cents: '0' });
+    const id = await tenantId('aurora');
+    await expect(
+      asTenant(migratorPool, id, (c) =>
+        c.query(
+          `INSERT INTO pix_withdrawals (tenant_id, user_id, idempotency_key, amount_cents, fee_cents,
+             from_prizes_jb_cents, from_prizes_games_cents, key_type, key_value, status)
+           VALUES ($1, $2, gen_random_uuid(), 1000, -1, 1000, 0, 'CPF', $3, 'REVIEW')`,
+          [id, me.id, me.document],
+        ),
+      ),
+    ).rejects.toThrow(/pix_withdrawals_fee/);
+    await asTenant(migratorPool, id, async (c) => {
+      await expect(
+        c.query('UPDATE pix_withdrawals SET fee_cents = 10 WHERE id = $1', [result.withdrawal.id]),
+      ).rejects.toThrow(/withdrawal identity is immutable/);
+    });
   });
 });
 

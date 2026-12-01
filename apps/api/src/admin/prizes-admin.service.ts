@@ -7,13 +7,15 @@ import {
   type AdminPrizeStatus,
   type AdminTicketGame,
   type FazendinhaModeId,
+  type CaixaGame,
   findFazendinhaMode,
-  findLotteryModality,
   findLotteryPlacement,
-  formatGuess,
+  formatLotteryItemGuesses,
   GIFT_MILHAR_LABEL,
+  lotteryItemModalityLabel,
   resultFullPrizes,
   SettlementRuleError,
+  settleCaixaTicket,
   settleFazendinhaBet,
   settleLotteryTicket,
   type TicketSettlement,
@@ -63,20 +65,33 @@ interface PendingBet {
   is_gift: boolean;
 }
 
-/** Pule não apurado cujo sorteio já tem resultado, com o resultado (como na apuração). */
-interface PendingPule {
+/** Pule não apurado (colunas comuns aos jogos). */
+interface PuleFields {
   id: string;
   pule_number: number;
   draw_date: Date;
   lottery: string;
   draw_code: string;
   user_id: string;
+}
+
+/** Resultado da extração ligada ao sorteio do pule (como na apuração). */
+interface ResultFields {
   result_lottery: string;
   extraction: number;
   prizes: string[];
   sum_value: string | null;
   multiplication: string | null;
 }
+
+/** Resultado do concurso de um pule dos jogos da Caixa. */
+interface CaixaResultFields {
+  game: CaixaGame;
+  numbers: string[];
+}
+
+/** Pule não apurado cujo sorteio já tem resultado, com o resultado (como na apuração). */
+interface PendingPule extends PuleFields, ResultFields {}
 
 interface ReviewRow {
   game: AdminTicketGame;
@@ -101,16 +116,16 @@ const player = (row: { user_id: string; display_id: number; name: string }) => (
 
 const dateOnly = (date: Date) => date.toISOString().slice(0, 10);
 
-/** Rótulo da modalidade como no app (Loterias ou Fazendinha). */
+/** Rótulo da modalidade como no app (Loterias, jogos da Caixa ou Fazendinha). */
 function modalityLabel(game: AdminTicketGame, modality: string): string {
-  const label = game === 'fazendinha' ? findFazendinhaMode(modality)?.label : findLotteryModality(modality)?.label;
+  const label = game === 'fazendinha' ? findFazendinhaMode(modality)?.label : lotteryItemModalityLabel(modality);
   return label ?? modality.toUpperCase();
 }
 
-/** Palpites como no comprovante (combos com hífen), separados por vírgula. */
+/** Palpites como no comprovante (combos e volantes da Caixa com hífen), separados por vírgula. */
 function guessText(game: AdminTicketGame, modality: string | null, guesses: string[]): string {
-  const lottery = game === 'lotteries' && modality ? findLotteryModality(modality) : undefined;
-  return guesses.map((guess) => (lottery ? formatGuess(lottery, guess) : guess)).join(', ');
+  const formatted = game === 'lotteries' && modality ? formatLotteryItemGuesses(modality, guesses) : guesses;
+  return formatted.join(', ');
 }
 
 const toItem = (row: PrizeRow): AdminPrizeListItem => ({
@@ -218,6 +233,12 @@ export class PrizesAdminService {
       // Jogador, sorteio e promotor: valem para a lista, os avisos e os pendentes.
       const filters = (c: PuleColumns) => Prisma.sql`
         ${query.userId ? Prisma.sql`AND ${c.user} = ${query.userId}::uuid` : Prisma.empty}
+        ${
+          query.region === undefined ? Prisma.empty : Prisma.sql`AND EXISTS (
+            SELECT 1 FROM "users" u
+            WHERE u."tenant_id" = ${tenant.id}::uuid AND u."id" = ${c.user}
+              AND u."region" IS NOT DISTINCT FROM ${query.region === 'none' ? null : query.region}::text)`
+        }
         ${draw ? Prisma.sql`AND ${c.lottery} = ${draw.name} AND ${c.hour} = ${draw.hour}` : Prisma.empty}
         ${
           query.promoterId
@@ -376,7 +397,8 @@ async function pendingBetsOf(
       JOIN "draws" d ON d."tenant_id" = t."tenant_id" AND d."name" = t."lottery" AND d."draw_minutes" / 60 = t."draw_hour"
       JOIN "lottery_results" r
         ON r."draw_date" = t."draw_date" AND r."lottery" = d."result_lottery" AND r."extraction" = d."result_extraction"
-      WHERE t."tenant_id" = ${tenantId}::uuid AND t."canceled_at" IS NULL AND ${period(Prisma.sql`t."draw_date"`)}
+      WHERE t."tenant_id" = ${tenantId}::uuid AND t."canceled_at" IS NULL AND t."contest" IS NULL
+        AND ${period(Prisma.sql`t."draw_date"`)}
         AND t."created_at" < r."received_at"
         AND NOT EXISTS (
           SELECT 1 FROM "pule_settlements" s WHERE s."tenant_id" = t."tenant_id" AND s."lottery_ticket_id" = t."id")
@@ -394,11 +416,31 @@ async function pendingBetsOf(
         ${filters({ user: Prisma.sql`b."user_id"`, lottery: Prisma.sql`b."lottery"`, hour: Prisma.sql`b."draw_hour"` })}`,
   ]);
 
+  // Jogos da Caixa: o resultado do concurso (o oficial; sem ele, o lançado pela banca), recebido depois da venda.
+  const caixaTickets = await tx.$queryRaw<Array<Omit<PendingPule, keyof ResultFields> & CaixaResultFields>>`
+    SELECT t."id", t."pule_number", t."draw_date", t."lottery", t."draw_code", t."user_id", t."game", r."numbers"
+    FROM "lottery_tickets" t
+    JOIN LATERAL (
+      SELECT c."numbers", c."received_at"
+      FROM "caixa_results" c
+      WHERE c."game" = t."game" AND c."contest" = t."contest"
+        AND (c."tenant_id" IS NULL OR c."tenant_id" = t."tenant_id")
+      ORDER BY (c."tenant_id" IS NULL) DESC
+      LIMIT 1
+    ) r ON true
+    WHERE t."tenant_id" = ${tenantId}::uuid AND t."canceled_at" IS NULL AND t."contest" IS NOT NULL
+      AND ${period(Prisma.sql`t."draw_date"`)}
+      AND t."created_at" < r."received_at"
+      AND NOT EXISTS (
+        SELECT 1 FROM "pule_settlements" s WHERE s."tenant_id" = t."tenant_id" AND s."lottery_ticket_id" = t."id")
+      ${filters({ user: Prisma.sql`t."user_id"`, lottery: Prisma.sql`t."lottery"`, hour: Prisma.sql`t."draw_hour"` })}`;
+  const ticketIds = [...tickets, ...caixaTickets].map((t) => t.id);
+
   const [items, betRows] = await Promise.all([
-    tickets.length === 0
+    ticketIds.length === 0
       ? []
       : tx.lotteryTicketItem.findMany({
-          where: { tenantId, ticketId: { in: tickets.map((t) => t.id) } },
+          where: { tenantId, ticketId: { in: ticketIds } },
           orderBy: { position: 'asc' },
         }),
     bets.length === 0
@@ -412,7 +454,7 @@ async function pendingBetsOf(
   for (const item of items) itemsOf.set(item.ticketId, [...(itemsOf.get(item.ticketId) ?? []), item]);
   const betOf = new Map(betRows.map((bet) => [bet.id, bet]));
 
-  const puleOf = (row: PendingPule, game: AdminTicketGame) => ({
+  const puleOf = (row: Pick<PendingPule, keyof PuleFields>, game: AdminTicketGame) => ({
     game,
     pule_number: row.pule_number,
     draw_date: dateOnly(row.draw_date),
@@ -450,6 +492,36 @@ async function pendingBetsOf(
         prize_cents: prize.prizeCents,
         position: prize.position,
         is_gift: item.isGift,
+      });
+    }
+  }
+  for (const ticket of caixaTickets) {
+    const ticketItems = itemsOf.get(ticket.id) ?? [];
+    const outcome = outcomeOf(() =>
+      settleCaixaTicket(
+        ticket.game,
+        ticketItems.map((item) => ({
+          position: item.position,
+          modality: item.modality,
+          guesses: item.guesses,
+          amountCents: Number(item.amountCents),
+          quoteCents: item.quoteCents,
+        })),
+        ticket.numbers,
+      ),
+    );
+    for (const prize of outcome?.items ?? []) {
+      const item = ticketItems.find((i) => i.position === prize.position)!;
+      won.push({
+        ...puleOf(ticket, 'lotteries'),
+        id: item.id,
+        modality: item.modality,
+        placement: item.placement,
+        guesses: prize.guesses,
+        stake_cents: Number(item.totalCents),
+        prize_cents: prize.prizeCents,
+        position: prize.position,
+        is_gift: false,
       });
     }
   }

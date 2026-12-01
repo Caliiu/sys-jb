@@ -6,6 +6,8 @@ const SEARCH_MAX = 100;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface UsersQuery {
+  region?: string;
+  userId?: string;
   page: number;
   pageSize: number;
   search: string;

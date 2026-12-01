@@ -6,11 +6,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/admin/components/ui/button';
+import { RegionFilter } from '@/admin/components/region-filter';
 import { Label } from '@/admin/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/admin/components/ui/select';
 import { ADMIN_ROUTES } from '@/lib/admin/admin-routes';
 import { type PrizesQuery, isPrizesPeriod, prizesHref } from '@/lib/admin/prizes-query';
-import { type PeriodValue, PeriodPicker } from './period-picker';
+import { type PeriodValue, PeriodPicker } from '@/admin/components/period-picker';
+import { PlayerCombobox } from '@/admin/components/player-combobox';
+import type { PlayerOption } from '@/app/admin/actions';
 
 /** Radix Select não aceita item com valor vazio: "todos" usa este. */
 const ALL = 'all';
@@ -27,13 +30,19 @@ type PrizesFiltersProps = {
   today: string;
   /** null = não deu para carregar (o filtro fica só com "todos"). */
   promoters: AdminPromoterOption[] | null;
+  regions?: string[];
+  initialPlayer?: PlayerOption | null;
 };
 
 /** Filtros da tela (na URL): Pesquisar navega para a lista com eles, desde a primeira página. */
-export function PrizesFilters({ query, nowIso, today, promoters }: PrizesFiltersProps) {
+export function PrizesFilters({ query, nowIso, today, promoters, regions = [], initialPlayer }: PrizesFiltersProps) {
   const router = useRouter();
+  const [region, setRegion] = useState(query.region ?? '');
   const [period, setPeriod] = useState<PeriodValue>({ from: query.from, to: query.to });
   const [promoterId, setPromoterId] = useState(query.promoterId || ALL);
+  const [player, setPlayer] = useState<PlayerOption | null>(
+    initialPlayer ?? (query.userId ? { id: query.userId, displayId: 0, name: 'Unidade filtrada' } : null),
+  );
   const [status, setStatus] = useState(STATUS_OPTIONS.find((o) => o.filter === query.status)?.value ?? ALL);
   const [error, setError] = useState(false);
 
@@ -48,11 +57,14 @@ export function PrizesFilters({ query, nowIso, today, promoters }: PrizesFilters
     setError(false);
     router.push(
       prizesHref({
+        ...query,
         from,
         to,
+        region,
         promoterId: promoterId === ALL ? '' : promoterId,
+        userId: player?.id ?? '',
         status: STATUS_OPTIONS.find((o) => o.value === status)?.filter ?? null,
-        pageSize: query.pageSize,
+        page: 1,
       }),
     );
   }
@@ -76,14 +88,15 @@ export function PrizesFilters({ query, nowIso, today, promoters }: PrizesFilters
           }}
         />
       </div>
+      <RegionFilter id="prizes-region" regions={regions} value={region} onChange={setRegion} />
       <div className="grid gap-2">
-        <Label htmlFor="prizes-promoter">Promotor</Label>
+        <Label htmlFor="prizes-promoter">Cobradores</Label>
         <Select value={promoterId} onValueChange={setPromoterId}>
           <SelectTrigger id="prizes-promoter" className="w-full sm:w-60">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL}>Todos os promotores</SelectItem>
+            <SelectItem value={ALL}>Todos os cobradores</SelectItem>
             {(promoters ?? []).map((promoter) => (
               <SelectItem key={promoter.id} value={promoter.id}>
                 {promoter.displayId} · {promoter.name}
@@ -91,10 +104,14 @@ export function PrizesFilters({ query, nowIso, today, promoters }: PrizesFilters
             ))}
             {/* Promotor da URL que não veio nas opções (falha ao carregar): continua escolhido. */}
             {promoterId !== ALL && !promoters?.some((p) => p.id === promoterId) && (
-              <SelectItem value={promoterId}>Promotor filtrado</SelectItem>
+              <SelectItem value={promoterId}>Cobrador filtrado</SelectItem>
             )}
           </SelectContent>
         </Select>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="prizes-unit">Unidades</Label>
+        <PlayerCombobox id="prizes-unit" value={player} onChange={setPlayer} allLabel="Todas as unidades" />
       </div>
       <div className="grid gap-2">
         <Label htmlFor="prizes-status">Status</Label>

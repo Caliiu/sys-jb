@@ -5,7 +5,10 @@ import {
   type OperatorLoginResponse,
   type OperatorRole,
   type PublicUser,
+  type TraditionalQuoteModality,
+  brasiliaNow,
   drawDateOf,
+  weekdayOfDate,
 } from '@sysjb/contracts';
 import pg from 'pg';
 import request from 'supertest';
@@ -62,6 +65,9 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     payments: null,
     // Sem limpeza automática: os testes chamam MaintenanceService.purge quando querem.
     maintenancePurgeMs: null,
+    // Jogos da Caixa: horário padrão (21h / domingo 11h, venda até 30 min antes) e sem busca automática (os testes
+    // chamam CaixaSyncService.sync com um fetch falso).
+    caixa: { clock: { weekdayHour: 21, sundayHour: 11, cutoffMinutes: 30 }, sync: null },
     ...overrides,
   };
 }
@@ -157,10 +163,39 @@ export async function tenantId(slug: TenantSlug): Promise<string> {
  */
 export async function resetUsers(): Promise<void> {
   await migratorPool.query(
-    'TRUNCATE deposit_bonuses, casino_commission_payouts, pix_withdrawals, pix_deposits, payment_gateways, casino_transactions, casino_games, pule_settlements, pule_prizes, push_subscriptions,overdue_snapshots,horoscope_readings,result_consultations, lottery_result_revisions, lottery_results, rate_limit_counters, mural_views, murals, draw_exceptions, draws, lottery_ticket_items, lottery_tickets, traditional_quotes, fazendinha_quotes, quote_tables, wallet_entries, bet_commissions, commission_payouts, commission_closings, tenant_settings, fazendinha_bet_numbers, fazendinha_bets, audit_logs, operator_sessions, operators, operator_login_failures, sessions, login_failures, wallets, users',
+    'TRUNCATE caixa_contest_cancellations, caixa_quotes, caixa_result_revisions, caixa_results, caixa_schedules, deposit_bonuses, casino_commission_payouts, pix_withdrawals, pix_deposits, payment_gateways, casino_transactions, casino_games, pule_settlements, pule_prizes, push_subscriptions,overdue_snapshots,horoscope_readings,result_consultations, lottery_result_revisions, lottery_results, rate_limit_counters, mural_views, murals, draw_exceptions, draws, lottery_ticket_items, lottery_tickets, traditional_quotes, fazendinha_quotes, quote_tables, wallet_entries, bet_commissions, commission_payouts, commission_closings, tenant_settings, fazendinha_bet_numbers, fazendinha_bets, audit_logs, operator_sessions, operators, operator_login_failures, sessions, login_failures, wallets, users',
   );
   await migratorPool.query('SELECT draws_seed_defaults(id) FROM tenants');
 }
+
+/**
+ * Primeira data da janela de venda (de `from` até hoje + 6, em Brasília) cujo dia da semana atende à condição. Hoje
+ * (`from` = 0) só conta se ainda não passou de `openUntil` (HH:MM, Brasília). Sem data na janela: undefined.
+ */
+export function saleDateWhere(
+  test: (weekday: number) => boolean,
+  { from = 1, openUntil = '00:00' }: { from?: number; openUntil?: string } = {},
+): string | undefined {
+  const nowIso = new Date().toISOString();
+  const { hour, minute } = brasiliaNow(nowIso);
+  const [h, m] = openUntil.split(':').map(Number);
+  for (let offset = from; offset <= 6; offset += 1) {
+    if (offset === 0 && hour * 60 + minute >= h! * 60 + m!) continue;
+    const date = drawDateOf(nowIso, offset);
+    if (test(weekdayOfDate(date))) return date;
+  }
+  return undefined;
+}
+
+/** Como saleDateWhere, mas falha se não houver data (de amanhã a hoje + 6 só falta o dia da semana de hoje). */
+export function saleDayWhere(test: (weekday: number) => boolean, from = 1): string {
+  const date = saleDateWhere(test, { from });
+  if (!date) throw new Error('sem data na janela de venda');
+  return date;
+}
+
+/** Segunda a sábado: os sorteios do Rio (PT RIO 09/11/21) e da Maluquinha não correm no domingo. */
+export const notSunday = (weekday: number) => weekday !== 0;
 
 /**
  * Id da tabela de cotação padrão da banca. Banca sem tabela gravada (o reset apaga todas) ganha a padrão, como o
@@ -181,6 +216,26 @@ export async function defaultQuoteTableId(id: string): Promise<string> {
 /** Rota do painel da tabela de cotação padrão da banca (ex.: `${path}/tradicional`). */
 export async function defaultQuoteTablePath(id: string): Promise<string> {
   return `/v1/admin/quote-tables/${await defaultQuoteTableId(id)}`;
+}
+
+/**
+ * Grava um item do Tradicional na tabela padrão da banca, como o painel (ex.: liga a MILHAR E CENTENA, que vem
+ * desligada no padrão).
+ */
+export async function setDefaultTraditionalQuote(
+  id: string,
+  modality: TraditionalQuoteModality,
+  prizeCents: number,
+): Promise<void> {
+  const tableId = await defaultQuoteTableId(id);
+  await asTenant(migratorPool, id, (c) =>
+    c.query(
+      `INSERT INTO traditional_quotes (tenant_id, quote_table_id, modality, prize_cents, updated_at)
+       VALUES ($1, $2, $3, $4, now())
+       ON CONFLICT (tenant_id, quote_table_id, modality) DO UPDATE SET prize_cents = EXCLUDED.prize_cents, updated_at = now()`,
+      [id, tableId, modality, prizeCents],
+    ),
+  );
 }
 
 /** Consulta como dona das tabelas, mas com contexto de banca (FORCE RLS também se aplica a ela). */
@@ -293,4 +348,16 @@ export async function loginOperator(app: INestApplication, tenant: TenantSlug, o
   if (res.status !== 200) throw new Error(`login do operador falhou: ${res.status} ${JSON.stringify(res.body)}`);
   const session = res.body as OperatorLoginResponse;
   return { ...session, email, http: consoleApi(app, { 'X-Operator-Token': session.token }) };
+}
+
+/** Credita Games pelo mesmo caminho do painel, mantendo a carteira conciliada em testes. */
+export async function fundGames(app: INestApplication, tenant: TenantSlug, userId: string, amountCents: number) {
+  const { http } = await loginOperator(app, tenant);
+  const result = await http.post(`/v1/admin/users/${userId}/wallet/credits`, {
+    bucket: 'games',
+    amountCents,
+    note: 'crédito de teste',
+    idempotencyKey: randomUUID(),
+  });
+  if (result.status !== 201) throw new Error(`crédito Games falhou: ${result.status} ${JSON.stringify(result.body)}`);
 }

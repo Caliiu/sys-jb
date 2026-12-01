@@ -65,6 +65,40 @@ async function player(extra: Record<string, unknown> = {}) {
 }
 type Player = Awaited<ReturnType<typeof player>>;
 
+it('conta acessos da banca por dia e deduplica jogadores no período', async () => {
+  const path = '/v1/admin/access-summary';
+  expect((await consoleApi(app).get(path)).status).toBe(401);
+  const support = await loginOperator(app, 'aurora', { role: 'SUPPORT' });
+  expect((await support.http.get(path)).status).toBe(403);
+  const manager = await loginOperator(app, 'aurora');
+  const first = await player();
+  await player();
+  const duplicate = await api(app, 'aurora').post('/v1/auth/login', {
+    document: first.person.document,
+    password: SYNTHETIC_PASSWORD,
+  });
+  expect(duplicate.status).toBe(200);
+  const boreal = await createUser(app, 'boreal');
+  const other = await api(app, 'boreal').post('/v1/auth/login', {
+    document: boreal.document,
+    password: SYNTHETIC_PASSWORD,
+  });
+  expect(other.status).toBe(200);
+
+  const response = await manager.http.get(path);
+  expect(response.status).toBe(200);
+  expect(response.headers['cache-control']).toBe('no-store');
+  expect(response.body).toEqual({
+    logins: 3,
+    uniquePlayers: 2,
+    days: Array.from({ length: 7 }, (_, index) => ({
+      date: day(index - 6),
+      logins: index === 6 ? 3 : 0,
+      uniquePlayers: index === 6 ? 2 : 0,
+    })),
+  });
+});
+
 const credit = (session: Session, userId: string, bucket: 'balance' | 'bonus' | 'games', amountCents: number) =>
   session.http.post(`/v1/admin/users/${userId}/wallet/credits`, {
     idempotencyKey: randomUUID(),
@@ -160,7 +194,7 @@ describe('GET /v1/admin/operation-summary', () => {
       to: TODAY,
       promoter: null,
       newUsers: { signups: 0, firstDeposits: 0, firstDepositRateBps: 0, firstDepositAverageCents: 0 },
-      cashflow: { depositsCents: 0, withdrawalsCents: 0, netCents: 0 },
+      cashflow: { depositsCents: 0, withdrawalsCents: 0, withdrawalFeesCents: 0, netCents: 0 },
       balances: { withdrawableCents: 0, totalCents: 0, creditedCents: 0, bonusCreditedCents: 0 },
       result: { wageredCents: 0, prizesCents: 0, grossCents: 0, commissionCents: 0, netCents: 0 },
       lotteries: { turnoverCents: 0, payoutCents: 0, netCents: 0 },

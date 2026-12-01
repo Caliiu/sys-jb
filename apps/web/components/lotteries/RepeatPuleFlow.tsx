@@ -238,7 +238,10 @@ export default function RepeatPuleFlow({
           game={LOTTERY_GAME_DRAWS[game]}
           selected={draws}
           onChange={changeDraws}
-          onNext={() => show('code')}
+          onNext={(keys) => {
+            if (keys.length !== draws.length) setDraws(keys);
+            show('code');
+          }}
         />
       )}
       {step === 'code' && day && (

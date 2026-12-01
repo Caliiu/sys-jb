@@ -1,18 +1,19 @@
 'use client';
 
-import type { AdminQuoteTableSummary, AdminUserListItem, Page } from '@sysjb/contracts';
-import { Search } from 'lucide-react';
+import type { AdminPromoterOption, AdminQuoteTableSummary, AdminUserListItem, Page } from '@sysjb/contracts';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Main } from '@/admin/components/layout/main';
+import { PrintHeader } from '@/admin/components/print-header';
 import { ReportTable } from '@/admin/components/report-table';
-import { Button } from '@/admin/components/ui/button';
-import { Input } from '@/admin/components/ui/input';
+import { ReportToolbar } from '@/admin/components/report-toolbar';
 import { UrlPagination } from '@/admin/components/url-pagination';
-import { type UnitsQuery, unitsHref } from '@/lib/admin/units';
-import { GiftMilharCard, type GiftMilharState } from './components/gift-milhar-card';
+import { type UnitsQuery, unitsFilterParts, unitsHref, unitsPdfHref, unitsPromoterLabel } from '@/lib/admin/units';
+import { formatDateTime } from '@/lib/datetime';
 import { type UnitDetailState, UnitSettingsSheet } from './components/unit-settings-sheet';
 import { unitsColumns } from './components/units-columns';
+import type { PlayerOption } from '@/app/admin/actions';
+import { UnitsFilters } from './components/units-filters';
 
 export type UnitsProps = {
   query: UnitsQuery;
@@ -22,9 +23,23 @@ export type UnitsProps = {
   /** Tabelas de cotação da banca (para escolher); null = sem `quotes.read` ou falha ao carregar. */
   quoteTables: AdminQuoteTableSummary[] | null;
   /** Milhar Brinde da banca; null = o perfil não vê (sem `quotes.read` nem `quotes.manage`). */
-  giftMilhar: GiftMilharState | null;
-  permissions: { manageUnits: boolean; manageQuotes: boolean };
+  /** `adjustWallet` (`wallet.adjust`): crédito e débito manual na carteira da unidade. */
+  permissions: { manageUnits: boolean; manageQuotes: boolean; adjustWallet?: boolean };
+  /** Promotores para o filtro; null/ausente = não deu para carregar (o filtro some). */
+  promoters?: AdminPromoterOption[] | null;
+  regions?: string[];
+  player?: PlayerOption | null;
+  /** Agora (ISO), do servidor: o "Gerado em" da impressão. */
+  nowIso?: string;
 };
+
+/** Texto da lista vazia conforme os filtros. */
+function emptyText(query: UnitsQuery): string {
+  if (query.search || query.promoterId) return 'Nenhuma unidade encontrada para esses filtros.';
+  if (query.situation === 'ativas') return 'Nenhuma unidade ativa.';
+  if (query.situation === 'bloqueadas') return 'Nenhuma unidade bloqueada.';
+  return 'Nenhuma unidade cadastrada.';
+}
 
 /** Unidade aberta: a da URL, ou a que o operador acabou de abrir/fechar enquanto a navegação não termina. */
 function useOpenUnit(urlId: string | null) {
@@ -37,34 +52,18 @@ function useOpenUnit(urlId: string | null) {
   return [override ? override.id : urlId, (id: string | null) => setOverride({ id })] as const;
 }
 
-/** Busca na API (nome, CPF, telefone ou número), desde a primeira página. */
-function UnitsSearch({ query }: { query: UnitsQuery }) {
-  const router = useRouter();
-  const [search, setSearch] = useState(query.search);
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    router.push(unitsHref({ search: search.trim(), pageSize: query.pageSize }));
-  }
-  return (
-    <form role="search" aria-label="Buscar unidades" onSubmit={submit} className="flex gap-2 print:hidden">
-      <Input
-        type="search"
-        aria-label="Nome, CPF, telefone ou número"
-        placeholder="Nome, CPF, telefone ou número..."
-        value={search}
-        maxLength={100}
-        onChange={(event) => setSearch(event.target.value)}
-        className="h-9 w-full sm:w-80"
-      />
-      <Button type="submit" variant="outline">
-        <Search /> Buscar
-      </Button>
-    </form>
-  );
-}
-
 /** Unidades: as configurações de cada apostador e o Milhar Brinde da banca. */
-export function Units({ query, result, detail, quoteTables, giftMilhar, permissions }: UnitsProps) {
+export function Units({
+  query,
+  result,
+  detail,
+  quoteTables,
+  permissions,
+  promoters = null,
+  regions,
+  player,
+  nowIso,
+}: UnitsProps) {
   const router = useRouter();
   const baseHref = unitsHref(query);
   const [openId, setOpenId] = useOpenUnit(detail?.id ?? null);
@@ -81,14 +80,26 @@ export function Units({ query, result, detail, quoteTables, giftMilhar, permissi
           Clique no nome para ver ou alterar.
         </p>
       </div>
-      {giftMilhar && <GiftMilharCard state={giftMilhar} canManage={permissions.manageQuotes} />}
-      <UnitsSearch key={query.search} query={query} />
+      <PrintHeader
+        parts={[
+          ...unitsFilterParts(query, unitsPromoterLabel(query.promoterId, promoters)),
+          nowIso ? `Gerado em ${formatDateTime(nowIso)}` : null,
+        ]}
+      />
+      <UnitsFilters
+        key={`${query.search}|${query.situation}|${query.promoterId}|${query.region}|${query.userId}`}
+        query={query}
+        promoters={promoters}
+        regions={regions}
+        initialPlayer={player}
+      />
+      <ReportToolbar pdfHref={unitsPdfHref(query)} />
       <ReportTable
         label="Unidades"
         columns={columns}
         rows={result.items}
         rowKey={(unit) => unit.id}
-        emptyText={query.search ? 'Nenhuma unidade encontrada para essa busca.' : 'Nenhuma unidade cadastrada.'}
+        emptyText={emptyText(query)}
       />
       <UrlPagination
         page={result.page}
@@ -101,6 +112,7 @@ export function Units({ query, result, detail, quoteTables, giftMilhar, permissi
         detail={detail && detail.id === openId ? detail : null}
         quoteTables={quoteTables}
         canManage={permissions.manageUnits}
+        canAdjustWallet={permissions.adjustWallet ?? false}
         onClose={() => {
           setOpenId(null);
           router.push(baseHref, { scroll: false });

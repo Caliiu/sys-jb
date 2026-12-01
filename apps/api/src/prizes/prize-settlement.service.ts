@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import {
+  type CaixaGame,
   type FazendinhaModeId,
   type LotterySettlementItem,
   type TicketSettlement,
@@ -7,6 +8,7 @@ import {
   drawDateOf,
   prizesViewPath,
   resultFullPrizes,
+  settleCaixaTicket,
   settleFazendinhaBet,
   settleLotteryTicket,
 } from '@sysjb/contracts';
@@ -36,13 +38,36 @@ interface ResultColumns {
   multiplication: string | null;
 }
 
-/** Pule ainda não apurado, com o resultado do sorteio dele. */
-interface Candidate extends ResultColumns {
+/** Pule ainda não apurado e o resultado que vale para ele (id e revisão: a chave da espera). */
+interface PuleCandidate {
   id: string;
   user_id: string;
   pule_number: number;
   draw_date: string;
   lottery: string;
+  result_id: string;
+  revision: number;
+}
+
+/** Pule de Loterias ou da Fazendinha, com o resultado do sorteio dele. */
+interface Candidate extends PuleCandidate, ResultColumns {}
+
+/** Pule dos jogos da Caixa, com o resultado do concurso (o oficial; sem ele, o lançado pela banca). */
+interface CaixaCandidate extends PuleCandidate {
+  game: CaixaGame;
+  numbers: string[];
+}
+
+/** Pule dos jogos da Caixa já apurado cujo resultado ganhou uma revisão nova. */
+interface CaixaCorrectionRow {
+  id: string;
+  game: CaixaGame;
+  pule_number: number;
+  lottery_ticket_id: string;
+  prize_cents: bigint;
+  revision: number;
+  result_id: string;
+  numbers: string[];
 }
 
 /** Pule já apurado cujo resultado ganhou uma revisão nova. */
@@ -137,6 +162,19 @@ const groupBy = <T, K>(rows: readonly T[], key: (row: T) => K) => {
 
 const lotteryOutcome = (items: readonly ItemRow[] | undefined, result: ResultColumns): TicketSettlement =>
   settleLotteryTicket((items ?? []).map(toSettlementItem), fullPrizes(result));
+
+const caixaOutcome = (game: CaixaGame, items: readonly ItemRow[] | undefined, numbers: string[]): TicketSettlement =>
+  settleCaixaTicket(
+    game,
+    (items ?? []).map((item) => ({
+      position: item.position,
+      modality: item.modality,
+      guesses: item.guesses,
+      amountCents: Number(item.amountCents),
+      quoteCents: item.quoteCents,
+    })),
+    numbers,
+  );
 
 const fazendinhaOutcome = (bet: BetRow | undefined, result: ResultColumns): TicketSettlement => {
   if (!bet) throw new SettlementRuleError('pule da Fazendinha não encontrado');
@@ -257,7 +295,9 @@ export class PrizeSettlementService implements OnApplicationBootstrap, OnModuleD
       const won: Winner[] = [];
       await this.settleLotteries(tenantId, window, summary, won);
       await this.settleFazendinha(tenantId, window, summary, won);
+      await this.settleCaixa(tenantId, window, summary, won);
       await this.checkCorrections(tenantId, window, summary);
+      await this.checkCaixaCorrections(tenantId, window, summary);
       if (won.length > 0) winners.set(tenantId, won);
     }
     // Avisos depois de apurar tudo: um serviço de push lento não atrasa a apuração das outras bancas.
@@ -287,7 +327,7 @@ export class PrizeSettlementService implements OnApplicationBootstrap, OnModuleD
           JOIN "lottery_results" r
             ON r."draw_date" = t."draw_date" AND r."lottery" = d."result_lottery"
            AND r."extraction" = d."result_extraction"
-          WHERE t."tenant_id" = ${tenantId}::uuid AND t."canceled_at" IS NULL
+          WHERE t."tenant_id" = ${tenantId}::uuid AND t."canceled_at" IS NULL AND t."contest" IS NULL
             AND t."draw_date" BETWEEN ${w.from}::date AND ${w.to}::date
             AND (t."draw_date", t."pule_number") > (${cursor.date}::date, ${cursor.pule}::integer)
             AND r."updated_at" <= ${w.cutoff} ${recentOnly(w)}
@@ -369,11 +409,63 @@ export class PrizeSettlementService implements OnApplicationBootstrap, OnModuleD
     }
   }
 
+  /**
+   * Jogos da Caixa: pules dos concursos cujo resultado (o oficial; sem ele, o lançado pela banca) passou da carência.
+   * Vale o concurso, não a data: adiamentos não expiram depois da janela dos jogos tradicionais.
+   */
+  private async settleCaixa(tenantId: string, w: Window, summary: SweepSummary, won: Winner[]): Promise<void> {
+    let after = 0;
+    for (;;) {
+      const page = await this.db.withTenant(tenantId, async (tx) => {
+        const candidates = await tx.$queryRaw<CaixaCandidate[]>`
+          SELECT t."id", t."user_id", t."pule_number", t."draw_date"::text AS draw_date, t."lottery", t."game",
+                 r."id" AS result_id, r."revision", r."numbers"
+          FROM "lottery_tickets" t
+          JOIN LATERAL (
+            SELECT c."id", c."revision", c."numbers", c."updated_at"
+            FROM "caixa_results" c
+            WHERE c."game" = t."game" AND c."contest" = t."contest"
+              AND (c."tenant_id" IS NULL OR c."tenant_id" = t."tenant_id")
+            ORDER BY (c."tenant_id" IS NULL) DESC
+            LIMIT 1
+          ) r ON true
+          WHERE t."tenant_id" = ${tenantId}::uuid AND t."canceled_at" IS NULL AND t."contest" IS NOT NULL
+            AND t."pule_number" > ${after}::integer
+            AND r."updated_at" <= ${w.cutoff} ${recentOnly(w)}
+            AND NOT EXISTS (
+              SELECT 1 FROM "pule_settlements" s WHERE s."tenant_id" = t."tenant_id" AND s."lottery_ticket_id" = t."id")
+          ORDER BY t."pule_number"
+          LIMIT ${BATCH}`;
+        const items =
+          candidates.length === 0
+            ? []
+            : await tx.lotteryTicketItem.findMany({
+                where: { tenantId, ticketId: { in: candidates.map((c) => c.id) } },
+                orderBy: { position: 'asc' },
+              });
+        return { candidates, items: groupBy(items, (item) => item.ticketId) };
+      });
+
+      for (const candidate of page.candidates) {
+        await this.settleOne(
+          tenantId,
+          'caixa',
+          candidate,
+          () => caixaOutcome(candidate.game, page.items.get(candidate.id), candidate.numbers),
+          summary,
+          won,
+        );
+      }
+      if (page.candidates.length < BATCH) return;
+      after = page.candidates.at(-1)!.pule_number;
+    }
+  }
+
   /** Apura um pule numa transação própria; falha de um pule não impede os outros. */
   private async settleOne(
     tenantId: string,
-    game: 'lotteries' | 'fazendinha',
-    candidate: Candidate,
+    game: 'lotteries' | 'fazendinha' | 'caixa',
+    candidate: PuleCandidate,
     compute: () => TicketSettlement,
     summary: SweepSummary,
     won: Winner[],
@@ -402,15 +494,21 @@ export class PrizeSettlementService implements OnApplicationBootstrap, OnModuleD
 
     const settled = outcome;
     try {
-      const rows = await this.db.withTenant(tenantId, (tx) =>
-        game === 'lotteries'
-          ? tx.$queryRaw<Array<{ settled: boolean }>>`
-              SELECT "lottery_settle"(${candidate.id}::uuid, ${candidate.result_id}::uuid, ${candidate.revision}::integer,
-                                      ${settled.prizeCents}::bigint, ${itemsJson(settled)}::jsonb) AS settled`
-          : tx.$queryRaw<Array<{ settled: boolean }>>`
-              SELECT "fazendinha_settle"(${candidate.id}::uuid, ${candidate.result_id}::uuid,
-                                         ${candidate.revision}::integer, ${settled.prizeCents}::bigint) AS settled`,
-      );
+      const rows = await this.db.withTenant(tenantId, (tx) => {
+        if (game === 'lotteries') {
+          return tx.$queryRaw<Array<{ settled: boolean }>>`
+            SELECT "lottery_settle"(${candidate.id}::uuid, ${candidate.result_id}::uuid, ${candidate.revision}::integer,
+                                    ${settled.prizeCents}::bigint, ${itemsJson(settled)}::jsonb) AS settled`;
+        }
+        if (game === 'caixa') {
+          return tx.$queryRaw<Array<{ settled: boolean }>>`
+            SELECT "caixa_settle"(${candidate.id}::uuid, ${candidate.result_id}::uuid, ${candidate.revision}::integer,
+                                  ${settled.prizeCents}::bigint) AS settled`;
+        }
+        return tx.$queryRaw<Array<{ settled: boolean }>>`
+          SELECT "fazendinha_settle"(${candidate.id}::uuid, ${candidate.result_id}::uuid,
+                                     ${candidate.revision}::integer, ${settled.prizeCents}::bigint) AS settled`;
+      });
       this.blocked.delete(candidate.id);
       // false = outra rodada (outra instância) apurou antes.
       if (rows[0]?.settled !== true) return;
@@ -545,8 +643,85 @@ export class PrizeSettlementService implements OnApplicationBootstrap, OnModuleD
     }
   }
 
+  /**
+   * Jogos da Caixa: pules apurados cujo resultado do concurso foi corrigido (ou o manual foi substituído pelo oficial
+   * com outras dezenas) conferidos de novo depois da carência. O pago não muda; a diferença vira aviso no painel.
+   */
+  private async checkCaixaCorrections(tenantId: string, w: Window, summary: SweepSummary): Promise<void> {
+    let after = '00000000-0000-0000-0000-000000000000';
+    for (;;) {
+      const page = await this.db.withTenant(tenantId, async (tx) => {
+        const rows = await tx.$queryRaw<CaixaCorrectionRow[]>`
+          SELECT s."id", t."game", s."pule_number", s."lottery_ticket_id", s."prize_cents", r."revision",
+                 r."id" AS result_id, r."numbers"
+          FROM "pule_settlements" s
+          JOIN "caixa_results" r ON r."id" = s."caixa_result_id"
+          JOIN "lottery_tickets" t ON t."tenant_id" = s."tenant_id" AND t."id" = s."lottery_ticket_id"
+          WHERE s."tenant_id" = ${tenantId}::uuid
+            AND r."revision" > s."checked_revision" AND r."updated_at" <= ${w.cutoff} ${recentOnly(w)}
+            AND s."id" > ${after}::uuid
+          ORDER BY s."id"
+          LIMIT ${BATCH}`;
+        const items =
+          rows.length === 0
+            ? []
+            : await tx.lotteryTicketItem.findMany({
+                where: { tenantId, ticketId: { in: rows.map((row) => row.lottery_ticket_id) } },
+                orderBy: { position: 'asc' },
+              });
+        return { rows, items: groupBy(items, (item) => item.ticketId) };
+      });
+
+      for (const row of page.rows) {
+        const blockKey = `check:${row.id}`;
+        const revisionKey = `${row.result_id}:${row.revision}`;
+        if (this.blocked.get(blockKey) === revisionKey) continue;
+        const outcome = caixaOutcome(row.game, page.items.get(row.lottery_ticket_id), row.numbers);
+        if (outcome.status === 'incomplete') {
+          this.blocked.set(blockKey, revisionKey);
+          continue;
+        }
+        try {
+          const checked = await this.db.withTenant(
+            tenantId,
+            (tx) =>
+              tx.$queryRaw<Array<{ checked: boolean }>>`
+              SELECT "pule_settlement_check"(${row.id}::uuid, ${row.revision}::integer, ${outcome.prizeCents}::bigint,
+                                             ${itemsJson(outcome)}::jsonb) AS checked`,
+          );
+          if (checked[0]?.checked !== true) continue;
+          summary.checked += 1;
+          if (outcome.prizeCents !== Number(row.prize_cents)) {
+            summary.reviews += 1;
+            this.logger.warn(
+              `pule ${row.pule_number}: resultado do concurso corrigido depois da apuração; pago ` +
+                `${brl.format(Number(row.prize_cents) / 100)}, pelo resultado corrigido ` +
+                `${brl.format(outcome.prizeCents / 100)} (ver Operação > Prêmios)`,
+            );
+          }
+        } catch (error) {
+          if (hasSqlState(error, 'SJ007')) continue;
+          summary.failed += 1;
+          if (this.blocked.get(blockKey) !== revisionKey) {
+            this.logger.error(
+              `conferência do pule ${row.pule_number} com o resultado corrigido falhou (${errorCode(error)})`,
+            );
+          }
+          this.blocked.set(blockKey, revisionKey);
+        }
+      }
+      if (page.rows.length < BATCH) return;
+      after = page.rows.at(-1)!.id;
+    }
+  }
+
   /** Deixa o pule de lado até o resultado mudar; o motivo vai para o log uma vez por revisão. */
-  private block(candidate: Candidate, revisionKey: string, message: string, level: 'warn' | 'error' = 'warn'): void {
+  private block(
+    candidate: PuleCandidate,
+    revisionKey: string,
+    message: string,
+    level: 'warn' | 'error' = 'warn',
+  ): void {
     if (this.blocked.get(candidate.id) !== revisionKey) this.logger[level](message);
     this.blocked.set(candidate.id, revisionKey);
   }

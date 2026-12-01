@@ -3,10 +3,12 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   GIFT_MILHAR_LABEL,
   GIFT_MILHAR_MODALITY,
+  giftMilharQuoteCents,
   type GiftMilharSettings,
   LOTTERY_GAME_DRAWS,
-  LOTTERY_GAME_LABELS,
+  LOTTERY_LIMITS,
   type LotteryGame,
+  type LotteryTicketGame,
   type PlaceLotteryTicketsResponse,
   type PublicDraw,
   type PublicLotteryTicket,
@@ -16,12 +18,16 @@ import {
   findLotteryPlacement,
   isDrawOpenAt,
   isLotteryGame,
+  isLotteryTicketGame,
   isValidLotteryGuess,
+  lotteryItemModalityLabel,
+  lotteryTicketGameLabel,
   lotteryCentenaQuoteCents,
   lotteryItemTotalCents,
   lotteryPossiblePrizeCents,
   lotteryQuoteCents,
   placementsFor,
+  valendoGuesses,
 } from '@sysjb/contracts';
 import type { LotteryTicket } from '@sysjb/database';
 import type { UserSession } from '../auth/session.types.js';
@@ -34,6 +40,7 @@ import type { ResolvedTenant } from '../tenancy/tenant.types.js';
 import { DAILY_LIMIT_SQLSTATE, dailyLimitExceeded } from '../units/unit-limits.js';
 import { toPublicWallet } from '../users/user.mapper.js';
 import type { PlaceLotteryTicketsInput, RepeatLotteryTicketInput } from './lotteries.schemas.js';
+import { lockPurchase } from './purchase-lock.js';
 
 const invalid = (field: string, message: string) =>
   new AppError(400, 'VALIDATION_ERROR', 'Payload inválido.', [{ field, message }]);
@@ -42,12 +49,15 @@ const drawClosed = () => new AppError(409, 'DRAW_CLOSED', 'Extração encerrada.
 const invalidPule = () => new AppError(404, 'NOT_FOUND', 'Pule inválida.');
 const modalityUnavailable = () =>
   new AppError(409, 'CONFLICT', 'Esta pule tem uma modalidade que não está mais disponível.');
-const otherGame = (game: LotteryGame) =>
-  new AppError(409, 'CONFLICT', `Esta pule é da ${LOTTERY_GAME_LABELS[game]}. Escolha esse jogo para repetir.`);
+const otherGame = (game: LotteryTicketGame) =>
+  new AppError(409, 'CONFLICT', `Esta pule é da ${lotteryTicketGameLabel(game)}. Escolha esse jogo para repetir.`);
+/** Pule dos jogos da Caixa: vale um concurso só, não se repete. */
+const caixaPule = () =>
+  new AppError(409, 'CONFLICT', 'Pule de concurso da Caixa não pode ser repetida. Faça uma aposta nova.');
 
-/** Jogo gravado no pule (o banco só aceita os dois; outro valor seria dado corrompido). */
-const gameOf = (ticket: Pick<LotteryTicket, 'game'>): LotteryGame => {
-  if (!isLotteryGame(ticket.game)) throw Errors.internal();
+/** Jogo gravado no pule (o banco só aceita os da lista; outro valor seria dado corrompido). */
+const gameOf = (ticket: Pick<LotteryTicket, 'game'>): LotteryTicketGame => {
+  if (!isLotteryTicketGame(ticket.game)) throw Errors.internal();
   return ticket.game;
 };
 
@@ -57,6 +67,7 @@ const closesAtOf = (drawDate: string, draw: PublicDraw) => new Date(`${drawDate}
 
 export interface ItemRow {
   position: number;
+  parentPosition: number | null;
   modality: string;
   placement: string;
   guesses: string[];
@@ -78,6 +89,7 @@ const paidItems = <T extends { isGift: boolean }>(items: readonly T[]) => items.
 
 /** Mesmo item? (palpites na ordem enviada; valores em centavos) */
 const sameItem = (a: ItemRow, b: PlaceLotteryTicketsInput['items'][number]) =>
+  a.parentPosition === (b.parentPosition ?? null) &&
   a.modality === b.modality &&
   a.placement === b.placement &&
   a.split === b.split &&
@@ -102,11 +114,44 @@ export class LotteriesService {
     input: PlaceLotteryTicketsInput,
   ): Promise<PlaceLotteryTicketsResponse> {
     const now = new Date().toISOString();
-    const dayOffset = dayOffsetOf(now, input.drawDate);
-    if (dayOffset === null) throw invalid('drawDate', 'Data inválida.');
-    for (const [i, requested] of input.draws.entries()) {
-      if (input.draws.findIndex((d) => d.name === requested.name) !== i) {
-        throw invalid(`draws.${i}`, 'Loteria repetida.');
+    const dates = new Set<string>();
+    const selections = input.selections.map(({ drawDate, draws }, index) => {
+      const prefix = input.usesSelections ? `selections.${index}.` : '';
+      const dayOffset = dayOffsetOf(now, drawDate);
+      if (dayOffset === null) throw invalid(`${prefix}drawDate`, 'Data inválida.');
+      if (dates.has(drawDate)) throw invalid(`${prefix}drawDate`, 'Data repetida.');
+      dates.add(drawDate);
+      for (const [i, requested] of draws.entries()) {
+        if (draws.findIndex((d) => d.name === requested.name) !== i) {
+          throw invalid(`${prefix}draws.${i}`, 'Loteria repetida.');
+        }
+      }
+      return { drawDate, draws, prefix, dayOffset };
+    });
+    for (const [i, item] of input.items.entries()) {
+      const parentPosition = item.parentPosition;
+      if (parentPosition === undefined) continue;
+      const parent = input.items[parentPosition - 1];
+      if (parentPosition > i || !parent || parent.parentPosition !== undefined) {
+        throw invalid(`items.${i}.parentPosition`, 'Escolha uma aposta principal anterior.');
+      }
+      const last = input.items[i + 1];
+      const isCentena3x =
+        i === parentPosition &&
+        parent.modality === 'centena' &&
+        parent.placement === 'p1' &&
+        item.modality === 'centena_invertida' &&
+        item.placement === 'p1' &&
+        last?.parentPosition === parentPosition &&
+        last.modality === 'centena' &&
+        last.placement === 'p1_5' &&
+        [item, last].every((leg) => leg.amountCents === parent.amountCents && leg.split === parent.split);
+      const guesses = isCentena3x ? parent.guesses : valendoGuesses(parent.modality, item.modality, parent.guesses);
+      if (!guesses) {
+        throw invalid(`items.${i}.modality`, 'Combinação indisponível para Valendo.');
+      }
+      if (item.guesses.join(',') !== guesses.join(',')) {
+        throw invalid(`items.${i}.guesses`, 'Palpites do Valendo incompatíveis com a aposta principal.');
       }
     }
 
@@ -118,63 +163,83 @@ export class LotteriesService {
     try {
       // Uma transação para tudo: sorteios, cotação, pules e débitos (poucas idas ao banco, leitura consistente).
       return await this.db.withTenant(tenant.id, async (tx) => {
-        const found = await this.drawsService.forSale(
-          tx,
-          tenant.id,
-          input.draws,
-          LOTTERY_GAME_DRAWS[input.game],
-          input.drawDate,
-        );
-        const draws = found.map((draw, i) => {
-          if (!draw) throw invalid(`draws.${i}`, 'Loteria inexistente ou sem sorteio nesse dia.');
-          return draw;
+        await lockPurchase(tx, tenant.id, session.userId, input.idempotencyKey);
+        const raced = await tx.lotteryTicket.findMany({
+          where: { tenantId: tenant.id, userId: session.userId, purchaseKey: input.idempotencyKey },
+          include: { items: { orderBy: { position: 'asc' } } },
         });
-        if (draws.some((d) => !isDrawOpenAt(now, dayOffset, d.closesAt))) throw drawClosed();
+        if (raced.length > 0) return this.replay(tenant.id, raced, input, tx);
+        if (new Set(selections.flatMap(({ draws }) => draws.map(({ name }) => name))).size > LOTTERY_LIMITS.maxDraws) {
+          throw invalid(
+            input.usesSelections ? 'selections' : 'draws',
+            `No máximo ${LOTTERY_LIMITS.maxDraws} loterias por compra.`,
+          );
+        }
+        const requestedDraws: { drawDate: string; draw: PublicDraw }[] = [];
+        for (const { drawDate, draws, prefix, dayOffset } of selections) {
+          const found = await this.drawsService.forSale(tx, tenant.id, draws, LOTTERY_GAME_DRAWS[input.game], drawDate);
+          const available = found.map((draw, i) => {
+            if (!draw) throw invalid(`${prefix}draws.${i}`, 'Loteria inexistente ou sem sorteio nesse dia.');
+            return draw;
+          });
+          if (available.some((draw) => !isDrawOpenAt(now, dayOffset, draw.closesAt))) throw drawClosed();
+          requestedDraws.push(...available.map((draw) => ({ drawDate, draw })));
+        }
 
         // Tabela do comprador (a dele ou a padrão da banca): cotações dos itens e rótulo dos valores gravado no pule.
         const quotes = await this.quotes.loadForSale(tx, tenant.id, session.userId);
         const items = input.items.map((item, i) => toItemRow(item, i, quotes, input.game));
         const ticketTotal = items.reduce((sum, item) => sum + item.totalCents, 0n);
-        if (ticketTotal * BigInt(draws.length) > BigInt(Number.MAX_SAFE_INTEGER)) {
+        if (ticketTotal * BigInt(requestedDraws.length) > BigInt(Number.MAX_SAFE_INTEGER)) {
           throw invalid('items', 'Valor muito alto.');
         }
         // Milhar Brinde: banca e unidade com a regra ligada e o pule (total de UMA extração) no mínimo da banca. Um por
         // pule, cada um com a sua milhar sorteada; nada é cobrado (o total do pule e o débito são só das apostas).
         const gift = await this.quotes.giftForSale(tx, tenant.id, session.userId);
-        const giftQuoteCents = lotteryQuoteCents(findLotteryModality(GIFT_MILHAR_MODALITY)!, quotes);
+        // Cotação própria do brinde (MILHAR BRINDE da tabela do comprador), gravada no item: 0 na tabela = sem brinde.
+        const giftQuoteCents = giftMilharQuoteCents(quotes);
         const withGift = gift !== null && giftQuoteCents > 0 && ticketTotal >= BigInt(gift.minPuleCents);
+        if (typeof input.giftGuess === 'string' && !withGift) {
+          throw new AppError(409, 'QUOTE_CHANGED', 'O Milhar Brinde não está mais disponível para esta aposta.');
+        }
 
         // Pules na ordem do id do sorteio: a venda trava cada sorteio (FOR SHARE) e o feriado do painel trava
         // todos nessa mesma ordem, então os dois nunca se esperam em ciclo (deadlock).
-        const created = new Map<string, TicketWithItems>();
-        for (const draw of [...draws].sort((a, b) => a.id.localeCompare(b.id))) {
+        const created = new Map<(typeof requestedDraws)[number], TicketWithItems>();
+        for (const request of [...requestedDraws].sort(
+          (a, b) => a.draw.id.localeCompare(b.draw.id) || a.drawDate.localeCompare(b.drawDate),
+        )) {
+          const { drawDate, draw } = request;
           const ticket = await tx.lotteryTicket.create({
             data: {
               tenantId: tenant.id,
               userId: session.userId,
               purchaseKey: input.idempotencyKey,
-              drawDate: toDate(input.drawDate),
+              drawDate: toDate(drawDate),
               lottery: draw.name,
               drawHour: draw.hour,
-              closesAt: closesAtOf(input.drawDate, draw),
+              closesAt: closesAtOf(drawDate, draw),
               totalCents: ticketTotal,
               quoteTable: quotes.tableLabel,
               game: input.game,
             },
           });
-          const ticketItems = withGift ? [...items, giftItemRow(items.length + 1, gift, giftQuoteCents)] : items;
+          const ticketItems =
+            withGift && input.giftGuess !== null
+              ? [...items, giftItemRow(items.length + 1, gift, giftQuoteCents, input.giftGuess)]
+              : items;
           await tx.lotteryTicketItem.createMany({
             data: ticketItems.map((item) => ({ ...item, tenantId: tenant.id, ticketId: ticket.id })),
           });
           await tx.$executeRaw`SELECT lottery_debit(${ticket.id}::uuid)`;
-          created.set(draw.id, { ...ticket, items: ticketItems });
+          created.set(request, { ...ticket, items: ticketItems });
         }
         // Resposta na ordem escolhida pelo jogador.
         return this.response(
           tx,
           tenant.id,
           session.userId,
-          draws.map((d) => created.get(d.id)!),
+          requestedDraws.map((request) => created.get(request)!),
         );
       });
     } catch (error) {
@@ -210,13 +275,21 @@ export class LotteriesService {
           items: {
             where: { isGift: false },
             orderBy: { position: 'asc' },
-            select: { modality: true, placement: true, guesses: true, amountCents: true, split: true },
+            select: {
+              modality: true,
+              placement: true,
+              guesses: true,
+              amountCents: true,
+              split: true,
+              parentPosition: true,
+            },
           },
         },
       });
       if (!original || original.items.length === 0) throw invalidPule();
-      // A pule só se repete no jogo dela (as colocações da 1/10 não existem na 1/7).
+      // A pule só se repete no jogo dela (as colocações da 1/10 não existem na 1/7); a dos concursos, nunca.
       const originalGame = gameOf(original);
+      if (!isLotteryGame(originalGame)) throw caixaPule();
       if (originalGame !== input.game) throw otherGame(originalGame);
       const quotes = await this.quotes.loadForSale(tx, tenant.id, session.userId);
       return original.items.map((item) => {
@@ -232,14 +305,15 @@ export class LotteriesService {
           amountCents: Number(item.amountCents),
           split: item.split === 'each' ? ('each' as const) : ('total' as const),
           quoteCents,
+          parentPosition: item.parentPosition ?? undefined,
         };
       });
     });
     return this.place(tenant, session, {
       idempotencyKey: input.idempotencyKey,
       game: input.game,
-      drawDate: input.drawDate,
-      draws: input.draws,
+      selections: [{ drawDate: input.drawDate, draws: input.draws }],
+      usesSelections: false,
       items,
     });
   }
@@ -262,42 +336,63 @@ export class LotteriesService {
     tenantId: string,
     existing: TicketWithItems[],
     input: PlaceLotteryTicketsInput,
+    tx?: TenantTx,
   ): Promise<PlaceLotteryTicketsResponse> {
-    const ordered = input.draws.map((d) => existing.find((t) => t.lottery === d.name && t.drawHour === d.hour));
+    const ordered = input.selections.flatMap(({ drawDate, draws }) => {
+      const time = toDate(drawDate).getTime();
+      return draws.map((draw) =>
+        existing.find(
+          (ticket) =>
+            ticket.drawDate.getTime() === time && ticket.lottery === draw.name && ticket.drawHour === draw.hour,
+        ),
+      );
+    });
     const same =
-      existing.length === input.draws.length &&
+      existing.length === ordered.length &&
       ordered.every(
         (t) =>
           t !== undefined &&
           t.game === input.game &&
-          t.drawDate.getTime() === toDate(input.drawDate).getTime() &&
+          (input.giftGuess === undefined ||
+            (t.items.find((item) => item.isGift)?.guesses[0] ?? null) === input.giftGuess) &&
           paidItems(t.items).length === input.items.length &&
           paidItems(t.items).every((item, i) => sameItem(item, input.items[i]!)),
       );
     if (!same) throw new AppError(409, 'CONFLICT', 'Chave de compra já usada em outra aposta.');
+    if (tx) return this.response(tx, tenantId, existing[0]!.userId, ordered as TicketWithItems[]);
     return this.db.withTenant(tenantId, (tx) =>
       this.response(tx, tenantId, existing[0]!.userId, ordered as TicketWithItems[]),
     );
   }
 
-  private async response(
+  private response(
     tx: TenantTx,
     tenantId: string,
     userId: string,
     tickets: TicketWithItems[],
   ): Promise<PlaceLotteryTicketsResponse> {
-    const user = await tx.user.findFirst({
-      where: { tenantId, id: userId },
-      select: { displayId: true, retainPrizes: true, wallet: true },
-    });
-    if (!user?.wallet) throw Errors.internal();
-    const publicTickets = tickets.map((t) => toPublicTicket(t, user.displayId));
-    return {
-      tickets: publicTickets,
-      totalCents: publicTickets.reduce((sum, t) => sum + t.totalCents, 0),
-      wallet: toPublicWallet(user.wallet, user.retainPrizes),
-    };
+    return purchaseResponse(tx, tenantId, userId, tickets);
   }
+}
+
+/** Resposta da compra (Loterias e jogos da Caixa): os comprovantes, o total e a carteira depois do débito. */
+export async function purchaseResponse(
+  tx: TenantTx,
+  tenantId: string,
+  userId: string,
+  tickets: TicketWithItems[],
+): Promise<PlaceLotteryTicketsResponse> {
+  const user = await tx.user.findFirst({
+    where: { tenantId, id: userId },
+    select: { displayId: true, retainPrizes: true, wallet: true },
+  });
+  if (!user?.wallet) throw Errors.internal();
+  const publicTickets = tickets.map((t) => toPublicTicket(t, user.displayId));
+  return {
+    tickets: publicTickets,
+    totalCents: publicTickets.reduce((sum, t) => sum + t.totalCents, 0),
+    wallet: toPublicWallet(user.wallet, user.retainPrizes),
+  };
 }
 
 /** Confere e monta um item com a cotação atual da banca (nunca vende por prêmio diferente do que o jogador viu). */
@@ -328,6 +423,7 @@ function toItemRow(
   }
   return {
     position: i + 1,
+    parentPosition: item.parentPosition ?? null,
     modality: modality.id,
     placement: placement.id,
     guesses: item.guesses,
@@ -345,16 +441,17 @@ function toItemRow(
 
 /**
  * Milhar Brinde do pule: milhar de 4 dígitos sorteada com gerador criptográfico (ninguém prevê nem escolhe), um palpite
- * "TODOS" com o valor do brinde, na colocação da banca, pela cotação da milhar da tabela do comprador. Total 0: não é
- * cobrado. Vai depois das apostas.
+ * "TODOS" com o valor do brinde, na colocação da banca, pela cotação MILHAR BRINDE da tabela do comprador (gravada no
+ * item: a apuração paga por ela). Total 0: não é cobrado. Vai depois das apostas.
  */
-function giftItemRow(position: number, gift: GiftMilharSettings, quoteCents: number): ItemRow {
+function giftItemRow(position: number, gift: GiftMilharSettings, quoteCents: number, guess?: string): ItemRow {
   const modality = findLotteryModality(GIFT_MILHAR_MODALITY)!;
   const placement = findLotteryPlacement(gift.placement);
   if (!placement) throw Errors.internal();
-  const guesses = [String(randomInt(0, 10_000)).padStart(4, '0')];
+  const guesses = [guess ?? String(randomInt(0, 10_000)).padStart(4, '0')];
   return {
     position,
+    parentPosition: null,
     modality: modality.id,
     placement: placement.id,
     guesses,
@@ -370,11 +467,12 @@ function giftItemRow(position: number, gift: GiftMilharSettings, quoteCents: num
   };
 }
 
-/** Pule de Loterias (com os itens) -> comprovante público (compra e Consultar pule). */
+/** Pule de Loterias ou dos jogos da Caixa (com os itens) -> comprovante público (compra e Consultar pule). */
 export function toPublicTicket(ticket: TicketWithItems, sellerId: number): PublicLotteryTicket {
   return {
     puleNumber: ticket.puleNumber,
     game: gameOf(ticket),
+    contest: ticket.contest,
     drawDate: ticket.drawDate.toISOString().slice(0, 10),
     lottery: ticket.lottery,
     hour: ticket.drawHour,
@@ -382,7 +480,7 @@ export function toPublicTicket(ticket: TicketWithItems, sellerId: number): Publi
       modality: item.modality,
       modalityLabel: item.isGift
         ? GIFT_MILHAR_LABEL
-        : (findLotteryModality(item.modality)?.label ?? item.modality.toUpperCase()),
+        : (lotteryItemModalityLabel(item.modality) ?? item.modality.toUpperCase()),
       placement: item.placement,
       placementLabel: findLotteryPlacement(item.placement)?.label ?? item.placement,
       guesses: item.guesses,
@@ -392,6 +490,7 @@ export function toPublicTicket(ticket: TicketWithItems, sellerId: number): Publi
       quoteCents: item.quoteCents,
       possiblePrizeCents: Number(item.possiblePrizeCents),
       isGift: item.isGift,
+      ...(item.parentPosition === null ? {} : { parentPosition: item.parentPosition }),
     })),
     totalCents: Number(ticket.totalCents),
     quoteTable: ticket.quoteTable,

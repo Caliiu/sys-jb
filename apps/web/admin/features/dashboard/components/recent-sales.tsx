@@ -1,31 +1,27 @@
 import { Avatar, AvatarFallback } from '@/admin/components/ui/avatar';
+import { formatBrl } from '@/lib/currency';
+import { formatDateTime } from '@/lib/datetime';
+import type { DashboardProps } from '..';
 
-/** Exemplos fixos (pessoas fictícias), só para o visual do template. */
-const sales = [
-  { initials: 'AS', name: 'Ana Souza', phone: '(11) 9****-4321', amount: '+R$ 1.999,00' },
-  { initials: 'JL', name: 'João Lima', phone: '(21) 9****-1180', amount: '+R$ 39,00' },
-  { initials: 'MC', name: 'Maria Costa', phone: '(31) 9****-7712', amount: '+R$ 299,00' },
-  { initials: 'PR', name: 'Pedro Rocha', phone: '(41) 9****-0045', amount: '+R$ 99,00' },
-  { initials: 'BF', name: 'Beatriz Fernandes', phone: '(51) 9****-3398', amount: '+R$ 39,00' },
-];
-
-export function RecentSales() {
+export function RecentSales({ deposits }: { deposits: DashboardProps['deposits'] }) {
+  if (!deposits) return <p className="text-sm text-muted-foreground">Recargas indisponíveis.</p>;
+  if (!deposits.items.length) {
+    return <p className="text-sm text-muted-foreground">Nenhuma recarga confirmada neste mês.</p>;
+  }
   return (
-    <div className="space-y-8">
-      {sales.map((sale) => (
-        <div key={sale.name} className="flex items-center gap-4">
-          <Avatar className="h-9 w-9">
-            <AvatarFallback>{sale.initials}</AvatarFallback>
+    <ul className="space-y-5">
+      {deposits.items.map(({ id, user, amountCents, paidAt }) => (
+        <li key={id} className="flex items-center gap-4">
+          <Avatar className="size-9" aria-hidden>
+            <AvatarFallback>{user.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('')}</AvatarFallback>
           </Avatar>
-          <div className="flex flex-1 flex-wrap items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-sm leading-none font-medium">{sale.name}</p>
-              <p className="text-sm text-muted-foreground">{sale.phone}</p>
-            </div>
-            <div className="font-medium">{sale.amount}</div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">{user.displayId} | {user.name}</p>
+            {paidAt && <p className="text-sm text-muted-foreground">{formatDateTime(paidAt)}</p>}
           </div>
-        </div>
+          <span className="shrink-0 font-medium tabular-nums">{formatBrl(amountCents)}</span>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

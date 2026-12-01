@@ -31,9 +31,11 @@ export default async function Page({
 
   const nowIso = new Date().toISOString();
   const query = parsePrizesQuery(await searchParams, nowIso);
-  const [promoters, listed] = await Promise.all([
+  const [regions, promoters, listed, player] = await Promise.all([
+    adminApi.listRegionOptions?.(session) ?? null,
     adminApi.listPromoterOptions(session),
     adminApi.listPrizes(session, query),
+    query.userId ? adminApi.getUser(session, query.userId) : null,
   ]);
 
   if (!listed.ok) {
@@ -61,6 +63,8 @@ export default async function Page({
       today={drawDateOf(nowIso, 0)}
       // Sem as opções (falha pontual), o filtro de promotor fica só com "todos".
       promoters={promoters.ok ? promoters.data : null}
+      regions={regions?.ok ? regions.data : []}
+      player={player?.ok ? { id: player.data.id, displayId: player.data.displayId, name: player.data.name } : null}
       result={listed.data}
     />
   );

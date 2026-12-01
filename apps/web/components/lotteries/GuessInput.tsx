@@ -82,7 +82,13 @@ export default function GuessInput({
     if (digits.length < length) return setValue(digits);
     if (!isValidLotteryGuess(modality, digits)) {
       setValue(digits);
-      return setError(modality.groups ? 'Palpite inválido: grupos de 01 a 25, sem repetir.' : 'Palpite inválido.');
+      return setError(
+        modality.groups
+          ? 'Palpite inválido: grupos de 01 a 25, sem repetir.'
+          : modality.parts > 1
+            ? 'Palpite inválido: dezenas sem repetir.'
+            : 'Palpite inválido.',
+      );
     }
     if (guesses.includes(digits)) {
       setValue('');
@@ -112,7 +118,9 @@ export default function GuessInput({
             ? `Limite de ${LOTTERY_LIMITS.maxGuessesPerItem} palpites.`
             : modality.parts > 1
               ? `Digite os ${modality.parts} ${modality.groups ? 'grupos' : 'números'} do palpite (${length} dígitos)`
-              : 'Digite os números do seu palpite')}
+              : modality.kind === 'inverted' && modality.pick !== undefined && modality.digits > modality.pick
+                ? `Digite os ${modality.digits} algarismos do palpite (pode repetir)`
+                : 'Digite os números do seu palpite')}
       </p>
     </div>
   );

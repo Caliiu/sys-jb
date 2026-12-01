@@ -56,17 +56,93 @@ beforeEach(() => {
 });
 
 describe('menu do painel (dados)', () => {
-  it('Geral (Início), Operação (Unidades com users.read, Cotações com quotes.read), Pules e Prêmios (com tickets.read); sem permissão, nada', () => {
-    expect(groupTitles(ROLE_PERMISSIONS.MANAGER)).toEqual(['Geral', 'Operação', 'Pules', 'Prêmios']);
-    expect(groupTitles(ROLE_PERMISSIONS.SUPPORT)).toEqual(['Geral', 'Operação', 'Pules', 'Prêmios']);
-    expect(groupTitles(['users.read'])).toEqual(['Geral', 'Operação']);
-    expect(groupTitles(['quotes.read'])).toEqual(['Operação']);
+  it('agrupa configurações por assunto e mantém as permissões', () => {
+    expect(groupTitles(ROLE_PERMISSIONS.MANAGER)).toEqual([
+      undefined, 'Geral', 'Operação', 'Pules', 'Carteira',
+      'Jogos e cotações', 'Pagamentos e bônus', 'Comunicação e marca',
+    ]);
+    expect(groupTitles(ROLE_PERMISSIONS.SUPPORT)).toEqual([undefined, 'Operação', 'Pules', 'Carteira']);
+    expect(groupTitles(['users.read'])).toEqual([undefined, 'Operação', 'Carteira']);
+    expect(groupTitles(['quotes.read'])).toEqual(['Jogos e cotações']);
+    expect(groupTitles(['commissions.read'])).toEqual(['Pagamentos e bônus', 'Comunicação e marca']);
+    expect(groupTitles(['draws.read'])).toEqual(['Jogos e cotações']);
+    expect(navGroupsFor(ROLE_PERMISSIONS.MANAGER).slice(-3).map((group) => group.items.map((item) => item.title))).toEqual([
+      ['Cotações', 'Loterias', 'Concursos Caixa'],
+      ['Bônus', 'Gateway de Pagamento'],
+      ['Mural', 'Personalização'],
+    ]);
+    expect(
+      navGroupsFor(['murals.read'])
+        .at(-1)!
+        .items.map((item) => item.title),
+    ).toEqual(['Mural']);
+    expect(
+      navGroupsFor(['quotes.read'])
+        .at(-1)!
+        .items.map((item) => item.title),
+    ).toEqual(['Cotações']);
+    expect(
+      navGroupsFor(['commissions.read'])
+        .at(-1)!
+        .items.map((item) => item.title),
+    ).toEqual(['Personalização']);
+    expect(groupTitles(['branding.read'])).toEqual(['Comunicação e marca']);
+    expect(
+      navGroupsFor(['branding.read'])
+        .at(-1)!
+        .items.map((item) => item.title),
+    ).toEqual(['Personalização']);
+    expect(
+      navGroupsFor(['draws.read'])
+        .at(-1)!
+        .items.map((item) => item.title),
+    ).toEqual(['Loterias', 'Concursos Caixa']);
+    expect(
+      navGroupsFor(['payments.read'])
+        .at(-1)!
+        .items.map((item) => item.title),
+    ).toEqual(['Gateway de Pagamento']);
+    expect(groupTitles(['operation.read'])).toEqual(['Geral', 'Operação']);
+    expect(navGroupsFor(ROLE_PERMISSIONS.MANAGER)[0]!.items.map((item) => item.title)).toEqual(['Início']);
+    expect(navGroupsFor(ROLE_PERMISSIONS.MANAGER)[1]!.items.map((item) => item.title)).toEqual(['Movimento Geral']);
+    expect(navGroupsFor(ROLE_PERMISSIONS.SUPPORT)[0]!.items.map((item) => item.title)).toEqual(['Início']);
     expect(navGroupsFor([])).toEqual([]);
     expect(findNavLink('/')?.title).toBe('Início');
     expect(findNavLink('/premios')?.title).toBe('Pules Premiadas');
+    expect(findNavLink('/relatorios/movimento-geral')).toMatchObject({
+      title: 'Movimento Geral',
+      permission: 'operation.read',
+    });
     expect(findNavLink('/bilhetes')?.title).toBe('Pules Registradas');
     expect(findNavLink('/unidades')?.title).toBe('Unidades');
     expect(findNavLink('/cotacoes')).toMatchObject({ title: 'Cotações', permission: 'quotes.read' });
+    expect(findNavLink('/configuracoes/bonus')).toMatchObject({ title: 'Bônus', permission: 'commissions.read' });
+    expect(findNavLink('/configuracoes/loterias')).toMatchObject({ title: 'Loterias', permission: 'draws.read' });
+    expect(findNavLink('/configuracoes/concursos-caixa')).toMatchObject({
+      title: 'Concursos Caixa',
+      permission: 'draws.read',
+    });
+    expect(findNavLink('/configuracoes/gateway-pagamento')).toMatchObject({
+      title: 'Gateway de Pagamento',
+      permission: 'payments.read',
+    });
+    expect(findNavLink('/configuracoes/mural')).toMatchObject({ title: 'Mural', permission: 'murals.read' });
+    expect(findNavLink('/mural')).toBeUndefined();
+    expect(findNavLink('/configuracoes/personalizacao')).toMatchObject({
+      title: 'Personalização',
+      permission: ['branding.read', 'commissions.read'],
+    });
+    expect(findNavLink('/personalizacao')).toBeUndefined();
+    expect(findNavLink('/personalizacao/valores')).toBeUndefined();
+    expect(findNavLink('/configuracoes/pagamentos')).toBeUndefined();
+    expect(findNavLink('/sorteios')).toBeUndefined();
+    expect(findNavLink('/depositos')).toMatchObject({ title: 'Recargas', permission: 'users.read' });
+    expect(findNavLink('/saques')).toMatchObject({ title: 'Saques', permission: 'users.read' });
+    expect(
+      navGroupsFor(['users.read'])
+        .at(-1)!
+        .items.map((item) => item.title),
+    ).toEqual(['Recargas', 'Saques']);
     expect(findNavLink('/usuarios')).toBeUndefined();
   });
 
@@ -83,15 +159,21 @@ describe('layout do painel', () => {
     renderPanel();
     const title = screen.getByRole('link', { name: /Banca Teste/ });
     expect(title).toHaveAttribute('href', '/');
-    expect(title).toHaveTextContent('Painel administrativo');
+    expect(title).not.toHaveTextContent('Painel Administrativo');
     expect(
       within(nav())
         .getAllByRole('group')
         .map((g) => g.getAttribute('aria-label')),
-    ).toEqual(['Geral', 'Operação', 'Pules', 'Prêmios']);
+    ).toEqual(['Geral', 'Operação', 'Pules', 'Carteira', 'Jogos e cotações', 'Pagamentos e bônus', 'Comunicação e marca']);
+    expect(within(nav()).getByRole('link', { name: 'Recargas' })).toHaveAttribute('href', '/depositos');
+    expect(within(nav()).getByRole('link', { name: 'Saques' })).toHaveAttribute('href', '/saques');
     expect(within(nav()).getByRole('link', { name: 'Pules Registradas' })).toHaveAttribute('href', '/bilhetes');
     expect(within(nav()).getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page');
     expect(within(nav()).getByRole('link', { name: 'Pules Premiadas' })).toHaveAttribute('href', '/premios');
+    expect(within(nav()).getByRole('link', { name: 'Movimento Geral' })).toHaveAttribute(
+      'href',
+      '/relatorios/movimento-geral',
+    );
     expect(screen.getAllByText('Maria Souza').length).toBeGreaterThan(0);
   });
 

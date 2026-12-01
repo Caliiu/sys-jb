@@ -4,7 +4,6 @@ import { Alert, AlertDescription, AlertTitle } from '@/admin/components/ui/alert
 import { ForbiddenError } from '@/admin/features/errors/forbidden';
 import { Unavailable } from '@/admin/features/errors/unavailable';
 import { Units } from '@/admin/features/units';
-import type { GiftMilharState } from '@/admin/features/units/components/gift-milhar-card';
 import type { UnitDetailState } from '@/admin/features/units/components/unit-settings-sheet';
 import { adminApi } from '@/lib/admin/admin-api';
 import { can, requireAdmin } from '@/lib/admin/admin-context';
@@ -16,8 +15,8 @@ export const metadata = { title: 'Unidades' };
 
 /**
  * Unidades: a lista de apostadores com as configurações de cada um (consulta com `users.read`; alterar pede
- * `units.manage`) e, no topo, o Milhar Brinde da banca (`quotes.read` consulta, `quotes.manage` altera).
- * ?unidade=<id> abre a gaveta da unidade (carregada aqui, junto com a lista).
+ * `units.manage`).
+ * Filtros na URL: ?situacao= (padrão: ativas) e ?promotor=<id>. ?unidade=<id> abre a gaveta da unidade (carregada aqui, junto com a lista).
  */
 export default async function Page({
   searchParams,
@@ -40,11 +39,13 @@ export default async function Page({
   const readQuotes = can(session.operator, 'quotes.read');
   const manageQuotes = can(session.operator, 'quotes.manage');
 
-  const [listed, opened, tables, gift] = await Promise.all([
+  const [regions, listed, opened, tables, promoters, player] = await Promise.all([
+    adminApi.listRegionOptions?.(session) ?? null,
     adminApi.listUsers(session, unitsApiQuery(query)),
     unitId ? adminApi.getUser(session, unitId) : null,
     readQuotes ? adminApi.listQuoteTables(session) : null,
-    readQuotes || manageQuotes ? adminApi.getGiftMilharSettings(session) : null,
+    adminApi.listPromoterOptions(session),
+    query.userId ? adminApi.getUser(session, query.userId) : null,
   ]);
 
   if (!listed.ok) {
@@ -76,16 +77,6 @@ export default async function Page({
     }
   }
 
-  let giftMilhar: GiftMilharState | null = null;
-  if (gift) {
-    if (gift.ok) giftMilhar = { status: 'ok', settings: gift.data };
-    else {
-      const failure = toAdminFailure(gift.status, gift.error);
-      if (failure.code === 'SESSION_INVALID') unauthorized();
-      giftMilhar = { status: 'error', message: failure.message };
-    }
-  }
-
   return (
     <Units
       query={query}
@@ -93,8 +84,16 @@ export default async function Page({
       detail={detail}
       // Sem a lista (sem permissão ou falha pontual), a escolha fica entre a tabela atual e a padrão.
       quoteTables={tables?.ok ? tables.data : null}
-      giftMilhar={giftMilhar}
-      permissions={{ manageUnits: can(session.operator, 'units.manage'), manageQuotes }}
+      // Sem as opções (falha pontual), o filtro de promotor some; o da URL continua valendo.
+      promoters={promoters.ok ? promoters.data : null}
+      regions={regions?.ok ? regions.data : []}
+      player={player?.ok ? { id: player.data.id, displayId: player.data.displayId, name: player.data.name } : null}
+      nowIso={new Date().toISOString()}
+      permissions={{
+        manageUnits: can(session.operator, 'units.manage'),
+        manageQuotes,
+        adjustWallet: can(session.operator, 'wallet.adjust'),
+      }}
     />
   );
 }

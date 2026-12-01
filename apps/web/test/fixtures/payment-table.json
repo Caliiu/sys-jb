@@ -1,0 +1,1072 @@
+[
+  {
+    "code": "C",
+    "description": "CENTENA",
+    "prizeCents": 80000
+  },
+  {
+    "code": "CINV",
+    "description": "CENTENA INV",
+    "prizeCents": 80000
+  },
+  {
+    "code": "CE",
+    "description": "CENTENA ESQUERDA",
+    "prizeCents": 80000
+  },
+  {
+    "code": "CINV4",
+    "description": "CENTENA INV 4D",
+    "prizeCents": 80000
+  },
+  {
+    "code": "CINV5",
+    "description": "CENTENA INV 5D",
+    "prizeCents": 80000
+  },
+  {
+    "code": "CINV6",
+    "description": "CENTENA INV 6D",
+    "prizeCents": 80000
+  },
+  {
+    "code": "CINV7",
+    "description": "CENTENA INV 7D",
+    "prizeCents": 80000
+  },
+  {
+    "code": "CINV8",
+    "description": "CENTENA INV 8D",
+    "prizeCents": 80000
+  },
+  {
+    "code": "CINVE",
+    "description": "CENTENA INV ESQ",
+    "prizeCents": 80000
+  },
+  {
+    "code": "CINVE4",
+    "description": "CENTENA INV ESQ 4D",
+    "prizeCents": 80000
+  },
+  {
+    "code": "CINVE5",
+    "description": "CENTENA INV ESQ 5D",
+    "prizeCents": 80000
+  },
+  {
+    "code": "CINVE6",
+    "description": "CENTENA INV ESQ 6D",
+    "prizeCents": 80000
+  },
+  {
+    "code": "CINVE7",
+    "description": "CENTENA INV ESQ 7D",
+    "prizeCents": 80000
+  },
+  {
+    "code": "CINVE8",
+    "description": "CENTENA INV ESQ 8D",
+    "prizeCents": 80000
+  },
+  {
+    "code": "M",
+    "description": "MILHAR",
+    "prizeCents": 800000
+  },
+  {
+    "code": "MC",
+    "description": "MILHAR E CT",
+    "prizeCents": 0
+  },
+  {
+    "code": "MINV",
+    "description": "MILHAR INV",
+    "prizeCents": 800000
+  },
+  {
+    "code": "MINV10",
+    "description": "MILHAR INV 10D",
+    "prizeCents": 800000
+  },
+  {
+    "code": "MINV5",
+    "description": "MILHAR INV 5D",
+    "prizeCents": 800000
+  },
+  {
+    "code": "MINV6",
+    "description": "MILHAR INV 6D",
+    "prizeCents": 800000
+  },
+  {
+    "code": "MINV7",
+    "description": "MILHAR INV 7D",
+    "prizeCents": 800000
+  },
+  {
+    "code": "MINV8",
+    "description": "MILHAR INV 8D",
+    "prizeCents": 800000
+  },
+  {
+    "code": "MINV9",
+    "description": "MILHAR INV 9D",
+    "prizeCents": 800000
+  },
+  {
+    "code": "U",
+    "description": "UNIDADE",
+    "prizeCents": 800
+  },
+  {
+    "code": "D",
+    "description": "DEZENA",
+    "prizeCents": 8000
+  },
+  {
+    "code": "DE",
+    "description": "DEZENA ESQ",
+    "prizeCents": 8000
+  },
+  {
+    "code": "DM",
+    "description": "DEZENA MEIO",
+    "prizeCents": 8000
+  },
+  {
+    "code": "DD",
+    "description": "DUQUE DEZ",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DD10",
+    "description": "DUQUE DEZ 10D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DD3",
+    "description": "DUQUE DEZ 3D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DD4",
+    "description": "DUQUE DEZ 4D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DD5",
+    "description": "DUQUE DEZ 5D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DD6",
+    "description": "DUQUE DEZ 6D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DD7",
+    "description": "DUQUE DEZ 7D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DD8",
+    "description": "DUQUE DEZ 8D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DD9",
+    "description": "DUQUE DEZ 9D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DDE",
+    "description": "DUQUE DEZ ESQ",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DDE10",
+    "description": "DUQUE DEZ ESQ 10D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DDE3",
+    "description": "DUQUE DEZ ESQ 3D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DDE4",
+    "description": "DUQUE DEZ ESQ 4D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DDE5",
+    "description": "DUQUE DEZ ESQ 5D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DDE6",
+    "description": "DUQUE DEZ ESQ 6D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DDE7",
+    "description": "DUQUE DEZ ESQ 7D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DDE8",
+    "description": "DUQUE DEZ ESQ 8D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DDE9",
+    "description": "DUQUE DEZ ESQ 9D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DDM",
+    "description": "DUQUE DEZ MEIO",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DDM10",
+    "description": "DUQUE DEZ MEIO 10D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DDM3",
+    "description": "DUQUE DEZ MEIO 3D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DDM4",
+    "description": "DUQUE DEZ MEIO 4D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DDM5",
+    "description": "DUQUE DEZ MEIO 5D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DDM6",
+    "description": "DUQUE DEZ MEIO 6D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DDM7",
+    "description": "DUQUE DEZ MEIO 7D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DDM8",
+    "description": "DUQUE DEZ MEIO 8D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "DDM9",
+    "description": "DUQUE DEZ MEIO 9D",
+    "prizeCents": 30000
+  },
+  {
+    "code": "TDS",
+    "description": "TERNO DEZ SECO",
+    "prizeCents": 1000000
+  },
+  {
+    "code": "TDSE",
+    "description": "TERNO DEZ SECO ESQ",
+    "prizeCents": 1000000
+  },
+  {
+    "code": "TDSM",
+    "description": "TERNO DEZ SECO MEIO",
+    "prizeCents": 1000000
+  },
+  {
+    "code": "TD",
+    "description": "TERNO DEZ",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TD10",
+    "description": "TERNO DEZ 10D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TD4",
+    "description": "TERNO DEZ 4D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TD5",
+    "description": "TERNO DEZ 5D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TD6",
+    "description": "TERNO DEZ 6D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TD7",
+    "description": "TERNO DEZ 7D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TD8",
+    "description": "TERNO DEZ 8D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TD9",
+    "description": "TERNO DEZ 9D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TDE",
+    "description": "TERNO DEZ ESQ",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TDE10",
+    "description": "TERNO DEZ ESQ 10D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TDE4",
+    "description": "TERNO DEZ ESQ 4D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TDE5",
+    "description": "TERNO DEZ ESQ 5D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TDE6",
+    "description": "TERNO DEZ ESQ 6D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TDE7",
+    "description": "TERNO DEZ ESQ 7D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TDE8",
+    "description": "TERNO DEZ ESQ 8D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TDE9",
+    "description": "TERNO DEZ ESQ 9D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TDM",
+    "description": "TERNO DEZ MEIO",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TDM10",
+    "description": "TERNO DEZ MEIO 10D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TDM4",
+    "description": "TERNO DEZ MEIO 4D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TDM5",
+    "description": "TERNO DEZ MEIO 5D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TDM6",
+    "description": "TERNO DEZ MEIO 6D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TDM7",
+    "description": "TERNO DEZ MEIO 7D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TDM8",
+    "description": "TERNO DEZ MEIO 8D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "TDM9",
+    "description": "TERNO DEZ MEIO 9D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "G",
+    "description": "GRUPO",
+    "prizeCents": 2000
+  },
+  {
+    "code": "GE",
+    "description": "GRUPO ESQ",
+    "prizeCents": 2000
+  },
+  {
+    "code": "GM",
+    "description": "GRUPO MEIO",
+    "prizeCents": 2000
+  },
+  {
+    "code": "DG",
+    "description": "DUQUE GP",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DG10",
+    "description": "DUQUE GP 10D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DG3",
+    "description": "DUQUE GP 3D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DG4",
+    "description": "DUQUE GP 4D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DG5",
+    "description": "DUQUE GP 5D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DG6",
+    "description": "DUQUE GP 6D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DG7",
+    "description": "DUQUE GP 7D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DG8",
+    "description": "DUQUE GP 8D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DG9",
+    "description": "DUQUE GP 9D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DGE",
+    "description": "DUQUE GP ESQ",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DGE10",
+    "description": "DUQUE GP ESQ 10D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DGE3",
+    "description": "DUQUE GP ESQ 3D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DGE4",
+    "description": "DUQUE GP ESQ 4D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DGE5",
+    "description": "DUQUE GP ESQ 5D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DGE6",
+    "description": "DUQUE GP ESQ 6D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DGE7",
+    "description": "DUQUE GP ESQ 7D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DGE8",
+    "description": "DUQUE GP ESQ 8D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DGE9",
+    "description": "DUQUE GP ESQ 9D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DGM",
+    "description": "DUQUE GP MEIO",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DGM10",
+    "description": "DUQUE GP MEIO 10D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DGM3",
+    "description": "DUQUE GP MEIO 3D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DGM4",
+    "description": "DUQUE GP MEIO 4D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DGM5",
+    "description": "DUQUE GP MEIO 5D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DGM6",
+    "description": "DUQUE GP MEIO 6D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DGM7",
+    "description": "DUQUE GP MEIO 7D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DGM8",
+    "description": "DUQUE GP MEIO 8D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "DGM9",
+    "description": "DUQUE GP MEIO 9D",
+    "prizeCents": 18000
+  },
+  {
+    "code": "TG",
+    "description": "TERNO GP",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TG10",
+    "description": "TERNO GP 10D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TG4",
+    "description": "TERNO GP 4D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TG5",
+    "description": "TERNO GP 5D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TG6",
+    "description": "TERNO GP 6D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TG7",
+    "description": "TERNO GP 7D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TG8",
+    "description": "TERNO GP 8D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TG9",
+    "description": "TERNO GP 9D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TGE",
+    "description": "TERNO GP ESQ",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TGE10",
+    "description": "TERNO GP ESQ 10D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TGE4",
+    "description": "TERNO GP ESQ 4D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TGE5",
+    "description": "TERNO GP ESQ 5D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TGE6",
+    "description": "TERNO GP ESQ 6D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TGE7",
+    "description": "TERNO GP ESQ 7D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TGE8",
+    "description": "TERNO GP ESQ 8D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TGE9",
+    "description": "TERNO GP ESQ 9D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TGM",
+    "description": "TERNO GP MEIO",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TGM10",
+    "description": "TERNO GP MEIO 10D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TGM4",
+    "description": "TERNO GP MEIO 4D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TGM5",
+    "description": "TERNO GP MEIO 5D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TGM6",
+    "description": "TERNO GP MEIO 6D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TGM7",
+    "description": "TERNO GP MEIO 7D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TGM8",
+    "description": "TERNO GP MEIO 8D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "TGM9",
+    "description": "TERNO GP MEIO 9D",
+    "prizeCents": 180000
+  },
+  {
+    "code": "QAG",
+    "description": "QUADRA GP",
+    "prizeCents": 100000
+  },
+  {
+    "code": "QAGE",
+    "description": "QUADRA GP ESQ",
+    "prizeCents": 100000
+  },
+  {
+    "code": "QAGM",
+    "description": "QUADRA GP MEIO",
+    "prizeCents": 100000
+  },
+  {
+    "code": "QIG",
+    "description": "QUINA GP 8/5",
+    "prizeCents": 60000
+  },
+  {
+    "code": "QIGE",
+    "description": "QUINA GP 8/5 ESQ",
+    "prizeCents": 60000
+  },
+  {
+    "code": "QIGM",
+    "description": "QUINA GP 8/5 MEIO",
+    "prizeCents": 60000
+  },
+  {
+    "code": "SG",
+    "description": "SENA GP 10/6",
+    "prizeCents": 60000
+  },
+  {
+    "code": "PP",
+    "description": "PALPITAO",
+    "prizeCents": 80000
+  },
+  {
+    "code": "SGE",
+    "description": "SENA GP 10/6 ESQ",
+    "prizeCents": 60000
+  },
+  {
+    "code": "SGM",
+    "description": "SENA GP 10/6 MEIO",
+    "prizeCents": 60000
+  },
+  {
+    "code": "PV",
+    "description": "PASSE VAI",
+    "prizeCents": 9000
+  },
+  {
+    "code": "PVV",
+    "description": "PASSE VAI VEM",
+    "prizeCents": 4500
+  },
+  {
+    "code": "QUI12",
+    "description": "QUININHA 12D",
+    "prizeCents": 1000000
+  },
+  {
+    "code": "QUI13",
+    "description": "QUININHA 13D",
+    "prizeCents": 600000
+  },
+  {
+    "code": "QUI14",
+    "description": "QUININHA 14D",
+    "prizeCents": 400000
+  },
+  {
+    "code": "QUI15",
+    "description": "QUININHA 15D",
+    "prizeCents": 300000
+  },
+  {
+    "code": "QUI16",
+    "description": "QUININHA 16D",
+    "prizeCents": 230000
+  },
+  {
+    "code": "QUI17",
+    "description": "QUININHA 17D",
+    "prizeCents": 170000
+  },
+  {
+    "code": "QUI18",
+    "description": "QUININHA 18D",
+    "prizeCents": 125000
+  },
+  {
+    "code": "QUI19",
+    "description": "QUININHA 19D",
+    "prizeCents": 96000
+  },
+  {
+    "code": "QUI20",
+    "description": "QUININHA 20D",
+    "prizeCents": 75000
+  },
+  {
+    "code": "QUI25",
+    "description": "QUININHA 25D",
+    "prizeCents": 23000
+  },
+  {
+    "code": "QUI30",
+    "description": "QUININHA 30D",
+    "prizeCents": 9000
+  },
+  {
+    "code": "QUI35",
+    "description": "QUININHA 35D",
+    "prizeCents": 4000
+  },
+  {
+    "code": "QUI40",
+    "description": "QUININHA 40D",
+    "prizeCents": 2200
+  },
+  {
+    "code": "QUI45",
+    "description": "QUININHA 45D",
+    "prizeCents": 1300
+  },
+  {
+    "code": "SEN13",
+    "description": "SENINHA 13D",
+    "prizeCents": 1000000
+  },
+  {
+    "code": "SEN14",
+    "description": "SENINHA 14D",
+    "prizeCents": 600000
+  },
+  {
+    "code": "SEN15",
+    "description": "SENINHA 15D",
+    "prizeCents": 400000
+  },
+  {
+    "code": "SEN16",
+    "description": "SENINHA 16D",
+    "prizeCents": 260000
+  },
+  {
+    "code": "SEN17",
+    "description": "SENINHA 17D",
+    "prizeCents": 160000
+  },
+  {
+    "code": "SEN18",
+    "description": "SENINHA 18D",
+    "prizeCents": 130000
+  },
+  {
+    "code": "SEN19",
+    "description": "SENINHA 19D",
+    "prizeCents": 90000
+  },
+  {
+    "code": "SEN20",
+    "description": "SENINHA 20D",
+    "prizeCents": 65000
+  },
+  {
+    "code": "SEN25",
+    "description": "SENINHA 25D",
+    "prizeCents": 15000
+  },
+  {
+    "code": "SEN30",
+    "description": "SENINHA 30D",
+    "prizeCents": 4800
+  },
+  {
+    "code": "SEN35",
+    "description": "SENINHA 35D",
+    "prizeCents": 1800
+  },
+  {
+    "code": "SEN40",
+    "description": "SENINHA 40D",
+    "prizeCents": 900
+  },
+  {
+    "code": "MBRINDE",
+    "description": "MILHAR BRINDE!",
+    "prizeCents": 100000
+  },
+  {
+    "code": "SUP17",
+    "description": "SUPER15 17D",
+    "prizeCents": 500000
+  },
+  {
+    "code": "SUP18",
+    "description": "SUPER15 18D",
+    "prizeCents": 100000
+  },
+  {
+    "code": "SUP19",
+    "description": "SUPER15 19D",
+    "prizeCents": 25000
+  },
+  {
+    "code": "SUP20",
+    "description": "SUPER15 20D",
+    "prizeCents": 8000
+  },
+  {
+    "code": "SUP21",
+    "description": "SUPER15 21D",
+    "prizeCents": 2500
+  },
+  {
+    "code": "SUP22",
+    "description": "SUPER15 22D",
+    "prizeCents": 800
+  },
+  {
+    "code": "SUP23",
+    "description": "SUPER15 23D",
+    "prizeCents": 300
+  },
+  {
+    "code": "FZC1",
+    "description": "FAZENDINHA CT-1",
+    "prizeCents": 88000
+  },
+  {
+    "code": "FZC10",
+    "description": "FAZENDINHA CT-10",
+    "prizeCents": 880000
+  },
+  {
+    "code": "FZC100",
+    "description": "FAZENDINHA CT-100",
+    "prizeCents": 0
+  },
+  {
+    "code": "FZC15",
+    "description": "FAZENDINHA CT-15",
+    "prizeCents": 1320000
+  },
+  {
+    "code": "FZC20",
+    "description": "FAZENDINHA CT-20",
+    "prizeCents": 1760000
+  },
+  {
+    "code": "FZC25",
+    "description": "FAZENDINHA CT-25",
+    "prizeCents": 2200000
+  },
+  {
+    "code": "FZC3",
+    "description": "FAZENDINHA CT-3",
+    "prizeCents": 264000
+  },
+  {
+    "code": "FZC30",
+    "description": "FAZENDINHA CT-30",
+    "prizeCents": 2640000
+  },
+  {
+    "code": "FZC5",
+    "description": "FAZENDINHA CT-5",
+    "prizeCents": 440000
+  },
+  {
+    "code": "FZC50",
+    "description": "FAZENDINHA CT-50",
+    "prizeCents": 4400000
+  },
+  {
+    "code": "FZC7",
+    "description": "FAZENDINHA CT-7",
+    "prizeCents": 616000
+  },
+  {
+    "code": "FZD1",
+    "description": "FAZENDINHA DZ-1",
+    "prizeCents": 8800
+  },
+  {
+    "code": "FZD10",
+    "description": "FAZENDINHA DZ-10",
+    "prizeCents": 88000
+  },
+  {
+    "code": "FZD100",
+    "description": "FAZENDINHA DZ-100",
+    "prizeCents": 880000
+  },
+  {
+    "code": "FZD15",
+    "description": "FAZENDINHA DZ-15",
+    "prizeCents": 132000
+  },
+  {
+    "code": "FZD20",
+    "description": "FAZENDINHA DZ-20",
+    "prizeCents": 176000
+  },
+  {
+    "code": "FZD25",
+    "description": "FAZENDINHA DZ-25",
+    "prizeCents": 220000
+  },
+  {
+    "code": "FZD3",
+    "description": "FAZENDINHA DZ-3",
+    "prizeCents": 26400
+  },
+  {
+    "code": "FZD30",
+    "description": "FAZENDINHA DZ-30",
+    "prizeCents": 264000
+  },
+  {
+    "code": "FZD5",
+    "description": "FAZENDINHA DZ-5",
+    "prizeCents": 44000
+  },
+  {
+    "code": "FZD50",
+    "description": "FAZENDINHA DZ-50",
+    "prizeCents": 440000
+  },
+  {
+    "code": "FZD7",
+    "description": "FAZENDINHA DZ-7",
+    "prizeCents": 61600
+  },
+  {
+    "code": "FZG1",
+    "description": "FAZENDINHA GP-1",
+    "prizeCents": 2200
+  },
+  {
+    "code": "FZG10",
+    "description": "FAZENDINHA GP-10",
+    "prizeCents": 22000
+  },
+  {
+    "code": "FZG100",
+    "description": "FAZENDINHA GP-100",
+    "prizeCents": 220000
+  },
+  {
+    "code": "FZG15",
+    "description": "FAZENDINHA GP-15",
+    "prizeCents": 33000
+  },
+  {
+    "code": "FZG20",
+    "description": "FAZENDINHA GP-20",
+    "prizeCents": 44000
+  },
+  {
+    "code": "FZG25",
+    "description": "FAZENDINHA GP-25",
+    "prizeCents": 55000
+  },
+  {
+    "code": "FZG3",
+    "description": "FAZENDINHA GP-3",
+    "prizeCents": 6600
+  },
+  {
+    "code": "FZG30",
+    "description": "FAZENDINHA GP-30",
+    "prizeCents": 66000
+  },
+  {
+    "code": "FZG5",
+    "description": "FAZENDINHA GP-5",
+    "prizeCents": 11000
+  },
+  {
+    "code": "FZG50",
+    "description": "FAZENDINHA GP-50",
+    "prizeCents": 110000
+  },
+  {
+    "code": "FZG7",
+    "description": "FAZENDINHA GP-7",
+    "prizeCents": 15400
+  }
+]

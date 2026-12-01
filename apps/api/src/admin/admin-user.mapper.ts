@@ -3,7 +3,6 @@ import {
   type AdminUnitSettings,
   type AdminUserDetail,
   type AdminUserListItem,
-  type BrazilianUf,
   defaultQuotes,
 } from '@sysjb/contracts';
 import type { User, Wallet } from '@sysjb/database';
@@ -47,8 +46,7 @@ export function effectiveQuoteTable(
 
 export function toUnitSettings(user: UnitSource, tables: Map<string, QuoteTableRef>): AdminUnitSettings {
   return {
-    // O CHECK do banco só aceita as UFs da lista.
-    region: (user.region as BrazilianUf | null) ?? null,
+    region: user.region,
     unitCommissionBps: user.unitCommissionBps,
     quoteTable: effectiveQuoteTable(user.quoteTableId, tables),
     giftMilharEnabled: user.giftMilharEnabled,

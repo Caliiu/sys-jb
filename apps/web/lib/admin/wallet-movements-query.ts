@@ -1,3 +1,4 @@
+import { parseAdminRegion, MOVEMENT_NO_REGION } from '@sysjb/contracts';
 import { type DepositStatus, OPERATION_SUMMARY_MAX_DAYS, type WithdrawalStatus, drawDateOf } from '@sysjb/contracts';
 import { ADMIN_ROUTES } from './admin-routes';
 import { parsePageSize } from './page-size';
@@ -93,6 +94,9 @@ export const WALLET_MOVEMENTS: Readonly<Record<WalletMovementKind, WalletMovemen
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Busca de até 100 caracteres (o mesmo teto da API). */
+export const WALLET_SEARCH_MAX = 100;
+
 export interface WalletMovementsQuery {
   /** Houve pesquisa (a tela só mostra resultados depois de Pesquisar). */
   searched: boolean;
@@ -101,9 +105,12 @@ export interface WalletMovementsQuery {
   to: string;
   /** '' = todos. */
   userId: string;
+  region?: string;
   promoterId: string;
   /** Status da lista do tipo; '' = todos. */
   status: string;
+  /** Busca: TxID do gateway (exato ou começo), nome ou ID do apostador; '' = sem busca. */
+  search: string;
   page: number;
   pageSize: number;
 }
@@ -115,8 +122,10 @@ export interface DepositsApiQuery {
   page: number;
   pageSize: number;
   userId?: string;
+  region?: string;
   promoterId?: string;
   status?: DepositStatus;
+  search?: string;
 }
 
 /** Filtros no formato da API de saques. */
@@ -131,8 +140,10 @@ export function withdrawalsApiQuery(query: WalletMovementsQuery): WithdrawalsApi
     page: query.page,
     pageSize: query.pageSize,
     ...(query.userId ? { userId: query.userId } : {}),
+    ...(query.region ? { region: query.region } : {}),
     ...(query.promoterId ? { promoterId: query.promoterId } : {}),
     ...(query.status ? { status: WITHDRAWAL_STATUS_PARAMS[query.status] } : {}),
+    ...(query.search ? { search: query.search } : {}),
   };
 }
 
@@ -143,8 +154,10 @@ export function depositsApiQuery(query: WalletMovementsQuery): DepositsApiQuery 
     page: query.page,
     pageSize: query.pageSize,
     ...(query.userId ? { userId: query.userId } : {}),
+    ...(query.region ? { region: query.region } : {}),
     ...(query.promoterId ? { promoterId: query.promoterId } : {}),
     ...(query.status ? { status: DEPOSIT_STATUS_PARAMS[query.status] } : {}),
+    ...(query.search ? { search: query.search } : {}),
   };
 }
 
@@ -171,8 +184,10 @@ export function parseWalletMovementsQuery(
     from: valid ? from : today,
     to: valid ? to : today,
     userId: uuidOf(raw.apostador),
+    ...(first(raw.regiao) ? { region: first(raw.regiao) === MOVEMENT_NO_REGION ? MOVEMENT_NO_REGION : parseAdminRegion(first(raw.regiao) ?? '') ?? '' } : {}),
     promoterId: uuidOf(raw.promotor),
     status: WALLET_MOVEMENTS[kind].statuses.some((option) => option.param === status) ? status : '',
+    search: (first(raw.search) ?? '').trim().slice(0, WALLET_SEARCH_MAX),
     page: Number.isInteger(page) && page >= 1 && page <= 1_000_000 ? page : 1,
     pageSize: parsePageSize(raw.pageSize),
   };
@@ -181,11 +196,17 @@ export function parseWalletMovementsQuery(
 /** Endereço da lista com os filtros (o período sempre vai: é ele que marca "pesquisado"); omite o que é padrão. */
 export function walletMovementsHref(
   kind: WalletMovementKind,
-  query: Omit<WalletMovementsQuery, 'searched' | 'page' | 'pageSize'> & { page?: number; pageSize?: number },
+  query: Omit<WalletMovementsQuery, 'searched' | 'page' | 'pageSize' | 'search'> & {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+  },
 ): string {
   const params = new URLSearchParams({ de: query.from, ate: query.to });
   if (query.userId) params.set('apostador', query.userId);
   if (query.status) params.set('status', query.status);
+  if (query.search) params.set('search', query.search);
+  if (query.region) params.set('regiao', query.region);
   if (query.promoterId) params.set('promotor', query.promoterId);
   if (query.page && query.page > 1) params.set('page', String(query.page));
   if (query.pageSize && query.pageSize !== parsePageSize(undefined)) params.set('pageSize', String(query.pageSize));

@@ -11,9 +11,11 @@ import {
   type FazendinhaModeId,
   type PublicQuotes,
   type RenameQuoteTableRequest,
+  type SetCaixaQuotesRequest,
   type SetFazendinhaQuotesRequest,
   type SetTraditionalQuotesRequest,
   defaultQuotes,
+  giftMilharQuoteCents,
   quoteTableLabel,
 } from '@sysjb/contracts';
 import type { FazendinhaMode } from '@sysjb/database';
@@ -99,7 +101,13 @@ export class QuotesService {
 
   /** GET /v1/quotes: a tabela do jogador (a dele ou a padrão; sem jogador, a padrão). */
   getForUser(tenant: ResolvedTenant, userId: string | null): Promise<PublicQuotes> {
-    return this.db.withTenant(tenant.id, (tx) => this.loadForUser(tx, tenant.id, userId));
+    return this.db.withTenant(tenant.id, async (tx) => {
+      const quotes = await this.loadForUser(tx, tenant.id, userId);
+      const gift = userId && giftMilharQuoteCents(quotes) > 0 ? await this.giftForSale(tx, tenant.id, userId) : null;
+      if (!gift) return quotes;
+      const { minPuleCents, stakeCents, placement } = gift;
+      return { ...quotes, giftMilhar: { minPuleCents, stakeCents, placement } };
+    });
   }
 
   /** Tabela que vale para o jogador (usa a transação de quem chama, para ler com o mesmo contexto). */
@@ -129,7 +137,7 @@ export class QuotesService {
   private async values(tx: TenantTx, tenantId: string, table: QuoteTableRow | null): Promise<PublicQuotes> {
     const base = defaultQuotes();
     if (!table) return base;
-    const [traditionalRows, fazendinhaRows] = await Promise.all([
+    const [traditionalRows, fazendinhaRows, caixaRows] = await Promise.all([
       tx.traditionalQuote.findMany({
         where: { tenantId, quoteTableId: table.id },
         select: { modality: true, prizeCents: true },
@@ -137,6 +145,10 @@ export class QuotesService {
       tx.fazendinhaQuote.findMany({
         where: { tenantId, quoteTableId: table.id },
         select: { mode: true, stakeCents: true, prizeCents: true },
+      }),
+      tx.caixaQuote.findMany({
+        where: { tenantId, quoteTableId: table.id },
+        select: { code: true, prizeCents: true },
       }),
     ]);
     const traditionalSaved = new Map(traditionalRows.map((r) => [r.modality, r.prizeCents]));
@@ -151,9 +163,11 @@ export class QuotesService {
       ...q,
       prizeCents: fazendinhaSaved.get(fazendinhaKey(q.mode, q.stakeCents)) ?? q.prizeCents,
     }));
+    const caixaSaved = new Map(caixaRows.map((r) => [r.code, r.prizeCents]));
+    const caixa = base.caixa.map((q) => ({ ...q, prizeCents: caixaSaved.get(q.code) ?? q.prizeCents }));
     // O rótulo é sempre o dos valores (centena/1/milhar): é o que sai no pule e no recibo do jogador. O nome da
     // tabela é só do painel.
-    return { tableLabel: quoteTableLabel(traditional), traditional, fazendinha };
+    return { tableLabel: quoteTableLabel(traditional), traditional, fazendinha, caixa };
   }
 
   /**
@@ -278,7 +292,7 @@ export class QuotesService {
       const source = input.copyFromId ? await this.findTable(tx, tenant.id, input.copyFromId) : null;
       const created = await tx.quoteTable.create({ data: { tenantId: tenant.id, name: input.name } });
       if (source) {
-        const [traditional, fazendinha] = await Promise.all([
+        const [traditional, fazendinha, caixa] = await Promise.all([
           tx.traditionalQuote.findMany({
             where: { tenantId: tenant.id, quoteTableId: source.id },
             select: { modality: true, prizeCents: true },
@@ -286,6 +300,10 @@ export class QuotesService {
           tx.fazendinhaQuote.findMany({
             where: { tenantId: tenant.id, quoteTableId: source.id },
             select: { mode: true, stakeCents: true, prizeCents: true },
+          }),
+          tx.caixaQuote.findMany({
+            where: { tenantId: tenant.id, quoteTableId: source.id },
+            select: { code: true, prizeCents: true },
           }),
         ]);
         if (traditional.length > 0) {
@@ -296,6 +314,11 @@ export class QuotesService {
         if (fazendinha.length > 0) {
           await tx.fazendinhaQuote.createMany({
             data: fazendinha.map((q) => ({ ...q, tenantId: tenant.id, quoteTableId: created.id })),
+          });
+        }
+        if (caixa.length > 0) {
+          await tx.caixaQuote.createMany({
+            data: caixa.map((q) => ({ ...q, tenantId: tenant.id, quoteTableId: created.id })),
           });
         }
       }
@@ -445,6 +468,43 @@ export class QuotesService {
           'quote.update',
           table.name,
           changed.map((q) => `Fazendinha ${FAZENDINHA_MODE_CODES[q.mode]}-${q.stakeCents / 100}`),
+        );
+      }
+      return this.detail(tx, tenant.id, id);
+    });
+  }
+
+  /** Aplica os códigos alterados da Quininha, Seninha e Super15. Só grava e audita o que mudou de fato. */
+  setCaixa(
+    tenant: ResolvedTenant,
+    operator: AuthenticatedOperator,
+    id: string,
+    input: SetCaixaQuotesRequest,
+  ): Promise<AdminQuoteTable> {
+    return this.db.withTenant(tenant.id, async (tx) => {
+      await this.lockForUpdate(tx, tenant.id);
+      const table = await this.findTable(tx, tenant.id, id);
+      const current = await this.values(tx, tenant.id, table);
+      const incoming = new Map(input.quotes.map((q) => [q.code, q.prizeCents]));
+      if (incoming.size !== input.quotes.length) throw duplicated();
+      const changed = current.caixa.filter((q) => incoming.has(q.code) && incoming.get(q.code) !== q.prizeCents);
+      for (const q of changed) {
+        const prizeCents = incoming.get(q.code)!;
+        await tx.caixaQuote.upsert({
+          where: { tenantId_quoteTableId_code: { tenantId: tenant.id, quoteTableId: id, code: q.code } },
+          create: { tenantId: tenant.id, quoteTableId: id, code: q.code, prizeCents },
+          update: { prizeCents },
+        });
+      }
+      if (changed.length > 0) {
+        await tx.quoteTable.update({ where: { id }, data: { updatedAt: new Date() } });
+        await this.audit(
+          tx,
+          tenant,
+          operator,
+          'quote.update',
+          table.name,
+          changed.map((q) => `${q.code} ${q.label}`),
         );
       }
       return this.detail(tx, tenant.id, id);

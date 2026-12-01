@@ -394,7 +394,13 @@ export class DepositsService implements OnApplicationBootstrap, OnModuleDestroy 
       createdAt: { gte: start, lt: end },
       ...(query.userId ? { userId: query.userId } : {}),
       ...(query.status ? { status: query.status } : {}),
-      ...(query.promoterId ? { user: { referredByUserId: query.promoterId } } : {}),
+      ...(query.promoterId || query.region !== undefined ? {
+        user: {
+          ...(query.promoterId ? { referredByUserId: query.promoterId } : {}),
+          ...(query.region !== undefined ? { region: query.region === 'none' ? null : query.region } : {}),
+        },
+      } : {}),
+      ...(query.search ? { AND: [searchWhere(query.search)] } : {}),
     };
     return this.db.withTenant(tenant.id, async (tx) => {
       const rows = await tx.pixDeposit.findMany({
@@ -458,6 +464,22 @@ export class DepositsService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 }
 
+/**
+ * Busca de Carteira > Depósitos e Saques: id da transação no gateway (TxID, exato ou começo), nome do jogador (parte,
+ * sem diferenciar maiúsculas) ou o ID do jogador (número exato).
+ */
+export function searchWhere(search: string) {
+  const term = search.trim();
+  const displayId = /^\d{1,9}$/.test(term) ? Number(term) : null;
+  return {
+    OR: [
+      { providerTransactionId: { startsWith: term } },
+      { user: { name: { contains: term, mode: 'insensitive' as const } } },
+      ...(displayId !== null ? [{ user: { displayId } }] : []),
+    ],
+  };
+}
+
 const notUnderReview = () =>
   new AppError(409, 'CONFLICT', 'Este depósito não está em análise (já foi liberado, recusado ou ainda não foi pago).');
 
@@ -469,6 +491,7 @@ const ADMIN_DEPOSIT_SELECT = {
   destination: true,
   amountCents: true,
   status: true,
+  providerTransactionId: true,
   payerDocument: true,
   payerName: true,
   reviewReason: true,
@@ -485,6 +508,7 @@ interface AdminDepositRow {
   destination: string;
   amountCents: bigint;
   status: string;
+  providerTransactionId: string | null;
   payerDocument: string | null;
   payerName: string | null;
   reviewReason: string | null;
@@ -498,11 +522,13 @@ function toAdminDeposit(row: AdminDepositRow, showPayer: boolean): AdminDepositL
     id: row.id,
     createdAt: row.createdAt.toISOString(),
     paidAt: row.paidAt?.toISOString() ?? null,
-    user: { id: row.user.id, displayId: row.user.displayId, name: row.user.name },
+    // CPF do jogador: o mesmo dado da lista de usuários (users.read). O do pagador (terceiro) segue em `showPayer`.
+    user: { id: row.user.id, displayId: row.user.displayId, name: row.user.name, document: row.user.document },
     gateway: row.gateway as PaymentGatewayId,
     destination: row.destination as DepositDestination,
     amountCents: Number(row.amountCents),
     status: row.status as DepositStatus,
+    providerTransactionId: row.providerTransactionId,
     payer: row.payerDocument && showPayer ? { name: row.payerName, document: row.payerDocument } : null,
     payerMatches: row.payerDocument ? row.payerDocument === row.user.document : null,
     reviewReason: row.reviewReason as DepositReviewReason | null,

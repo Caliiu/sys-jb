@@ -32,8 +32,10 @@ interface TicketCardProps {
   /** ISO 8601 do resumo (agora) ou da compra. */
   stampIso: string;
   drawDate: string;
+  /** Rótulo da data: "Vale" (padrão); nos jogos da Caixa, "Previsto" (vale o concurso, mesmo adiado). */
+  dateLabel?: string;
   quoteTable: string;
-  /** Loterias: "Tradicional 1/7" ou "Tradicional 1/10" (a Fazendinha não mostra). */
+  /** Loterias: "Tradicional 1/7", "Tradicional 1/10", "Quininha"… (a Fazendinha não mostra). */
   gameLabel?: string;
   lottery: string;
   puleNumber?: number;
@@ -54,6 +56,7 @@ export default function TicketCard(props: TicketCardProps) {
     sellerId,
     stampIso,
     drawDate,
+    dateLabel = 'Vale',
     quoteTable,
     gameLabel,
     lottery,
@@ -83,7 +86,7 @@ export default function TicketCard(props: TicketCardProps) {
         </p>
         <dl className={`${row} space-y-1`}>
           <div className="flex justify-between">
-            <dt>Vale</dt>
+            <dt>{dateLabel}</dt>
             <dd className="font-bold tabular-nums">
               {lookup ? formatShortCalendarDate(drawDate) : formatBirthDate(drawDate)}
             </dd>
@@ -106,13 +109,15 @@ export default function TicketCard(props: TicketCardProps) {
         {items.map((item, i) => (
           <div key={i} className={`${row} space-y-2`}>
             <p className="font-bold">{item.title}</p>
-            <ul className="flex flex-wrap gap-2 normal-case">
-              {item.guesses.map((guess) => (
-                <li key={guess} className="rounded-md bg-gray-100 px-2.5 py-1 font-bold tabular-nums">
-                  {guess}
-                </li>
-              ))}
-            </ul>
+            {item.guesses.length > 0 && (
+              <ul className="flex flex-wrap gap-2 normal-case">
+                {item.guesses.map((guess) => (
+                  <li key={guess} className="rounded-md bg-gray-100 px-2.5 py-1 font-bold tabular-nums">
+                    {guess}
+                  </li>
+                ))}
+              </ul>
+            )}
             <p className="flex items-center gap-1 font-bold tabular-nums">
               <ChevronRight className="w-4 h-4" aria-hidden />
               {lookup ? formatBrl(item.amountCents) : formatCents(item.amountCents)} / {item.splitLabel}

@@ -11,6 +11,7 @@ import {
   defaultQuotes,
   drawDateOf,
   findLotteryModality,
+  giftMilharQuoteCents,
   lotteryQuoteCents,
 } from '@sysjb/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -48,6 +49,8 @@ type Session = Awaited<ReturnType<typeof loginOperator>>;
 const URL = '/v1/admin/quote-tables/gift-milhar';
 const TODAY = drawDateOf(new Date().toISOString(), 0);
 const TOMORROW = drawDateOf(new Date().toISOString(), 1);
+/** Cotação própria do brinde (MILHAR BRINDE, padrão 1000), não a da milhar (8000). */
+const GIFT_QUOTE = giftMilharQuoteCents(defaultQuotes());
 const MILHAR_QUOTE = lotteryQuoteCents(findLotteryModality('milhar')!, defaultQuotes());
 const GROUP_QUOTE = lotteryQuoteCents(findLotteryModality('grupo')!, defaultQuotes());
 const RIO = { name: 'LT PT RIO 14HS', hour: 14 };
@@ -220,8 +223,8 @@ describe('Milhar Brinde na venda', () => {
       amountCents: 10,
       split: 'total',
       totalCents: 0,
-      quoteCents: MILHAR_QUOTE,
-      possiblePrizeCents: (10 * MILHAR_QUOTE) / 100,
+      quoteCents: GIFT_QUOTE,
+      possiblePrizeCents: (10 * GIFT_QUOTE) / 100,
       isGift: true,
     });
     expect(ticket!.items[0]!.isGift).toBe(false);
@@ -241,6 +244,35 @@ describe('Milhar Brinde na venda', () => {
       { position: 1, is_gift: false, total: 250 * 2, amount: 250 },
       { position: 2, is_gift: true, total: 0, amount: 10 },
     ]);
+  });
+
+  it('registra a milhar escolhida sem cobrar e permite dispensar o brinde', async () => {
+    const manager = await loginOperator(app, 'aurora');
+    await enableBanca(manager);
+    const me = await unit(manager);
+    const quotes = await me.http.get('/v1/quotes');
+    expect(quotes.body.giftMilhar).toMatchObject({ minPuleCents: 500 });
+    const request = { idempotencyKey: randomUUID(), drawDate: TOMORROW, draws: [RIO], items: [groupItem(500)] };
+    const chosen = await me.http.post('/v1/lotteries/tickets', { ...request, giftGuess: '0042' });
+    expect(chosen.status, JSON.stringify(chosen.body)).toBe(201);
+    expect(chosen.body.totalCents).toBe(500);
+    expect(giftOf(chosen.body.tickets[0].items)).toMatchObject([{ guesses: ['0042'], totalCents: 0 }]);
+    expect((await me.http.post('/v1/lotteries/tickets', { ...request, giftGuess: '0042' })).body).toEqual(chosen.body);
+    expect((await me.http.post('/v1/lotteries/tickets', { ...request, giftGuess: null })).status).toBe(409);
+    const declined = await me.http.post('/v1/lotteries/tickets', {
+      ...request,
+      idempotencyKey: randomUUID(),
+      giftGuess: null,
+    });
+    expect(declined.status).toBe(201);
+    expect(giftOf(declined.body.tickets[0].items)).toEqual([]);
+    const insufficient = await me.http.post('/v1/lotteries/tickets', {
+      ...request,
+      idempotencyKey: randomUUID(),
+      items: [groupItem(499)],
+      giftGuess: '0042',
+    });
+    expect(insufficient.body.code).toBe('QUOTE_CHANGED');
   });
 
   it('várias extrações: um brinde por pule (cada um com a sua milhar); o mínimo vale por pule', async () => {
@@ -285,7 +317,7 @@ describe('Milhar Brinde na venda', () => {
     expect(sales.body.totals).toMatchObject({ lotteriesCents: 500, salesCents: 500 });
   });
 
-  it('Fazendinha não tem brinde; cotação da milhar desligada na tabela do comprador também não', async () => {
+  it('Fazendinha não tem brinde; cotação MILHAR BRINDE desligada na tabela do comprador também não', async () => {
     const manager = await loginOperator(app, 'aurora');
     await enableBanca(manager, { minPuleCents: 1 });
     const me = await unit(manager);
@@ -304,8 +336,17 @@ describe('Milhar Brinde na venda', () => {
     expect(items.rowCount).toBe(0);
 
     const table = await defaultQuoteTableId(auroraId);
-    const off = await manager.http.put(`/v1/admin/quote-tables/${table}/tradicional`, {
+    // A milhar desligada não tira o brinde (cotação própria)...
+    const milharOff = await manager.http.put(`/v1/admin/quote-tables/${table}/tradicional`, {
       quotes: [{ modality: 'milhar', prizeCents: 0 }],
+    });
+    expect(milharOff.status, JSON.stringify(milharOff.body)).toBe(200);
+    const stillGift = await buy(me, [groupItem(500)]);
+    expect(stillGift.status, JSON.stringify(stillGift.body)).toBe(201);
+    expect(giftOf(stillGift.body.tickets[0].items)).toMatchObject([{ isGift: true, quoteCents: GIFT_QUOTE }]);
+    // ...o MILHAR BRINDE em R$ 0,00 tira.
+    const off = await manager.http.put(`/v1/admin/quote-tables/${table}/tradicional`, {
+      quotes: [{ modality: 'milhar_brinde', prizeCents: 0 }],
     });
     expect(off.status, JSON.stringify(off.body)).toBe(200);
     const res = await buy(me, [groupItem(500)]);
@@ -379,7 +420,7 @@ describe('Milhar Brinde na apuração, no cancelamento e no repetir pule', () =>
     const prizes = await asTenant(migratorPool, auroraId, (c) =>
       c.query('SELECT prize_cents::int AS prize, items FROM pule_prizes WHERE pule_number = $1', [ticket.puleNumber]),
     );
-    const giftPrize = (10 * MILHAR_QUOTE) / 100;
+    const giftPrize = (10 * GIFT_QUOTE) / 100;
     const paidItems = prizes.rows[0].items as Array<{ position: number; prizeCents: number }>;
     expect(paidItems).toContainEqual({ position: 2, guesses: [head], prizeCents: giftPrize });
     const total = prizes.rows[0].prize as number;
@@ -416,6 +457,51 @@ describe('Milhar Brinde na apuração, no cancelamento e no repetir pule', () =>
     const pule = await me.http.get(`/v1/me/pules/${ticket.puleNumber}`);
     expect(pule.status, JSON.stringify(pule.body)).toBe(200);
     expect(JSON.stringify(pule.body)).toContain('"isGift":true');
+  });
+
+  it('cotação própria por tabela: o pule grava a da hora da venda e a apuração paga por ela (não pela atual)', async () => {
+    const manager = await loginOperator(app, 'aurora');
+    await enableBanca(manager);
+    const me = await unit(manager);
+    expect(GIFT_QUOTE).toBe(100_000);
+    expect(MILHAR_QUOTE).toBe(800_000);
+
+    // Vendido com a cotação padrão (R$ 1.000,00): brinde de R$ 0,10 paga R$ 100,00.
+    const first = (await buy(me, [groupItem(500)])).body.tickets[0] as PlaceLotteryTicketsResponse['tickets'][number];
+    const [firstGift] = giftOf(first.items);
+    expect(firstGift).toMatchObject({ quoteCents: GIFT_QUOTE, possiblePrizeCents: 10_000 });
+
+    // O Gerente muda o MILHAR BRINDE da tabela da unidade: só os pules novos usam a cotação nova.
+    const table = await defaultQuoteTableId(auroraId);
+    const changed = await manager.http.put(`/v1/admin/quote-tables/${table}/tradicional`, {
+      quotes: [{ modality: 'milhar_brinde', prizeCents: 250_000 }],
+    });
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+    expect(changed.body.traditional).toContainEqual({
+      modality: 'milhar_brinde',
+      label: 'MILHAR BRINDE!',
+      prizeCents: 250_000,
+    });
+    const second = (await buy(me, [groupItem(500)])).body.tickets[0] as PlaceLotteryTicketsResponse['tickets'][number];
+    expect(giftOf(second.items)).toMatchObject([{ quoteCents: 250_000, possiblePrizeCents: 25_000 }]);
+    const stored = await asTenant(migratorPool, auroraId, (c) =>
+      c.query(
+        `SELECT t.pule_number AS pule, i.quote_cents AS quote FROM lottery_ticket_items i
+           JOIN lottery_tickets t ON t.id = i.ticket_id WHERE i.is_gift ORDER BY t.pule_number`,
+      ),
+    );
+    expect(stored.rows).toEqual([
+      { pule: first.puleNumber, quote: GIFT_QUOTE },
+      { pule: second.puleNumber, quote: 250_000 },
+    ]);
+
+    // Apuração do primeiro pule: paga pela cotação gravada na venda (R$ 100,00), não pela atual (R$ 250,00).
+    const head = firstGift!.guesses[0]!;
+    await settleAll(app, 'aurora', [head, '1111', '2222', '3333', '4444']);
+    const prizes = await asTenant(migratorPool, auroraId, (c) =>
+      c.query('SELECT items FROM pule_prizes WHERE pule_number = $1', [first.puleNumber]),
+    );
+    expect(prizes.rows[0].items).toContainEqual({ position: 2, guesses: [head], prizeCents: 10_000 });
   });
 
   it('cancelar o pule cancela o brinde: devolve só o pago e a apuração não paga nada', async () => {

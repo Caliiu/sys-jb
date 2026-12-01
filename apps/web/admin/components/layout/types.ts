@@ -30,7 +30,8 @@ type NavCollapsible = BaseNavItem & {
 type NavItem = NavCollapsible | NavLink;
 
 type NavGroup = {
-  title: string;
+  /** Sem título: itens soltos no topo do menu (ex.: Início), sem rótulo de grupo. */
+  title?: string;
   items: NavItem[];
 };
 

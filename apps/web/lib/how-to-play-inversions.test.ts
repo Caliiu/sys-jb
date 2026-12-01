@@ -1,3 +1,4 @@
+import { distinctArrangements } from '@sysjb/contracts';
 import { describe, expect, it } from 'vitest';
 import { COMBINATION_TABLES, INVERSION_TABLES, INVERSION_TOPIC_TABLES } from './how-to-play-inversions';
 
@@ -45,13 +46,20 @@ describe('Tabela de Inversão (conferida pela conta)', () => {
     }
   });
 
-  it('as três linhas corrigidas do texto original', () => {
+  it('as linhas corrigidas do texto original; centena até 8 algarismos e milhar até 10 (limites da tabela)', () => {
     const centena = new Map(INVERSION_TABLES[0]!.rows);
     const milhar = new Map(INVERSION_TABLES[1]!.rows);
     expect(centena.get('11112')).toBe(4);
-    expect(centena.get('1122345678')).toBe(378);
     expect(milhar.get('1111222234')).toBe(128);
     expect(milhar.has('1111222333')).toBe(false);
+    expect(Math.max(...[...centena.keys()].map((example) => example.length))).toBe(8);
+    expect(Math.max(...[...milhar.keys()].map((example) => example.length))).toBe(10);
+  });
+
+  it('bate com a conta da venda e da apuração (distinctArrangements do contrato)', () => {
+    for (const table of INVERSION_TABLES) {
+      for (const [example, total] of table.rows) expect(distinctArrangements(example, table.digits)).toBe(total);
+    }
   });
 
   it('formato da tela: combinadas com 2 colunas, invertidas com algarismos, exemplo e inversões', () => {

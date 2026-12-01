@@ -1,5 +1,8 @@
+import { parseAdminRegion, MOVEMENT_NO_REGION } from '@sysjb/contracts';
 import {
+  type AdminPromoterOption,
   type AdminUnitSettings,
+  type UserStatus,
   BRAZILIAN_UFS,
   type BrazilianUf,
   MAX_DAILY_LIMIT_CENTS,
@@ -14,11 +17,27 @@ import type { UsersQuery } from './users-query';
 const SEARCH_MAX = 100;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Lista de Unidades: a mesma lista de usuários da API, só com busca e paginação. */
+/** Situação na lista de Unidades (`?situacao=`); sem o parâmetro = só as ativas. */
+export const UNIT_SITUATIONS = ['ativas', 'bloqueadas', 'todas'] as const;
+export type UnitSituation = (typeof UNIT_SITUATIONS)[number];
+export const DEFAULT_UNIT_SITUATION: UnitSituation = 'ativas';
+export const UNIT_SITUATION_LABELS: Record<UnitSituation, string> = {
+  ativas: 'Ativas',
+  bloqueadas: 'Bloqueadas',
+  todas: 'Todas',
+};
+const SITUATION_STATUS: Record<UnitSituation, UserStatus | ''> = { ativas: 'ACTIVE', bloqueadas: 'BLOCKED', todas: '' };
+
+/** Lista de Unidades: a mesma lista de usuários da API, com busca, situação, promotor e paginação. */
 export interface UnitsQuery {
   page: number;
   pageSize: number;
   search: string;
+  situation: UnitSituation;
+  /** Só as unidades indicadas por este promotor; '' = todos. */
+  region?: string;
+  userId?: string;
+  promoterId: string;
 }
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
@@ -26,10 +45,16 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
 /** Lê a query da URL com tolerância: valor inválido vira o padrão, nunca erro (a URL é digitável). */
 export function parseUnitsQuery(raw: Record<string, string | string[] | undefined>): UnitsQuery {
   const page = Number(first(raw.page));
+  const situation = first(raw.situacao);
+  const promoterId = first(raw.promotor) ?? '';
   return {
     page: Number.isInteger(page) && page >= 1 && page <= 1_000_000 ? page : 1,
     pageSize: parsePageSize(raw.pageSize),
     search: (first(raw.search) ?? '').trim().slice(0, SEARCH_MAX),
+    situation: UNIT_SITUATIONS.find((s) => s === situation) ?? DEFAULT_UNIT_SITUATION,
+    ...(first(raw.regiao) ? { region: first(raw.regiao) === MOVEMENT_NO_REGION ? MOVEMENT_NO_REGION : parseAdminRegion(first(raw.regiao) ?? '') ?? '' } : {}),
+    ...(parseUnitKey(raw.apostador) ? { userId: parseUnitKey(raw.apostador)! } : {}),
+    promoterId: UUID.test(promoterId) ? promoterId.toLowerCase() : '',
   };
 }
 
@@ -39,18 +64,49 @@ export function parseUnitKey(raw: string | string[] | undefined): string | null 
   return UUID.test(value) ? value.toLowerCase() : null;
 }
 
-/** A consulta da API de usuários para a lista de Unidades (sem filtro de situação nem de promotor). */
-export const unitsApiQuery = (query: UnitsQuery): UsersQuery => ({ ...query, status: '', promoterId: '' });
+/** A consulta da API de usuários para a lista de Unidades (a situação vira o status do usuário). */
+export const unitsApiQuery = ({ situation, ...query }: UnitsQuery): UsersQuery => ({
+  ...query,
+  status: SITUATION_STATUS[situation],
+});
 
 /** Endereço da lista (omite o que é padrão) e, com `unitId`, a gaveta da unidade aberta. */
 export function unitsHref(query: Partial<UnitsQuery>, unitId?: string | null): string {
   const params = new URLSearchParams();
   if (query.search) params.set('search', query.search);
+  if (query.situation && query.situation !== DEFAULT_UNIT_SITUATION) params.set('situacao', query.situation);
+  if (query.userId) params.set('apostador', query.userId);
+  if (query.region) params.set('regiao', query.region);
+  if (query.promoterId) params.set('promotor', query.promoterId);
   if (query.pageSize && query.pageSize !== DEFAULT_PAGE_SIZE) params.set('pageSize', String(query.pageSize));
   if (query.page && query.page > 1) params.set('page', String(query.page));
   if (unitId) params.set('unidade', unitId);
   const qs = params.toString();
   return qs ? `${ADMIN_ROUTES.units}?${qs}` : ADMIN_ROUTES.units;
+}
+
+/** Link do PDF: os mesmos filtros da lista, sem a paginação (o PDF leva todas as páginas). */
+export function unitsPdfHref(query: UnitsQuery): string {
+  const params = new URL(unitsHref({ ...query, page: 1 }), 'http://localhost').searchParams;
+  params.delete('pageSize');
+  const qs = params.toString();
+  return qs ? `${ADMIN_ROUTES.unitsPdf}?${qs}` : ADMIN_ROUTES.unitsPdf;
+}
+
+/** "7 · Promotor" do filtro; "Promotor filtrado" se não veio nas opções; null = todos. */
+export function unitsPromoterLabel(promoterId: string, promoters: AdminPromoterOption[] | null): string | null {
+  if (!promoterId) return null;
+  const promoter = promoters?.find((p) => p.id === promoterId);
+  return promoter ? `${promoter.displayId} · ${promoter.name}` : 'Promotor filtrado';
+}
+
+/** Filtros em texto (impressão e PDF): busca (se houver), situação e promotor. */
+export function unitsFilterParts(query: UnitsQuery, promoterLabel: string | null): string[] {
+  return [
+    ...(query.search ? [`Busca: ${query.search}`] : []),
+    `Situação: ${UNIT_SITUATION_LABELS[query.situation]}`,
+    `Promotor: ${promoterLabel ?? 'Todos os promotores'}`,
+  ];
 }
 
 export const isBrazilianUf = (value: string): value is BrazilianUf =>
@@ -68,7 +124,7 @@ export const UNIT_COMMISSION_HELP = 'Entre 0% e 100%, com até 2 casas decimais 
 
 /** Campos do formulário da unidade, como a tela edita (comissão em texto, limite em centavos). */
 export interface UnitSettingsForm {
-  region: BrazilianUf | null;
+  region: string | null;
   commission: string;
   quoteTableId: string | null;
   giftMilharEnabled: boolean;

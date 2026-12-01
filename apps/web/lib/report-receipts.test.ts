@@ -107,6 +107,7 @@ const lotteryDetail: PuleDetail = {
   ticket: {
     puleNumber: 562361031,
     game: 'tradicional',
+    contest: null,
     drawDate: '2026-09-29',
     lottery: 'LT PT RIO 14HS',
     hour: 14,
@@ -160,6 +161,7 @@ describe('recibo da pule', () => {
       lottery: 'LT PT RIO 14HS',
       puleNumber: 562361031,
       gameLabel: 'Tradicional 1/7',
+      dateLabel: 'Vale',
       items: [
         {
           title: 'MILHAR 1 PRÊMIO',
@@ -171,6 +173,52 @@ describe('recibo da pule', () => {
       ],
       totalCents: 100,
     });
+  });
+
+  it('Quininha: jogo e concurso, data prevista, o volante com as dezenas e o valor / VOLANTE', () => {
+    const numbers = ['01', '05', '12', '20', '33', '40', '47', '50', '60', '66', '70', '71'];
+    const card = puleCard({
+      ...lotteryDetail,
+      game: 'lotteries',
+      ticket: {
+        ...lotteryDetail.ticket,
+        game: 'quininha',
+        contest: 6891,
+        lottery: 'QUININHA',
+        hour: 21,
+        items: [
+          {
+            modality: 'quininha_12',
+            modalityLabel: 'QUININHA 12D',
+            placement: 'concurso',
+            placementLabel: 'CONCURSO',
+            guesses: numbers,
+            amountCents: 250,
+            split: 'total',
+            totalCents: 250,
+            quoteCents: 1_000_000,
+            possiblePrizeCents: 2_500_000,
+            isGift: false,
+          },
+        ],
+        totalCents: 250,
+      },
+    } as PuleDetail);
+    expect(card).toMatchObject({
+      gameLabel: 'Quininha',
+      dateLabel: 'Previsto',
+      lottery: 'QUININHA · Concurso 6891',
+      items: [
+        {
+          title: 'QUININHA 12D CONCURSO',
+          guesses: numbers,
+          amountCents: 250,
+          splitLabel: 'VOLANTE',
+          possiblePrizeCents: 2_500_000,
+        },
+      ],
+    });
+    expect(puleReceipt(card, '19/10/26 10:00:00').sections[1]![0]).toEqual({ left: 'Previsto', right: '29/09/26' });
   });
 
   it('Fazendinha: "FAZENDINHA GP-1", palpites com 2 dígitos, por cada, sem possível prêmio', () => {
@@ -238,6 +286,22 @@ describe('recibo da pule', () => {
     expect(sections[5]).toEqual([{ left: 'Total jogo:', right: 'R$ 1,00' }]);
     expect(lotteryShareLine(gift)).toBe('MILHAR BRINDE 1 PRÊMIO: 0427 (BRINDE)');
     expect(lotteryShareLine(lotteryDetail.ticket.items[0]!)).toBe('MILHAR 1 PRÊMIO: 3232 (R$ 1,00)');
+  });
+
+  it('mostra o valor do Valendo sem repetir palpite ou estimativa no PDF e no texto', () => {
+    const principal = lotteryDetail.ticket.items[0]!;
+    const valendo = { ...principal, parentPosition: 1, amountCents: 200, totalCents: 200 };
+    const card = puleCard({
+      ...lotteryDetail,
+      ticket: { ...lotteryDetail.ticket, items: [principal, valendo], totalCents: 300 },
+    });
+
+    expect(puleReceipt(card, 'x').sections[4]).toEqual([
+      { left: [{ text: 'Valendo · MILHAR 1 PRÊMIO', bold: true }] },
+      { left: '> R$ 2,00 / TODOS' },
+    ]);
+    expect(lotteryShareLine(valendo)).toBe('Valendo · MILHAR 1 PRÊMIO: (R$ 2,00)');
+    expect(puleReceipt(card, 'x').sections[5]).toEqual([{ left: 'Total jogo:', right: 'R$ 3,00' }]);
   });
 });
 

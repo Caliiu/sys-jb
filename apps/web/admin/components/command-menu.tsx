@@ -49,7 +49,7 @@ export function CommandMenu() {
         <ScrollArea type="hover" className="h-72 pe-1">
           <CommandEmpty>Nada encontrado.</CommandEmpty>
           {navGroupsFor(permissions).map((group) => (
-            <CommandGroup key={group.title} heading={group.title}>
+            <CommandGroup key={group.title ?? 'topo'} heading={group.title ?? 'Início'}>
               {group.items.map((navItem, i) => {
                 if (navItem.url)
                   return (

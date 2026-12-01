@@ -49,14 +49,14 @@ describe('Como jogar', () => {
     expect(within(card).getByRole('link', { name: 'Apostar agora' })).toHaveAttribute('href', '/loterias');
   });
 
-  it('Modalidades: as 42 do texto da operação, cada uma abre com "Joga-se" e "Ganha"', async () => {
+  it('Modalidades: as 45 do texto da operação (com terno de dezena esquerda e meio), cada uma abre com "Joga-se" e "Ganha"', async () => {
     show();
     await userEvent.click(screen.getByText('Modalidades', { selector: 'summary span' }));
     const list = screen.getByRole('list', { name: 'Modalidades' });
     const names = within(list)
       .getAllByRole('listitem')
       .map((li) => li.querySelector('summary')!.textContent);
-    expect(names).toHaveLength(42);
+    expect(names).toHaveLength(45);
     expect(names.slice(0, 3)).toEqual(['Centena', 'Centena Invertida', 'Centena 3X']);
     expect(names.at(-1)).toBe('Passe Vai e Vem');
 
@@ -66,7 +66,9 @@ describe('Como jogar', () => {
     expect(seninha).toHaveAttribute('open');
     // Rótulos só para leitor de tela: "Como joga" e "Observação".
     expect(seninha).toHaveTextContent(
-      'Como jogaJoga-se a partir de 14 dezenas.Ganha: Acertando 06 dezenas.ObservaçãoSorte Extra: ganhe com 4, 5 e 6 acertos.',
+      'Como jogaJoga-se com 13 a 20, 25, 30, 35 ou 40 dezenas, de 01 a 60, no concurso da Mega-Sena.Ganha: Acertando as ' +
+        '06 dezenas sorteadas no concurso (todas entre as marcadas).ObservaçãoNão há prêmio para menos acertos. A aposta ' +
+        'vale para o concurso, mesmo se a Caixa adiar a data.',
     );
   });
 
@@ -81,7 +83,8 @@ describe('Como jogar', () => {
     const rows = within(table).getAllByRole('row');
     expect(rows[0]).toHaveTextContent('AlgarismosExemploInversões');
     expect(rows[1]).toHaveTextContent('31236');
-    expect(rows).toHaveLength(1 + 63);
+    // Centena invertida até 8 algarismos (limite da tabela de pagamentos).
+    expect(rows).toHaveLength(1 + 37);
   });
 
   it('todo atalho leva a uma rota do app', () => {

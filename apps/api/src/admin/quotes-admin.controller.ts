@@ -19,6 +19,7 @@ import { CurrentTenant } from '../tenancy/tenant.guard.js';
 import type { ResolvedTenant } from '../tenancy/tenant.types.js';
 import {
   type CreateQuoteTableInput,
+  type SetCaixaQuotesInput,
   type RenameQuoteTableInput,
   type SetFazendinhaQuotesInput,
   type SetGiftMilharInput,
@@ -26,6 +27,7 @@ import {
   createQuoteTableSchema,
   quoteTableIdSchema,
   renameQuoteTableSchema,
+  setCaixaQuotesSchema,
   setFazendinhaQuotesSchema,
   setGiftMilharSchema,
   setTraditionalQuotesSchema,
@@ -36,8 +38,9 @@ import type { AuthenticatedOperator } from './operator.types.js';
 
 /**
  * Tabelas de cotação da banca no painel: consultar exige `quotes.read`; criar, renomear, editar prêmios, escolher a
- * padrão e excluir exigem `quotes.manage` (tudo auditado). O Milhar Brinde fica aqui também (é prêmio pago pela
- * cotação da milhar): consultar com `quotes.read`, alterar com `quotes.manage` (auditado).
+ * padrão e excluir exigem `quotes.manage` (tudo auditado). O Milhar Brinde fica aqui também (prêmio pago pela
+ * cotação MILHAR BRINDE de cada tabela): consultar com `quotes.read`, alterar com `quotes.manage` (auditado).
+ * Quininha, Seninha e Super15 têm a cotação por código da tabela de pagamentos (QUI12…), em `:id/caixa`.
  */
 @Controller('v1/admin/quote-tables')
 @UseGuards(ConsoleGuard, OperatorGuard)
@@ -148,5 +151,18 @@ export class QuotesAdminController {
     @Body(new ZodValidationPipe(setFazendinhaQuotesSchema)) body: SetFazendinhaQuotesInput,
   ): Promise<AdminQuoteTable> {
     return this.quotes.setFazendinha(tenant, operator, id, body);
+  }
+
+  /** Quininha, Seninha e Super15: cotação por código da tabela de pagamentos (QUI12…). */
+  @Put(':id/caixa')
+  @RequirePermission('quotes.manage')
+  @Header('Cache-Control', 'no-store')
+  setCaixa(
+    @CurrentTenant() tenant: ResolvedTenant,
+    @CurrentOperator() operator: AuthenticatedOperator,
+    @Param('id', new ZodValidationPipe(quoteTableIdSchema)) id: string,
+    @Body(new ZodValidationPipe(setCaixaQuotesSchema)) body: SetCaixaQuotesInput,
+  ): Promise<AdminQuoteTable> {
+    return this.quotes.setCaixa(tenant, operator, id, body);
   }
 }

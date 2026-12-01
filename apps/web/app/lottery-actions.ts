@@ -1,6 +1,12 @@
 'use server';
 
-import { type ApiErrorCode, LOTTERY_GAMES, MAX_PULE_NUMBER, type PlaceLotteryTicketsResponse } from '@sysjb/contracts';
+import {
+  type ApiErrorCode,
+  LOTTERY_GAMES,
+  LOTTERY_LIMITS,
+  MAX_PULE_NUMBER,
+  type PlaceLotteryTicketsResponse,
+} from '@sysjb/contracts';
 import { headers } from 'next/headers';
 import { z } from 'zod';
 import { apiRequest } from '@/lib/api-client';
@@ -15,21 +21,30 @@ import { readSessionToken } from '@/lib/session';
 export type PlaceLotteryResult =
   { ok: true; data: PlaceLotteryTicketsResponse } | { ok: false; code: ApiErrorCode; message: string };
 
-const purchaseSchema = z.strictObject({
-  idempotencyKey: z.uuid(),
-  game: z.enum(LOTTERY_GAMES),
+const drawSelection = z.strictObject({
   drawDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   draws: z
     .array(z.strictObject({ name: z.string().min(1).max(40), hour: z.number().int() }))
     .min(1)
-    .max(20),
+    .max(LOTTERY_LIMITS.maxDraws),
+});
+
+const purchaseFields = {
+  giftGuess: z
+    .string()
+    .regex(/^\d{4}$/)
+    .nullable()
+    .optional(),
+  idempotencyKey: z.uuid(),
+  game: z.enum(LOTTERY_GAMES),
   items: z
     .array(
       z.strictObject({
+        parentPosition: z.number().int().min(1).max(LOTTERY_LIMITS.maxItems).optional(),
         modality: z.string().min(1).max(40),
         placement: z.string().min(1).max(20),
         guesses: z
-          .array(z.string().regex(/^\d{1,20}$/))
+          .array(z.string().regex(/^(?:\d{1,20}|\d{40})$/))
           .min(1)
           .max(100),
         amountCents: z.number().int().positive(),
@@ -39,7 +54,23 @@ const purchaseSchema = z.strictObject({
     )
     .min(1)
     .max(20),
-});
+};
+
+const purchaseSchema = z.union([
+  drawSelection.extend(purchaseFields),
+  z.strictObject({
+    ...purchaseFields,
+    selections: z
+      .array(drawSelection)
+      .min(1)
+      .max(LOTTERY_LIMITS.maxDayOffset + 1)
+      .refine(
+        (selections) =>
+          new Set(selections.map(({ drawDate }) => drawDate)).size === selections.length &&
+          new Set(selections.flatMap(({ draws }) => draws.map(({ name }) => name))).size <= LOTTERY_LIMITS.maxDraws,
+      ),
+  }),
+]);
 
 const MESSAGES: Partial<Record<ApiErrorCode, string>> = {
   INSUFFICIENT_FUNDS: 'Saldo indisponível',
@@ -55,7 +86,7 @@ const repeatSchema = z.strictObject({
   puleNumber: z.number().int().min(1).max(MAX_PULE_NUMBER),
   game: z.enum(LOTTERY_GAMES),
   drawDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  draws: purchaseSchema.shape.draws,
+  draws: drawSelection.shape.draws,
 });
 
 const sessionEnded: PlaceLotteryResult = {

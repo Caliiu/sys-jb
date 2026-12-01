@@ -24,6 +24,8 @@ import {
   startApp,
   SYNTHETIC_PASSWORD,
   tenantId,
+  notSunday,
+  saleDayWhere,
 } from './helpers.js';
 
 let app: INestApplication;
@@ -42,7 +44,8 @@ beforeEach(resetUsers);
 const NOW = new Date().toISOString();
 const day = (offset: number) => drawDateOf(NOW, offset);
 const TODAY = day(0);
-const TOMORROW = day(1);
+// Amanhã, ou depois de amanhã se amanhã for domingo (as PT RIO 09/11/21 não correm no domingo).
+const TOMORROW = saleDayWhere(notSunday);
 const tomorrow = `from=${TOMORROW}&to=${TOMORROW}`;
 
 type Session = Awaited<ReturnType<typeof loginOperator>>;

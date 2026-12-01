@@ -10,7 +10,6 @@ import {
   LOTTERY_GAMES,
   LOTTERY_PLACEMENTS,
   defaultQuotes,
-  drawDateOf,
   findLotteryModality,
   lotteryQuoteCents,
 } from '@sysjb/contracts';
@@ -27,6 +26,8 @@ import {
   startApp,
   SYNTHETIC_PASSWORD,
   tenantId,
+  notSunday,
+  saleDayWhere,
 } from './helpers.js';
 
 let app: INestApplication;
@@ -42,7 +43,8 @@ afterAll(async () => {
 });
 beforeEach(resetUsers);
 
-const TOMORROW = drawDateOf(new Date().toISOString(), 1);
+// Amanhã, ou depois de amanhã se amanhã for domingo (a LOTEP 18HS não corre no domingo).
+const TOMORROW = saleDayWhere(notSunday);
 const MILHAR = lotteryQuoteCents(findLotteryModality('milhar')!, defaultQuotes());
 const BAHIA = { name: 'LT BAHIA 15HS', hour: 15 };
 const LOTEP = { name: 'LT LOTEP 18HS', hour: 18 };
@@ -102,6 +104,51 @@ describe('colocações: contrato e banco têm a mesma lista', () => {
 });
 
 describe('venda da Tradicional 1/10', () => {
+  it('valida as colocações específicas do backup antes de gravar ou debitar', async () => {
+    const { http, person } = await player();
+    const cases = [
+      { modality: 'centena_esquerda', guesses: ['345'], allowed: 'p3', rejected: 'p1_5' },
+      { modality: 'duque_dez_esq', guesses: ['1234'], allowed: 'p1_5', rejected: 'p1' },
+      { modality: 'dezena_meio', guesses: ['45'], allowed: 'p1_3', rejected: 'p6' },
+      { modality: 'milhar_invertida_9', guesses: ['123456789'], allowed: 'p1', rejected: 'p2' },
+    ];
+    const itemFor = ({ modality, guesses }: (typeof cases)[number], placement: string) =>
+      item(placement, { modality, guesses, quoteCents: lotteryQuoteCents(findLotteryModality(modality)!, defaultQuotes()) });
+
+    async function persistedCounts() {
+      const result = await asTenant(migratorPool, auroraId, (c) =>
+        c.query(
+          `SELECT
+            (SELECT count(*)::int FROM lottery_tickets WHERE tenant_id = $1 AND user_id = $2) AS tickets,
+            (SELECT coalesce(sum(balance_jb_delta), 0)::int FROM wallet_entries
+             WHERE tenant_id = $1 AND user_id = $2 AND kind = 'LOTTERY_BET') AS debit_cents`,
+          [auroraId, person.id],
+        ),
+      );
+      return result.rows[0];
+    }
+
+    for (const scenario of cases) {
+      const res = await http.post('/v1/lotteries/tickets', purchase({ items: [itemFor(scenario, scenario.rejected)] }));
+      expect(res.status, JSON.stringify(res.body)).toBe(400);
+      expect(res.body.details[0].field).toBe('items.0.placement');
+    }
+    expect(await persistedCounts()).toEqual({ tickets: 0, debit_cents: 0 });
+
+    const res = await http.post(
+      '/v1/lotteries/tickets',
+      purchase({ items: cases.map((scenario) => itemFor(scenario, scenario.allowed)) }),
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect((res.body as PlaceLotteryTicketsResponse).tickets[0]!.items.map((entry) => entry.placementLabel)).toEqual([
+      '3 PRÊMIO',
+      '1/5 PRÊMIO',
+      '1/3 PRÊMIO',
+      '1 PRÊMIO',
+    ]);
+    expect(await persistedCounts()).toEqual({ tickets: 1, debit_cents: -4000 });
+  });
+
   it('vende nos sorteios da 1/10 com colocações até o 10º; o pule grava o jogo', async () => {
     const { http } = await player();
     const res = await http.post(
@@ -137,15 +184,32 @@ describe('venda da Tradicional 1/10', () => {
     expect(rows[0]).toEqual({ n: 0 });
   });
 
-  it('colocação de outro jogo é recusada: 1/10 e 7º prêmio não existem na 1/7', async () => {
+  it('recusa colocações da 1/10 e o 7º prêmio para Milhar na 1/7', async () => {
     const { http } = await player();
-    for (const placement of ['p1_10', 'p7', 'p2_8']) {
+    for (const placement of ['p1_10', 'p7', 'p1_7', 'p2_8']) {
       const res = await http.post('/v1/lotteries/tickets', purchase({ game: 'tradicional', items: [item(placement)] }));
       expect(res.status).toBe(400);
       expect(res.body.details[0].field).toBe('items.0.placement');
     }
     // 6/9 ficou fora da 1/10.
     expect((await http.post('/v1/lotteries/tickets', purchase({ items: [item('p6_9')] }))).status).toBe(400);
+  });
+
+  it('vende o 7º prêmio e a faixa de 1º a 7º da Centena na 1/7 com o prêmio possível correspondente', async () => {
+    const { http } = await player();
+    const quoteCents = lotteryQuoteCents(findLotteryModality('centena')!, defaultQuotes());
+    const centena = (placement: string) =>
+      item(placement, { modality: 'centena', guesses: ['345'], amountCents: 700, quoteCents });
+
+    const res = await http.post(
+      '/v1/lotteries/tickets',
+      purchase({ game: 'tradicional', draws: [RIO], items: [centena('p7'), centena('p1_7')] }),
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect((res.body as PlaceLotteryTicketsResponse).tickets[0]!.items).toMatchObject([
+      { placement: 'p7', placementLabel: '7 PRÊMIO', possiblePrizeCents: 7 * quoteCents },
+      { placement: 'p1_7', placementLabel: '1/7 PRÊMIO', possiblePrizeCents: quoteCents },
+    ]);
   });
 
   it('1/7 ganhou o 6 PRÊMIO; sem "game" continua sendo a 1/7, também nos sorteios da Bahia', async () => {
@@ -240,7 +304,10 @@ describe('banco: segunda linha de defesa', () => {
 
 describe('cadastro de sorteios', () => {
   const findDraw = (res: AdminDrawsResponse, name: string) => res.draws.find((d) => d.name === name)!;
-  const toSave = ({ id: _id, hour: _hour, ...draw }: AdminDraw, patch: Partial<SaveDrawRequest>): SaveDrawRequest => ({
+  const toSave = (
+    { id: _id, hour: _hour, hasBets: _hasBets, ...draw }: AdminDraw,
+    patch: Partial<SaveDrawRequest>,
+  ): SaveDrawRequest => ({
     ...draw,
     ...patch,
   });

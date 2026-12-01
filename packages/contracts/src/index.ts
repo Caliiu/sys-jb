@@ -152,6 +152,7 @@ export * from './admin.js';
 export * from './fazendinha.js';
 export * from './quotes.js';
 export * from './lotteries.js';
+export * from './caixa.js';
 export * from './draws.js';
 export * from './prizes.js';
 export * from './settlement.js';

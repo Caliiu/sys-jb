@@ -1,5 +1,5 @@
 import { Controller, Get, Header, Inject, Query, UseGuards } from '@nestjs/common';
-import type { AdminOperationSummary } from '@sysjb/contracts';
+import type { AdminAccessSummary, AdminOperationSummary } from '@sysjb/contracts';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { CurrentTenant } from '../tenancy/tenant.guard.js';
 import type { ResolvedTenant } from '../tenancy/tenant.types.js';
@@ -22,5 +22,18 @@ export class OperationSummaryController {
     @Query(new ZodValidationPipe(operationSummaryQuerySchema)) query: OperationSummaryQuery,
   ): Promise<AdminOperationSummary> {
     return this.summary.summary(tenant, query);
+  }
+}
+
+@Controller('v1/admin/access-summary')
+@UseGuards(ConsoleGuard, OperatorGuard)
+export class AccessSummaryController {
+  constructor(@Inject(OperationSummaryService) private readonly summary: OperationSummaryService) {}
+
+  @Get()
+  @RequirePermission('operation.read')
+  @Header('Cache-Control', 'no-store')
+  get(@CurrentTenant() tenant: ResolvedTenant): Promise<AdminAccessSummary> {
+    return this.summary.accesses(tenant);
   }
 }

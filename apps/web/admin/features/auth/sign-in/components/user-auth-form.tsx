@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
-import { Loader2, LogIn } from 'lucide-react';
+import { Loader2, LockKeyhole, LogIn, Mail } from 'lucide-react';
 import { adminLoginAction } from '@/app/admin/actions';
 import { ADMIN_ROUTES } from '@/lib/admin/admin-routes';
 import { cn } from '@/admin/lib/utils';
@@ -20,6 +20,10 @@ const formSchema = z.object({
   }),
   password: z.string().min(1, 'Informe a senha.'),
 });
+
+/** Campos altos com ícone à esquerda (como na referência do login). */
+const FIELD = 'h-12 ps-11 text-base md:text-base';
+const ICON = 'pointer-events-none absolute start-4 top-1/2 z-10 size-5 -translate-y-1/2 text-muted-foreground';
 
 export function UserAuthForm({ className, ...props }: React.HTMLAttributes<HTMLFormElement>) {
   const [isLoading, setIsLoading] = useState(false);
@@ -54,16 +58,25 @@ export function UserAuthForm({ className, ...props }: React.HTMLAttributes<HTMLF
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} noValidate className={cn('grid gap-3', className)} {...props}>
+      <form onSubmit={form.handleSubmit(onSubmit)} noValidate className={cn('grid gap-4', className)} {...props}>
         <FormField
           control={form.control}
           name="email"
           render={({ field }) => (
             <FormItem>
               <FormLabel>E-mail</FormLabel>
-              <FormControl>
-                <Input type="email" autoComplete="username" placeholder="nome@exemplo.com" {...field} />
-              </FormControl>
+              <div className="relative">
+                <Mail className={ICON} aria-hidden />
+                <FormControl>
+                  <Input
+                    type="email"
+                    autoComplete="username"
+                    placeholder="nome@exemplo.com"
+                    className={FIELD}
+                    {...field}
+                  />
+                </FormControl>
+              </div>
               <FormMessage />
             </FormItem>
           )}
@@ -74,9 +87,17 @@ export function UserAuthForm({ className, ...props }: React.HTMLAttributes<HTMLF
           render={({ field }) => (
             <FormItem>
               <FormLabel>Senha</FormLabel>
-              <FormControl>
-                <PasswordInput autoComplete="current-password" placeholder="********" {...field} />
-              </FormControl>
+              <div className="relative">
+                <LockKeyhole className={ICON} aria-hidden />
+                <FormControl>
+                  <PasswordInput
+                    autoComplete="current-password"
+                    placeholder="••••••••"
+                    inputClassName={`${FIELD} pe-11`}
+                    {...field}
+                  />
+                </FormControl>
+              </div>
               <FormMessage />
             </FormItem>
           )}
@@ -86,7 +107,7 @@ export function UserAuthForm({ className, ...props }: React.HTMLAttributes<HTMLF
             {error}
           </p>
         )}
-        <Button className="mt-2" disabled={isLoading}>
+        <Button className="mt-2 h-12 text-base shadow-lg shadow-primary/15" disabled={isLoading}>
           {isLoading ? <Loader2 className="animate-spin" /> : <LogIn />}
           Entrar
         </Button>

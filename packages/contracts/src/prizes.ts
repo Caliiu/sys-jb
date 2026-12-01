@@ -4,9 +4,9 @@
  * correção); até lá a pule não aparece aqui.
  */
 
-import { FAZENDINHA_MODE_CODES } from './quotes.js';
+import { fazendinhaQuoteCode } from './quotes.js';
 import type { FazendinhaModeId } from './fazendinha.js';
-import { findLotteryModality, findLotteryPlacement, GIFT_MILHAR_LABEL } from './lotteries.js';
+import { findLotteryPlacement, GIFT_MILHAR_LABEL, lotteryItemModalityLabel } from './lotteries.js';
 import { isReportDate, reportDates } from './reports.js';
 
 /** Dias para trás (além de hoje) que a consulta aceita: a tela lista hoje e os 7 anteriores. */
@@ -40,16 +40,19 @@ export interface PrizesReport {
   totalPrizeCents: number;
 }
 
-/** Item premiado de Loterias como no comprovante: "MILHAR 1 PRÊMIO" (Milhar Brinde: "MILHAR BRINDE 1 PRÊMIO"). */
+/**
+ * Item premiado de Loterias como no comprovante: "MILHAR 1 PRÊMIO" (Milhar Brinde: "MILHAR BRINDE 1 PRÊMIO"; jogos da
+ * Caixa: "QUININHA 15D CONCURSO").
+ */
 export function lotteryPrizeLabel(modality: string, placement: string, isGift = false): string {
-  const m = isGift ? GIFT_MILHAR_LABEL : (findLotteryModality(modality)?.label ?? modality.toUpperCase());
+  const m = isGift ? GIFT_MILHAR_LABEL : (lotteryItemModalityLabel(modality) ?? modality.toUpperCase());
   const p = findLotteryPlacement(placement)?.label ?? placement;
   return `${m} ${p}`;
 }
 
 /** Fazendinha: "FZG1 1/1" = Fazendinha, modalidade (G/D/C), valor por número em reais e a colocação (só o 1º prêmio). */
 export const fazendinhaPrizeLabel = (mode: FazendinhaModeId, stakeCents: number) =>
-  `FZ${FAZENDINHA_MODE_CODES[mode][0]}${stakeCents % 100 === 0 ? stakeCents / 100 : (stakeCents / 100).toFixed(2).replace('.', ',')} 1/1`;
+  `${fazendinhaQuoteCode(mode, stakeCents)} 1/1`;
 
 /**
  * Caminho da tela com as premiadas do dia (YYYY-MM-DD) no app da banca. Fica aqui porque a notificação de "pule

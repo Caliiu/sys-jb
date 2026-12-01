@@ -10,13 +10,15 @@ import {
   type FazendinhaModeId,
   fazendinhaGuess,
   findFazendinhaMode,
-  findLotteryModality,
   findLotteryPlacement,
-  formatGuess,
+  formatLotteryItemGuesses,
   GIFT_MILHAR_LABEL,
+  isCaixaGame,
+  lotteryItemModalityLabel,
   type ItemPrize,
   minutesToTime,
   resultFullPrizes,
+  settleCaixaTicket,
   settleFazendinhaBet,
   settleLotteryTicket,
   type TicketSettlement,
@@ -157,14 +159,20 @@ export class TicketsAdminService {
         draw = { name: row.name, hour: Math.floor(row.drawMinutes / 60) };
       }
 
-      // Dia da venda em Brasília (sempre -03:00, sem horário de verão).
-      const start = new Date(`${query.date}T00:00:00-03:00`);
-      const end = new Date(start.getTime() + DAY_MS);
+      // Período da venda em Brasília (sempre -03:00, sem horário de verão).
+      const start = new Date(`${query.from}T00:00:00-03:00`);
+      const end = new Date(new Date(`${query.to}T00:00:00-03:00`).getTime() + DAY_MS);
       const union = ticketUnion(
         tenant.id,
         Prisma.sql`
           AND t."created_at" >= ${start} AND t."created_at" < ${end}
           ${query.userId ? Prisma.sql`AND t."user_id" = ${query.userId}::uuid` : Prisma.empty}
+          ${
+            query.region === undefined ? Prisma.empty : Prisma.sql`AND EXISTS (
+              SELECT 1 FROM "users" u
+              WHERE u."tenant_id" = t."tenant_id" AND u."id" = t."user_id"
+                AND u."region" IS NOT DISTINCT FROM ${query.region === 'none' ? null : query.region}::text)`
+          }
           ${draw ? Prisma.sql`AND t."lottery" = ${draw.name} AND t."draw_hour" = ${draw.hour}` : Prisma.empty}
           ${
             query.promoterId
@@ -222,14 +230,23 @@ export class TicketsAdminService {
       const where = { tenantId: tenant.id, game, puleNumber };
 
       const [settlement, prize, pule] = await Promise.all([
-        tx.puleSettlement.findFirst({ where, include: { result: true } }),
+        tx.puleSettlement.findFirst({ where, include: { result: true, caixaResult: true } }),
         tx.pulePrize.findFirst({ where, select: { settledAt: true, items: true } }),
         puleOf(tx, tenant.id, game, row.id),
       ]);
 
+      // Jogos da Caixa: o resultado do concurso (o da apuração; sem apuração, o oficial ou o lançado pela banca).
+      let caixa: { numbers: string[]; revision: number; receivedAt: Date } | null = settlement?.caixaResult ?? null;
+      if (!caixa && pule.contest !== null && pule.lotteryGame) {
+        caixa = await tx.caixaResult.findFirst({
+          where: { game: pule.lotteryGame, contest: pule.contest },
+          orderBy: { tenantId: { sort: 'asc', nulls: 'first' } },
+        });
+      }
+
       // Resultado: o da apuração; sem apuração, o ligado ao sorteio da venda (nome + hora), se já chegou.
       let result = settlement?.result ?? null;
-      if (!result) {
+      if (!result && pule.contest === null) {
         const draw = await tx.draw.findFirst({
           where: {
             tenantId: tenant.id,
@@ -250,15 +267,18 @@ export class TicketsAdminService {
           });
         }
       }
-      const prizes = result
-        ? resultFullPrizes({
-            lottery: result.lottery,
-            extraction: result.extraction,
-            prizes: result.prizes,
-            sum: result.sumValue,
-            multiplication: result.multiplication,
-          })
-        : null;
+      const prizes = caixa
+        ? caixa.numbers
+        : result
+          ? resultFullPrizes({
+              lottery: result.lottery,
+              extraction: result.extraction,
+              prizes: result.prizes,
+              sum: result.sumValue,
+              multiplication: result.multiplication,
+            })
+          : null;
+      const shown = caixa ?? result;
 
       // Prêmio por item: o pago (apurado) ou o calculado sobre o resultado (só pule vendido antes de o resultado
       // chegar, como exige a apuração). Pule premiada antiga, sem os itens gravados: os itens ficam com a situação dele.
@@ -267,7 +287,7 @@ export class TicketsAdminService {
       if (base.status === 'WON' || base.status === 'LOST') {
         won = base.status === 'LOST' ? [] : paidItemsOf(prize?.items ?? null);
         expectedPrizeCents = base.prizeCents;
-      } else if (base.status === 'PENDING' && result && prizes && row.created_at < result.receivedAt) {
+      } else if (base.status === 'PENDING' && shown && prizes && row.created_at < shown.receivedAt) {
         const outcome = outcomeOf(pule.settle(prizes));
         if (outcome) {
           won = outcome.items;
@@ -292,8 +312,9 @@ export class TicketsAdminService {
         settledAt: (settlement?.settledAt ?? prize?.settledAt)?.toISOString() ?? null,
         expectedPrizeCents,
         correctedPrizeCents: corrected ? Number(settlement.checkedPrizeCents) : null,
+        contest: pule.contest,
         result:
-          result && prizes ? { prizes, revision: result.revision, receivedAt: result.receivedAt.toISOString() } : null,
+          shown && prizes ? { prizes, revision: shown.revision, receivedAt: shown.receivedAt.toISOString() } : null,
         items,
       };
     });
@@ -318,21 +339,29 @@ async function puleOf(
   tenantId: string,
   game: AdminTicketGame,
   id: string,
-): Promise<{ lotteryGame: string | null; items: ItemBase[]; settle: (prizes: string[]) => () => TicketSettlement }> {
+): Promise<{
+  lotteryGame: string | null;
+  contest: number | null;
+  items: ItemBase[];
+  settle: (prizes: string[]) => () => TicketSettlement;
+}> {
   if (game === 'lotteries') {
     const ticket = await tx.lotteryTicket.findFirstOrThrow({
       where: { tenantId, id },
-      select: { game: true, items: { orderBy: { position: 'asc' } } },
+      select: { game: true, contest: true, items: { orderBy: { position: 'asc' } } },
     });
+    const caixaGame = isCaixaGame(ticket.game) ? ticket.game : null;
     return {
       lotteryGame: ticket.game,
+      contest: ticket.contest,
       items: ticket.items.map((item) => {
-        const modality = findLotteryModality(item.modality);
         return {
           position: item.position,
           modality: item.modality,
-          modalityLabel: item.isGift ? GIFT_MILHAR_LABEL : (modality?.label ?? item.modality.toUpperCase()),
-          guesses: item.guesses.map((guess) => (modality ? formatGuess(modality, guess) : guess)),
+          modalityLabel: item.isGift
+            ? GIFT_MILHAR_LABEL
+            : (lotteryItemModalityLabel(item.modality) ?? item.modality.toUpperCase()),
+          guesses: formatLotteryItemGuesses(item.modality, item.guesses),
           placement: item.placement,
           placementLabel: findLotteryPlacement(item.placement)?.label ?? item.placement,
           // Milhar Brinde: o valor do brinde (base do prêmio; não cobrado, fora do total do pule).
@@ -340,22 +369,36 @@ async function puleOf(
           quoteCents: item.quoteCents,
           possiblePrizeCents: Number(item.possiblePrizeCents),
           isGift: item.isGift,
+          ...(item.parentPosition === null ? {} : { parentPosition: item.parentPosition }),
         };
       }),
+      // Jogos da Caixa: `prizes` são as dezenas sorteadas do concurso.
       settle: (prizes) => () =>
-        settleLotteryTicket(
-          ticket.items.map((item) => ({
-            position: item.position,
-            modality: item.modality,
-            placement: item.placement,
-            guesses: item.guesses,
-            amountCents: Number(item.amountCents),
-            split: item.split === 'each' ? 'each' : 'total',
-            quoteCents: item.quoteCents,
-            centenaQuoteCents: item.centenaQuoteCents,
-          })),
-          prizes,
-        ),
+        caixaGame
+          ? settleCaixaTicket(
+              caixaGame,
+              ticket.items.map((item) => ({
+                position: item.position,
+                modality: item.modality,
+                guesses: item.guesses,
+                amountCents: Number(item.amountCents),
+                quoteCents: item.quoteCents,
+              })),
+              prizes,
+            )
+          : settleLotteryTicket(
+              ticket.items.map((item) => ({
+                position: item.position,
+                modality: item.modality,
+                placement: item.placement,
+                guesses: item.guesses,
+                amountCents: Number(item.amountCents),
+                split: item.split === 'each' ? 'each' : 'total',
+                quoteCents: item.quoteCents,
+                centenaQuoteCents: item.centenaQuoteCents,
+              })),
+              prizes,
+            ),
     };
   }
 
@@ -369,6 +412,7 @@ async function puleOf(
   const placementLabel = findLotteryPlacement('p1')?.label ?? 'p1';
   return {
     lotteryGame: null,
+    contest: null,
     items: numbers.map((number, index) => ({
       position: index + 1,
       modality: mode,

@@ -1,5 +1,12 @@
 import { Inject, Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
-import { type ResultSource, drawDateOf, resultsViewPath } from '@sysjb/contracts';
+import {
+  CAIXA_GAME_INFO,
+  CAIXA_RESULTS_VIEW_PATH,
+  type CaixaGame,
+  type ResultSource,
+  drawDateOf,
+  resultsViewPath,
+} from '@sysjb/contracts';
 import { DatabaseService } from '../database/database.service.js';
 import { PushService } from './push.service.js';
 
@@ -38,6 +45,20 @@ export class ResultNotifier implements OnApplicationShutdown {
     this.pending.add(task);
   }
 
+  /**
+   * Resultado novo de um concurso da Caixa: avisa quem tem pule (não cancelado) da Quininha, Seninha ou Super15 nesse
+   * concurso, em cada banca. Concurso de antes de ontem (recuperação atrasada) não avisa.
+   */
+  caixaResultArrived(result: { game: CaixaGame; contest: number; date: string }): void {
+    if (!this.push.enabled) return;
+    const task = this.notifyCaixa(result)
+      .catch((error: unknown) => {
+        this.logger.error(`avisos do resultado ${result.game} ${result.contest} falharam: ${(error as Error).message}`);
+      })
+      .finally(() => this.pending.delete(task));
+    this.pending.add(task);
+  }
+
   /** Espera os avisos em andamento (desligamento da API e testes). */
   async idle(): Promise<void> {
     while (this.pending.size > 0) await Promise.all([...this.pending]);
@@ -45,6 +66,35 @@ export class ResultNotifier implements OnApplicationShutdown {
 
   async onApplicationShutdown(): Promise<void> {
     await this.idle();
+  }
+
+  private async notifyCaixa(result: { game: CaixaGame; contest: number; date: string }): Promise<void> {
+    const now = new Date().toISOString();
+    if (result.date > drawDateOf(now, 0) || result.date < drawDateOf(now, -1)) return;
+    const info = CAIXA_GAME_INFO[result.game];
+    const tenants = await this.db.client.tenant.findMany({ where: { active: true }, select: { id: true } });
+    let delivered = 0;
+    for (const { id: tenantId } of tenants) {
+      const tickets = await this.db.withTenant(tenantId, (tx) =>
+        tx.lotteryTicket.findMany({
+          where: { tenantId, game: result.game, contest: result.contest, canceledAt: null },
+          select: { userId: true },
+          distinct: ['userId'],
+        }),
+      );
+      if (tickets.length === 0) continue;
+      delivered += await this.push.sendToUsers(
+        tenantId,
+        tickets.map((t) => t.userId),
+        {
+          title: 'Resultado saiu',
+          body: `${info.label}: concurso ${result.contest} da ${info.contestName}. Toque para conferir.`,
+          url: CAIXA_RESULTS_VIEW_PATH,
+          tag: `result:${result.game}:${result.contest}`,
+        },
+      );
+    }
+    if (delivered > 0) this.logger.log(`resultado ${result.game} ${result.contest}: ${delivered} aviso(s) enviado(s)`);
   }
 
   private async notify(result: ArrivedResult): Promise<void> {
@@ -66,7 +116,7 @@ export class ResultNotifier implements OnApplicationShutdown {
             const [tickets, bets] = await Promise.all([
               // Pule cancelada não concorre: quem só tinha pules canceladas não recebe o aviso.
               tx.lotteryTicket.findMany({
-                where: { ...where, canceledAt: null },
+                where: { ...where, canceledAt: null, contest: null },
                 select: { userId: true },
                 distinct: ['userId'],
               }),

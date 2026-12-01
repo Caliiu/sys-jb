@@ -1,6 +1,10 @@
 import 'server-only';
 import type {
   AdminAuditEntry,
+  AdminCaixaOverview,
+  CancelCaixaContestRequest,
+  CancelCaixaContestResponse,
+  SaveCaixaResultRequest,
   AdminGiftMilharSettings,
   AdminOperator,
   OperatorPasswordResponse,
@@ -33,6 +37,7 @@ import type {
   AdminTicketGame,
   AdminGeneralReport,
   AdminOperationSummary,
+  AdminAccessSummary,
   AdminPlayerStatement,
   AdminPrizeList,
   AdminSalesByDrawReport,
@@ -41,6 +46,8 @@ import type {
   AdminUserDetail,
   AdminUserListItem,
   AdminWalletCreditRequest,
+  AdminWalletDebitRequest,
+  AdminMovementReport,
   CreateDrawExceptionRequest,
   Page,
   AdminQuoteTable,
@@ -51,6 +58,7 @@ import type {
   SaveBrandingRequest,
   SaveMuralRequest,
   SetPromoterRequest,
+  SetCaixaQuotesRequest,
   SetFazendinhaQuotesRequest,
   SetTraditionalQuotesRequest,
   UpdateUnitSettingsRequest,
@@ -62,6 +70,7 @@ import type { CasinoGeneralQuery } from './casino-general-query';
 import { type CrmQuery, crmApiQuery } from './crm-query';
 import type { DepositsApiQuery, WithdrawalsApiQuery } from './wallet-movements-query';
 import type { GeneralReportQuery } from './general-report-query';
+import type { MovementQuery } from './movement-query';
 import type { OperationSummaryQuery } from './operation-summary-query';
 import type { PrizesQuery } from './prizes-query';
 import type { SalesByDrawQuery } from './sales-by-draw-query';
@@ -80,6 +89,8 @@ export const adminApi = {
     const params = new URLSearchParams({ page: String(query.page), pageSize: String(query.pageSize) });
     if (query.search) params.set('search', query.search);
     if (query.status) params.set('status', query.status);
+    if (query.userId) params.set('userId', query.userId);
+    if (query.region) params.set('region', query.region);
     if (query.promoterId) params.set('promoterId', query.promoterId);
     return call<Page<AdminUserListItem>>(session, 'GET', `/v1/admin/users?${params}`);
   },
@@ -87,10 +98,11 @@ export const adminApi = {
   /** Bilhetes vendidos no dia, com os filtros da tela. */
   listTickets(session: Caller, query: TicketsQuery) {
     const params = new URLSearchParams({
-      date: query.date,
+      ...(query.to ? { from: query.date, to: query.to } : { date: query.date }),
       page: String(query.page),
       pageSize: String(query.pageSize),
     });
+    if (query.region) params.set('region', query.region);
     if (query.promoterId) params.set('promoterId', query.promoterId);
     if (query.userId) params.set('userId', query.userId);
     if (query.drawId) params.set('drawId', query.drawId);
@@ -117,6 +129,7 @@ export const adminApi = {
       page: String(query.page),
       pageSize: String(query.pageSize),
     });
+    if (query.region) params.set('region', query.region);
     if (query.promoterId) params.set('promoterId', query.promoterId);
     if (query.userId) params.set('userId', query.userId);
     if (query.drawId) params.set('drawId', query.drawId);
@@ -186,15 +199,38 @@ export const adminApi = {
     if (query.type) params.set('type', query.type);
     return call<AdminGeneralReport>(session, 'GET', `/v1/admin/reports/general?${params}`);
   },
+  /** Movimento geral (sintético por região ou analítico por unidade), com os filtros da tela. */
+  movementReport(session: Caller, query: MovementQuery) {
+    const params = new URLSearchParams({
+      from: query.from,
+      to: query.to,
+      mode: query.mode,
+      page: String(query.page),
+      pageSize: String(query.pageSize),
+    });
+    if (query.region) params.set('region', query.region);
+    if (query.unitFinance) params.set('includeBalances', 'true');
+    if (query.promoterId) params.set('promoterId', query.promoterId);
+    if (query.userId) params.set('userId', query.userId);
+    if (query.sort) {
+      params.set('sort', query.sort);
+      params.set('dir', query.dir);
+    }
+    return call<AdminMovementReport>(session, 'GET', `/v1/admin/reports/movement?${params}`);
+  },
   operationSummary(session: Caller, query: OperationSummaryQuery) {
     const params = new URLSearchParams({ from: query.from, to: query.to });
     if (query.promoterId) params.set('promoterId', query.promoterId);
     return call<AdminOperationSummary>(session, 'GET', `/v1/admin/operation-summary?${params}`);
   },
+  accessSummary: (session: Caller) => call<AdminAccessSummary>(session, 'GET', '/v1/admin/access-summary'),
   ticketDrawOptions: (session: Caller) =>
     call<AdminTicketDrawOption[]>(session, 'GET', '/v1/admin/tickets/draw-options'),
 
   /** Todos os promotores (nome e ID), para o filtro da lista de usuários. */
+  listRegionOptions: (session: Caller) => call<string[]>(session, 'GET', '/v1/admin/users/region-options'),
+  createRegion: (session: Caller, name: string) =>
+    call<{ name: string }>(session, 'POST', '/v1/admin/users/region-options', { name }),
   listPromoterOptions: (session: Caller) => call<AdminPromoterOption[]>(session, 'GET', '/v1/admin/promoters/options'),
 
   getUser: (session: Caller, id: string) =>
@@ -233,6 +269,10 @@ export const adminApi = {
   creditWallet: (session: Caller, id: string, body: AdminWalletCreditRequest) =>
     call<AdminUserDetail>(session, 'POST', `/v1/admin/users/${encodeURIComponent(id)}/wallet/credits`, body),
 
+  /** Débito pelo painel (saldo, prêmios ou games); sem saldo na bolsa a API responde 409 INSUFFICIENT_FUNDS. */
+  debitWallet: (session: Caller, id: string, body: AdminWalletDebitRequest) =>
+    call<AdminUserDetail>(session, 'POST', `/v1/admin/users/${encodeURIComponent(id)}/wallet/debits`, body),
+
   getCommissionSettings: (session: Caller) =>
     call<AdminCommissionSettings>(session, 'GET', '/v1/admin/commissions/settings'),
 
@@ -262,6 +302,10 @@ export const adminApi = {
   setFazendinhaQuotes: (session: Caller, id: string, body: SetFazendinhaQuotesRequest) =>
     call<AdminQuoteTable>(session, 'PUT', `/v1/admin/quote-tables/${encodeURIComponent(id)}/fazendinha`, body),
 
+  /** Quininha, Seninha e Super15: cotação por código (QUI12…). */
+  setCaixaQuotes: (session: Caller, id: string, body: SetCaixaQuotesRequest) =>
+    call<AdminQuoteTable>(session, 'PUT', `/v1/admin/quote-tables/${encodeURIComponent(id)}/caixa`, body),
+
   /** Milhar Brinde da banca (quotes.read para ler; quotes.manage para gravar). */
   getGiftMilharSettings: (session: Caller) =>
     call<AdminGiftMilharSettings>(session, 'GET', '/v1/admin/quote-tables/gift-milhar'),
@@ -270,6 +314,17 @@ export const adminApi = {
     call<AdminGiftMilharSettings>(session, 'PUT', '/v1/admin/quote-tables/gift-milhar', body),
 
   listDraws: (session: Caller) => call<AdminDrawsResponse>(session, 'GET', '/v1/admin/draws'),
+
+  /** Concursos da Caixa (draws.read para ler; draws.manage para lançar resultado, cancelar e buscar agora). */
+  getCaixa: (session: Caller) => call<AdminCaixaOverview>(session, 'GET', '/v1/admin/caixa'),
+
+  saveCaixaResult: (session: Caller, body: SaveCaixaResultRequest) =>
+    call<AdminCaixaOverview>(session, 'POST', '/v1/admin/caixa/results', body),
+
+  cancelCaixaContest: (session: Caller, body: CancelCaixaContestRequest) =>
+    call<CancelCaixaContestResponse>(session, 'POST', '/v1/admin/caixa/cancel', body),
+
+  syncCaixa: (session: Caller) => call<AdminCaixaOverview>(session, 'POST', '/v1/admin/caixa/sync'),
 
   createDraw: (session: Caller, body: SaveDrawRequest) =>
     call<AdminDrawsResponse>(session, 'POST', '/v1/admin/draws', body),
@@ -324,8 +379,10 @@ export const adminApi = {
       pageSize: String(query.pageSize),
     });
     if (query.userId) params.set('userId', query.userId);
+    if (query.region) params.set('region', query.region);
     if (query.promoterId) params.set('promoterId', query.promoterId);
     if (query.status) params.set('status', query.status);
+    if (query.search) params.set('search', query.search);
     return call<AdminDepositList>(session, 'GET', `/v1/admin/deposits?${params}`);
   },
   /** Depósito em análise: liberar o crédito ou recusar (só o Gerente). */
@@ -340,8 +397,10 @@ export const adminApi = {
       pageSize: String(query.pageSize),
     });
     if (query.userId) params.set('userId', query.userId);
+    if (query.region) params.set('region', query.region);
     if (query.promoterId) params.set('promoterId', query.promoterId);
     if (query.status) params.set('status', query.status);
+    if (query.search) params.set('search', query.search);
     return call<AdminWithdrawalList>(session, 'GET', `/v1/admin/withdrawals?${params}`);
   },
   reviewWithdrawal: (session: Caller, id: string, approve: boolean, note?: string) =>
@@ -356,8 +415,12 @@ export const adminApi = {
   saveDepositBonusSettings: (session: Caller, body: DepositBonusSettings) =>
     call<DepositBonusSettings>(session, 'PUT', '/v1/admin/deposit-bonus-settings', body),
   getWithdrawalSettings: (session: Caller) => call<WithdrawalSettings>(session, 'GET', '/v1/admin/withdrawal-settings'),
-  saveWithdrawalSettings: (session: Caller, body: WithdrawalSettings) =>
-    call<WithdrawalSettings>(session, 'PUT', '/v1/admin/withdrawal-settings', body),
+  /** Limites e taxa de saque. Sem os campos da taxa, a API mantém a taxa atual. */
+  saveWithdrawalSettings: (
+    session: Caller,
+    body: Omit<WithdrawalSettings, 'feeFixedCents' | 'feePercentBps'> &
+      Partial<Pick<WithdrawalSettings, 'feeFixedCents' | 'feePercentBps'>>,
+  ) => call<WithdrawalSettings>(session, 'PUT', '/v1/admin/withdrawal-settings', body),
   getHomeLayout: (session: Caller) => call<HomeLayout>(session, 'GET', '/v1/admin/branding/home'),
 
   saveHomeLayout: (session: Caller, body: HomeLayout) =>

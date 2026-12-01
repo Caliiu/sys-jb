@@ -7,7 +7,7 @@ import { formatCents } from '@/lib/currency';
 import { balanceAmounts } from '@/lib/wallet';
 
 /** Saldo compacto da barra superior; o toque oculta/mostra o valor. */
-export default function BalancePill({ wallet }: { wallet: PublicWallet }) {
+export default function BalancePill({ wallet, availableCents }: { wallet: PublicWallet; availableCents?: number }) {
   const [visible, setVisible] = useState(true);
 
   return (
@@ -20,7 +20,7 @@ export default function BalancePill({ wallet }: { wallet: PublicWallet }) {
     >
       {visible ? <EyeOff className="w-4 h-4" aria-hidden /> : <Eye className="w-4 h-4" aria-hidden />}
       <span className="text-[15px] font-bold tabular-nums">
-        {visible ? formatCents(balanceAmounts(wallet).main) : '••••'}
+        {visible ? formatCents(availableCents ?? balanceAmounts(wallet).main) : '••••'}
       </span>
     </button>
   );

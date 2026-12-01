@@ -1,41 +1,21 @@
 'use client';
 
-import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis } from 'recharts';
+import type { AdminAccessSummary } from '@sysjb/contracts';
+import { Bar, BarChart, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
-// Valores de exemplo fixos (ver overview.tsx).
-const data = [
-  { name: 'Seg', clicks: 620, uniques: 410 },
-  { name: 'Ter', clicks: 540, uniques: 380 },
-  { name: 'Qua', clicks: 710, uniques: 500 },
-  { name: 'Qui', clicks: 680, uniques: 470 },
-  { name: 'Sex', clicks: 890, uniques: 610 },
-  { name: 'Sáb', clicks: 960, uniques: 700 },
-  { name: 'Dom', clicks: 750, uniques: 520 },
-];
+const dayLabel = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
 
-export function AnalyticsChart() {
+export function AnalyticsChart({ days }: { days: AdminAccessSummary['days'] }) {
   return (
     <ResponsiveContainer width="100%" height={300}>
-      <AreaChart data={data}>
-        <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-        <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-        <Area
-          type="monotone"
-          dataKey="clicks"
-          stroke="currentColor"
-          className="text-primary"
-          fill="currentColor"
-          fillOpacity={0.15}
-        />
-        <Area
-          type="monotone"
-          dataKey="uniques"
-          stroke="currentColor"
-          className="text-muted-foreground"
-          fill="currentColor"
-          fillOpacity={0.1}
-        />
-      </AreaChart>
+      <BarChart data={days}>
+        <XAxis dataKey="date" tickFormatter={dayLabel} fontSize={12} tickLine={false} axisLine={false} />
+        <YAxis allowDecimals={false} fontSize={12} tickLine={false} axisLine={false} />
+        <Tooltip labelFormatter={(date) => dayLabel(String(date))} />
+        <Legend />
+        <Bar dataKey="logins" name="Logins" fill="var(--primary)" radius={[4, 4, 0, 0]} />
+        <Bar dataKey="uniquePlayers" name="Jogadores únicos" fill="var(--muted-foreground)" radius={[4, 4, 0, 0]} />
+      </BarChart>
     </ResponsiveContainer>
   );
 }

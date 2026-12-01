@@ -1,6 +1,13 @@
 'use client';
 
-import { FAZENDINHA_MODE_CODES, FAZENDINHA_MODES, type PublicQuotes } from '@sysjb/contracts';
+import {
+  CAIXA_GAME_INFO,
+  type CaixaGame,
+  FAZENDINHA_MODE_CODES,
+  FAZENDINHA_MODES,
+  type PublicQuotes,
+  isCaixaGame,
+} from '@sysjb/contracts';
 import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { formatBrl } from '@/lib/currency';
@@ -11,18 +18,26 @@ import ReceiptScreen from '../receipt/ReceiptScreen';
 import SectionBar from '../section/SectionBar';
 import { useToast } from '../ui/Toast';
 
-type Game = 'tradicional' | 'fazendinha';
+type Game = 'tradicional' | 'fazendinha' | CaixaGame;
 
 /** Jogos da lista (os que ainda não existem no sistema avisam "em breve"). */
 const GAMES: Array<{ label: string; game?: Game }> = [
   { label: 'TRADICIONAL', game: 'tradicional' },
   { label: 'TRADICIONAL 1/10' },
   { label: 'LOT. URUGUAIA' },
-  { label: 'QUININHA' },
-  { label: 'SENINHA' },
-  { label: 'SUPER15' },
+  { label: 'QUININHA', game: 'quininha' },
+  { label: 'SENINHA', game: 'seninha' },
+  { label: 'SUPER15', game: 'super15' },
   { label: 'FAZENDINHA', game: 'fazendinha' },
 ];
+
+const GAME_TITLES: Record<Game, string> = {
+  tradicional: 'Tradicional',
+  fazendinha: 'Fazendinha',
+  quininha: CAIXA_GAME_INFO.quininha.label,
+  seninha: CAIXA_GAME_INFO.seninha.label,
+  super15: CAIXA_GAME_INFO.super15.label,
+};
 
 interface QuotesScreenProps {
   quotes: PublicQuotes;
@@ -34,6 +49,10 @@ interface QuotesScreenProps {
 /** Linhas da tabela de um jogo: rótulo e prêmio para o valor indicado. Prêmio 0 = não oferecido. */
 function rowsFor(quotes: PublicQuotes, game: Game): Array<{ label: string; prizeCents: number }> {
   if (game === 'tradicional') return quotes.traditional.map((q) => ({ label: q.label, prizeCents: q.prizeCents }));
+  // Quininha, Seninha e Super15: prêmio para cada R$ 1,00 com N dezenas marcadas.
+  if (isCaixaGame(game)) {
+    return quotes.caixa.filter((q) => q.game === game).map((q) => ({ label: q.label, prizeCents: q.prizeCents }));
+  }
   return FAZENDINHA_MODES.flatMap((mode) =>
     quotes.fazendinha
       .filter((q) => q.mode === mode.id)
@@ -107,6 +126,13 @@ export default function QuotesScreen({ quotes, sellerId, nowIso }: QuotesScreenP
         </div>
       </dl>
 
+      {isCaixaGame(game) && (
+        <p className="px-3 py-3 border-b border-gray-200">
+          Concurso da <strong>{CAIXA_GAME_INFO[game].contestName}</strong>: ganha quem marcar as{' '}
+          {CAIXA_GAME_INFO[game].drawn} dezenas sorteadas.
+        </p>
+      )}
+
       {game === 'tradicional' && (
         <p className="px-3 py-3 border-b border-gray-200">
           Para <strong>Duque GP</strong> e <strong>Terno GP</strong>
@@ -116,7 +142,7 @@ export default function QuotesScreen({ quotes, sellerId, nowIso }: QuotesScreenP
       )}
 
       <table className="w-full">
-        <caption className="sr-only">Cotações {game === 'tradicional' ? 'Tradicional' : 'Fazendinha'}</caption>
+        <caption className="sr-only">Cotações {GAME_TITLES[game]}</caption>
         <tbody>
           {rows.map((row) => (
             <tr key={row.label} className="border-b border-gray-200">

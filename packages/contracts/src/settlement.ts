@@ -3,19 +3,22 @@
  * diante, como o jogador vê (resultFullPrizes: nas loterias de 7 prêmios, o 6º é a soma e o 7º a multiplicação).
  *
  * Mesma conta do "Possível prêmio" do recibo (lotteryHitPrizeCents), em inteiros: cada acerto paga valor do palpite ×
- * cotação ÷ R$ 1,00 × fração da colocação ÷ permutações (nas invertidas), arredondado para baixo no centavo. O mesmo
- * palpite que sai em duas posições da colocação ganha duas vezes. Combos (duque, terno, quina…) ganham uma vez por
- * palpite, pela cotação da modalidade. Regras de cada modalidade: texto "Como jogar" da operação.
+ * cotação ÷ R$ 1,00 × fração da colocação ÷ combinações (arranjos nas invertidas), arredondado para baixo no centavo.
+ * O mesmo palpite que sai em duas posições da colocação ganha duas vezes. Combos (duque, terno, quina…) ganham uma vez
+ * por palpite, pela cotação da modalidade; nos de mais números (duque/terno com N números), cada combinação premiada
+ * paga a sua parte. Regras de cada modalidade: texto "Como jogar" da operação.
  */
 
 import { type FazendinhaModeId, FAZENDINHA_MODES } from './fazendinha.js';
 import {
   type LotteryModality,
+  type LotteryModalitySide,
   type LotterySplit,
-  distinctPermutations,
+  binomial,
   findLotteryModality,
   findLotteryPlacement,
   guessParts,
+  lotteryCombinations,
   lotteryHitPrizeCents,
   placementShare,
 } from './lotteries.js';
@@ -29,82 +32,83 @@ interface DrawnNumber {
   /** Os 4 últimos dígitos (a Federal tem 5); null no 7º prêmio das loterias de 7, que é só uma centena. */
   milhar: string | null;
   centena: string;
-  dezena: string;
-  unidade: string;
   group: number;
 }
 
 const drawnNumber = (number: string): DrawnNumber => ({
   milhar: number.length >= 4 ? number.slice(-4) : null,
   centena: number.slice(-3),
-  dezena: number.slice(-2),
-  unidade: number.slice(-1),
   group: resultGroupOf(number),
 });
 
-/** Mesmos dígitos em qualquer ordem. */
-const sameDigits = (a: string, b: string) => a.length === b.length && [...a].sort().join('') === [...b].sort().join('');
-
-/** Acerto de um palpite das modalidades de um número (exceto MILHAR E CENTENA) num prêmio sorteado. */
-function numberHit(modality: LotteryModality, guess: string, n: DrawnNumber): boolean {
-  switch (modality.id) {
-    case 'milhar':
-      return n.milhar === guess;
-    case 'milhar_invertida':
-      return n.milhar !== null && sameDigits(n.milhar, guess);
-    case 'centena':
-      return n.centena === guess;
-    case 'centena_invertida':
-      return sameDigits(n.centena, guess);
-    case 'centena_esquerda':
-      return n.milhar !== null && n.milhar.slice(0, 3) === guess;
-    case 'centena_inv_esq':
-      return n.milhar !== null && sameDigits(n.milhar.slice(0, 3), guess);
-    case 'dezena':
-      return n.dezena === guess;
-    case 'dezena_esq':
-      return n.milhar !== null && n.milhar.slice(0, 2) === guess;
-    case 'dezena_meio':
-      return n.milhar !== null && n.milhar.slice(1, 3) === guess;
-    case 'unidade':
-      return n.unidade === guess;
-    case 'grupo':
-      return n.group === Number(guess);
-    default:
-      throw new SettlementRuleError(`modalidade sem regra de apuração: ${modality.id}`);
+/**
+ * Os `length` algarismos do prêmio que a modalidade confere: do fim (milhar, centena, dezena, unidade) ou, nas
+ * ESQ/MEIO, do começo da milhar (esq: a partir do 1º dígito; meio: do 2º). null = o prêmio não tem esse número (sem
+ * milhar: o 7º prêmio, que é só uma centena).
+ */
+function drawnDigits(n: DrawnNumber, length: number, side?: LotteryModalitySide): string | null {
+  if (side) {
+    if (n.milhar === null) return null;
+    const from = side === 'esq' ? 0 : 1;
+    return n.milhar.slice(from, from + length);
   }
+  return length >= 4 ? n.milhar : n.centena.slice(-length);
+}
+
+/** Grupo do prêmio pela tabela do bicho (01–04 = 1 … 97–00 = 25), da dezena final ou da ESQ/MEIO; null = sem milhar. */
+function drawnGroup(n: DrawnNumber, side?: LotteryModalitySide): number | null {
+  if (!side) return n.group;
+  const dezena = drawnDigits(n, 2, side);
+  return dezena === null ? null : resultGroupOf(dezena);
+}
+
+/** Os algarismos de `drawn` saem do palpite, cada um usado no máximo quantas vezes aparece nele (invertidas). */
+function containsDigits(guess: string, drawn: string): boolean {
+  const left = [...guess];
+  for (const digit of drawn) {
+    const i = left.indexOf(digit);
+    if (i < 0) return false;
+    left.splice(i, 1);
+  }
+  return true;
 }
 
 /**
- * Combos: "set" = quantos números do palpite precisam sair nas posições da modalidade (dezenas ou grupos, cada um
- * contado uma vez); "passe" = um grupo no 1º prêmio e o outro nas demais posições (Vai: na ordem do palpite; Vai e
- * Vem: em qualquer ordem).
+ * Acerto de um palpite das modalidades de um número (exceto MILHAR E CENTENA) num prêmio sorteado. Invertidas: o
+ * número sorteado é um dos arranjos do palpite (no máximo um arranjo acerta por prêmio).
  */
-type ComboRule = { kind: 'set'; of: 'dezena' | 'group'; hits: number } | { kind: 'passe'; anyOrder: boolean };
+function numberHit(modality: LotteryModality, guess: string, n: DrawnNumber): boolean {
+  if (modality.groups) return drawnGroup(n, modality.side) === Number(guess);
+  const drawn = drawnDigits(n, modality.pick ?? modality.digits, modality.side);
+  if (drawn === null) return false;
+  return modality.kind === 'inverted' ? containsDigits(guess, drawn) : drawn === guess;
+}
 
-const COMBO_RULES: Record<string, ComboRule> = {
-  duque_dez: { kind: 'set', of: 'dezena', hits: 2 },
-  terno_dez: { kind: 'set', of: 'dezena', hits: 3 },
-  terno_dez_seco: { kind: 'set', of: 'dezena', hits: 3 },
-  duque_gp: { kind: 'set', of: 'group', hits: 2 },
-  terno_gp: { kind: 'set', of: 'group', hits: 3 },
-  quadra_gp: { kind: 'set', of: 'group', hits: 4 },
-  quina_gp_8_5: { kind: 'set', of: 'group', hits: 5 },
-  sena_gp_10_6: { kind: 'set', of: 'group', hits: 6 },
-  passe_vai: { kind: 'passe', anyOrder: false },
-  passe_vai_vem: { kind: 'passe', anyOrder: true },
-};
+/** Passe: um grupo no 1º prêmio e o outro nas demais posições (Vai: na ordem do palpite; Vai e Vem: em qualquer ordem). */
+const PASSE_ANY_ORDER: Record<string, boolean> = { passe_vai: false, passe_vai_vem: true };
 
-function comboWins(rule: ComboRule, guess: string, modality: LotteryModality, drawn: DrawnNumber[]): boolean {
+/**
+ * Combinações premiadas de um palpite combo nas posições sorteadas. Grupos/dezenas: os números do palpite que saíram
+ * (cada um contado uma vez); com mais números, cada combinação de `pick` deles; sem, 1 quando sai o mínimo (`hits`).
+ */
+function comboWins(modality: LotteryModality, guess: string, drawn: DrawnNumber[]): number {
   const parts = guessParts(modality, guess);
-  if (rule.kind === 'set') {
-    const out = new Set(drawn.map((n) => (rule.of === 'group' ? String(n.group).padStart(2, '0') : n.dezena)));
-    return parts.filter((part) => out.has(part)).length >= rule.hits;
+  const anyOrder = PASSE_ANY_ORDER[modality.id];
+  if (anyOrder !== undefined) {
+    const [first, ...others] = drawn;
+    const rest = new Set(others.map((n) => n.group));
+    const [a, b] = parts.map(Number) as [number, number];
+    return (first!.group === a && rest.has(b)) || (anyOrder && first!.group === b && rest.has(a)) ? 1 : 0;
   }
-  const [first, ...others] = drawn;
-  const rest = new Set(others.map((n) => n.group));
-  const [a, b] = parts.map(Number) as [number, number];
-  return (first!.group === a && rest.has(b)) || (rule.anyOrder && first!.group === b && rest.has(a));
+  if (!modality.hits) throw new SettlementRuleError(`modalidade sem regra de apuração: ${modality.id}`);
+  const out = new Set<string>();
+  for (const n of drawn) {
+    const value = modality.groups ? drawnGroup(n, modality.side) : drawnDigits(n, 2, modality.side);
+    if (value !== null) out.add(typeof value === 'number' ? String(value).padStart(2, '0') : value);
+  }
+  const hits = parts.filter((part) => out.has(part)).length;
+  if (modality.pick) return binomial(hits, modality.pick);
+  return hits >= modality.hits ? 1 : 0;
 }
 
 /** Item de um pule de Loterias, como gravado na venda. */
@@ -154,14 +158,32 @@ export function settleLotteryItem(item: LotterySettlementItem, prizes: readonly 
   const guessCount = item.guesses.length;
   const won: Array<{ guess: string; prizeCents: number }> = [];
 
-  if (modality.kind === 'combo') {
-    const rule = COMBO_RULES[modality.id];
-    if (!rule) throw new SettlementRuleError(`modalidade sem regra de apuração: ${modality.id}`);
-    const drawn = positions.map((p) => drawnNumber(prizes[p - 1]!));
-    // A cotação já é da colocação fixa: um prêmio por palpite premiado.
-    const prize = lotteryHitPrizeCents(item.amountCents, item.split, guessCount, item.quoteCents, { num: 1, den: 1 });
+  if (modality.id === 'palpitao') {
+    const drawn = new Set(positions.map((p) => prizes[p - 1]!.slice(-2)));
     for (const guess of item.guesses) {
-      if (comboWins(rule, guess, modality, drawn)) won.push({ guess, prizeCents: prize });
+      const hits = guessParts(modality, guess).filter((number) => drawn.has(number)).length;
+      if (hits < 3) continue;
+      const prizeCents = lotteryHitPrizeCents(item.amountCents, item.split, guessCount, item.quoteCents, {
+        num: 1,
+        den: 10 ** (5 - hits),
+      });
+      if (prizeCents > 0) won.push({ guess, prizeCents });
+    }
+  } else if (modality.kind === 'combo') {
+    const drawn = positions.map((p) => drawnNumber(prizes[p - 1]!));
+    // A cotação já é da colocação fixa: um prêmio por combinação premiada (o palpite inteiro, fora os de mais números).
+    for (const guess of item.guesses) {
+      const wins = comboWins(modality, guess, drawn);
+      if (wins === 0) continue;
+      const each = lotteryHitPrizeCents(
+        item.amountCents,
+        item.split,
+        guessCount,
+        item.quoteCents,
+        { num: 1, den: 1 },
+        lotteryCombinations(modality, guess),
+      );
+      if (each > 0) won.push({ guess, prizeCents: each * wins });
     }
   } else {
     const placement = findLotteryPlacement(item.placement)!;
@@ -182,8 +204,15 @@ export function settleLotteryItem(item: LotterySettlementItem, prizes: readonly 
             den: share.den * 2,
           });
         } else if (numberHit(modality, guess, n)) {
-          const perms = modality.kind === 'inverted' ? distinctPermutations(guess) : 1;
-          prizeCents += lotteryHitPrizeCents(item.amountCents, item.split, guessCount, item.quoteCents, share, perms);
+          const combinations = lotteryCombinations(modality, guess);
+          prizeCents += lotteryHitPrizeCents(
+            item.amountCents,
+            item.split,
+            guessCount,
+            item.quoteCents,
+            share,
+            combinations,
+          );
         }
       }
       if (prizeCents > 0) won.push({ guess, prizeCents });
@@ -229,7 +258,7 @@ export function settleFazendinhaBet(
   const head = prizes[0];
   if (!head) return { status: 'incomplete' };
   const n = drawnNumber(head);
-  const value = bet.mode === 'grupo' ? n.group : Number(bet.mode === 'dezena' ? n.dezena : n.centena);
+  const value = bet.mode === 'grupo' ? n.group : Number(bet.mode === 'dezena' ? n.centena.slice(-2) : n.centena);
   if (!bet.numbers.includes(value)) return { status: 'settled', prizeCents: 0, items: [] };
   return {
     status: 'settled',

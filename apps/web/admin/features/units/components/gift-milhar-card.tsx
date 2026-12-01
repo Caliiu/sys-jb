@@ -66,8 +66,8 @@ export function GiftMilharCard({ state, canManage }: GiftMilharCardProps) {
       </CardTitle>
       <CardDescription>
         Cada pule de Loterias que chega ao mínimo ganha uma aposta grátis de milhar ({GIFT_MILHAR_LABEL}), com número
-        sorteado pelo sistema e prêmio pela cotação da milhar da tabela da unidade. O brinde só sai quando está ligado
-        aqui na banca <strong>e</strong> na unidade (coluna Milhar Brinde da lista).
+        sorteado pelo sistema e prêmio pela cotação Milhar Brinde da tabela da unidade (página Cotações). O brinde só
+        sai quando está ligado aqui na banca <strong>e</strong> na unidade (coluna Milhar Brinde da lista).
       </CardDescription>
     </CardHeader>
   );

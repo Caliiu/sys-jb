@@ -7,6 +7,9 @@ import { Badge } from '@/admin/components/ui/badge';
 import { formatCommission } from '@/lib/admin/commission';
 import { dailyLimitText } from '@/lib/admin/units';
 
+const GREEN = 'border-transparent bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300';
+const RED = 'border-transparent bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300';
+
 const onOff = (on: boolean, labels: [string, string] = ['Ligado', 'Desligado']) => (
   <Badge variant={on ? 'default' : 'outline'}>{on ? labels[0] : labels[1]}</Badge>
 );
@@ -38,23 +41,49 @@ export function unitsColumns(
         </Link>
       ),
     },
+    {
+      id: 'status',
+      header: 'Situação',
+      cell: (unit) =>
+        unit.status === 'BLOCKED' ? (
+          <Badge variant="outline" className={RED}>
+            Bloqueada
+          </Badge>
+        ) : (
+          <Badge variant="outline" className={GREEN}>
+            Ativa
+          </Badge>
+        ),
+    },
     { id: 'region', header: 'Região', cell: (unit) => unit.region ?? '—' },
     {
       id: 'commission',
-      header: <div className="text-end">Comissão</div>,
-      cell: (unit) => <div className="text-end tabular-nums">{formatCommission(unit.unitCommissionBps)}</div>,
+      header: 'Comissão',
+      // Cotação em uso e a % da unidade (ex.: "800/1/8000, 0%"); o nome da tabela fica na dica.
+      cell: (unit) => (
+        <span
+          className="whitespace-nowrap tabular-nums"
+          title={`${unit.quoteTable.own ? 'Tabela' : 'Padrão da banca'}: ${unit.quoteTable.name}`}
+        >
+          <span className="font-medium">{unit.quoteTable.label}</span>, {formatCommission(unit.unitCommissionBps)}
+        </span>
+      ),
     },
     {
-      id: 'quoteTable',
-      header: 'Tabela de cotação',
-      cell: (unit) => (
-        <div className="flex flex-col">
-          <span>{unit.quoteTable.name}</span>
-          <span className="text-xs text-muted-foreground">
-            {unit.quoteTable.own ? unit.quoteTable.label : `Padrão da banca · ${unit.quoteTable.label}`}
-          </span>
-        </div>
-      ),
+      id: 'promoter',
+      header: 'Promotor',
+      // Promotor que indicou a unidade e a % dele (o "Cobrador" do sistema antigo).
+      cell: (unit) =>
+        unit.promoter ? (
+          <div className="flex flex-col">
+            <span className="uppercase">{unit.promoter.name}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {formatCommission(unit.promoter.commissionBps)}
+            </span>
+          </div>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
     },
     { id: 'gift', header: 'Milhar Brinde', cell: (unit) => onOff(unit.giftMilharEnabled) },
     { id: 'retain', header: 'Reter prêmios', cell: (unit) => onOff(unit.retainPrizes, ['Sim', 'Não']) },

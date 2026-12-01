@@ -38,8 +38,20 @@ describe('Relatórios > Cotações', () => {
       'SUPER15',
       'FAZENDINHA',
     ]);
+    await userEvent.click(screen.getByRole('button', { name: 'LOT. URUGUAIA' }));
+    expect(screen.getByRole('status')).toHaveTextContent('LOT. URUGUAIA: disponível em breve.');
+  });
+
+  it('Quininha, Seninha e Super15: os códigos da tabela de pagamentos com o prêmio para R$ 1,00', async () => {
+    renderScreen();
     await userEvent.click(screen.getByRole('button', { name: 'QUININHA' }));
-    expect(screen.getByRole('status')).toHaveTextContent('QUININHA: disponível em breve.');
+    expect(screen.getByRole('main')).toHaveTextContent(/Concurso da Quina: ganha quem marcar as 5 dezenas/);
+    expect(rowOf('QUININHA 12D')).toHaveTextContent('R$ 10.000,00');
+    expect(rowOf('QUININHA 45D')).toHaveTextContent('R$ 13,00');
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar para cotações' }));
+    await userEvent.click(screen.getByRole('button', { name: 'SUPER15' }));
+    expect(rowOf('SUPER15 17D')).toHaveTextContent('R$ 5.000,00');
+    expect(rowOf('SUPER15 23D')).toHaveTextContent('R$ 3,00');
   });
 
   it('Tradicional: cabeçalho do vendedor, tabela 800/1/8000, aviso do Duque/Terno e os prêmios', async () => {

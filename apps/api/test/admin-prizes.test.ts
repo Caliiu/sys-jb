@@ -164,6 +164,7 @@ describe('GET /v1/admin/prizes', () => {
     await session.http.put(`/v1/admin/promoters/${promoter.id}`, { commissionBps: 1000 });
     const referred = await createUser(app, 'aurora', { inviteCode: promoter.inviteCode });
     const loose = await createUser(app, 'aurora');
+    expect((await session.http.patch(`/v1/admin/users/${referred.id}/settings`, { region: 'Rolândia' })).status).toBe(200);
 
     const rio9 = await prize(auroraId, referred.id, { drawDate: day(0), prizeCents: 2_000 });
     const rio14 = await prize(auroraId, referred.id, {
@@ -183,6 +184,8 @@ describe('GET /v1/admin/prizes', () => {
     expect(numbers(await list(session, `${today}&minPrizeCents=2000&maxPrizeCents=30000`))).toEqual([rio14, rio9]);
     expect(numbers(await list(session, `${today}&maxPrizeCents=1999`))).toEqual([looseRio9]);
     expect(numbers(await list(session, `${today}&promoterId=${promoter.id}`))).toEqual([rio14, rio9]);
+    expect(numbers(await list(session, `${today}&promoterId=${promoter.id}&region=Rol%C3%A2ndia`))).toEqual([rio14, rio9]);
+    expect(numbers(await list(session, `${today}&region=none`))).toEqual([looseRio9]);
     // Jogador comum (não promotor) como promotor: nada.
     expect((await list(session, `${today}&promoterId=${loose.id}`)).total).toBe(0);
     // Situação: todas são pagas.

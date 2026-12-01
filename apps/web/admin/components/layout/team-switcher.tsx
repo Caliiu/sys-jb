@@ -12,14 +12,14 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/a
  */
 export function TeamSwitcher() {
   const { setOpenMobile } = useSidebar();
-  const { tenant } = useSession();
+  const { tenant, name, role } = useSession();
 
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <SidebarMenuButton size="lg" asChild tooltip={tenant.name}>
+        <SidebarMenuButton size="lg" className="h-auto min-h-12 py-2" asChild tooltip={`${tenant.name} · ${name} · ${role}`}>
           <Link href={ADMIN_ROUTES.home} onClick={() => setOpenMobile(false)}>
-            <Avatar className="size-8 rounded-lg">
+            <Avatar className="size-10 rounded-lg group-data-[collapsible=icon]:size-8">
               {tenant.logoUrl && (
                 <AvatarImage src={tenant.logoUrl} alt="" className="bg-background object-contain p-1" />
               )}
@@ -27,9 +27,10 @@ export function TeamSwitcher() {
                 {tenant.name.trim().charAt(0).toUpperCase() || '?'}
               </AvatarFallback>
             </Avatar>
-            <div className="grid flex-1 text-start text-sm leading-tight">
+            <div className="grid min-w-0 flex-1 text-start text-sm leading-tight">
               <span className="truncate font-semibold">{tenant.name}</span>
-              <span className="truncate text-xs">Painel administrativo</span>
+              <span className="mt-1 truncate text-xs font-medium" title={name}>{name}</span>
+              <span className="truncate text-xs text-sidebar-foreground/75">{role}</span>
             </div>
           </Link>
         </SidebarMenuButton>

@@ -38,7 +38,7 @@ export const TEST_SCHEDULE: DrawSchedule = {
     draw('RIO/FEDERAL', 'LT PT RIO 11HS', '11:20', '11:18'),
     draw('RIO/FEDERAL', 'LT PT RIO 14HS', '14:20', '14:18'),
     draw('RIO/FEDERAL', 'LT PT RIO 16HS', '16:20', '16:18'),
-    draw('RIO/FEDERAL', 'LT FEDERAL', '20:00', '19:58', [0, 3]),
+    draw('RIO/FEDERAL', 'LT FEDERAL', '20:00', '19:58', [3]),
     draw('RIO/FEDERAL', 'LT PT RIO 21HS', '21:20', '21:18'),
     draw('NACIONAL', 'LT NACIONAL 12HS', '12:00', '11:57'),
     draw('NACIONAL', 'LT NACIONAL 23HS', '23:00', '22:57'),

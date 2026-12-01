@@ -19,7 +19,19 @@ type UrlPaginationProps = {
   sizes?: readonly number[];
   /** Texto ao lado do seletor de tamanho (e o nome acessível dele). */
   sizeLabel?: string;
+  /** Esconde o seletor de tamanho (quando a tela já o mostra em outro lugar, ex.: na barra acima da tabela). */
+  hideSizes?: boolean;
+  /** Texto à esquerda no lugar do seletor de tamanho (ex.: "Mostrando 1 até 10 de 42 registros"). */
+  summary?: ReactNode;
 };
+
+/** "Mostrando 11 até 20 de 42 registros" ("Nenhum registro" quando não há). */
+export function showingText(page: number, pageSize: number, total: number): string {
+  if (total === 0) return 'Nenhum registro';
+  const first = (page - 1) * pageSize + 1;
+  const last = Math.min(page * pageSize, total);
+  return `Mostrando ${first} até ${last} de ${total} ${total === 1 ? 'registro' : 'registros'}`;
+}
 
 /** Botão de página: link quando dá para ir, botão desabilitado quando não. */
 function PageButton({
@@ -51,6 +63,41 @@ function PageButton({
   );
 }
 
+/** Seletor "Resultados por página" (volta à primeira página ao trocar, por quem o usa). */
+export function PageSizeSelect({
+  pageSize,
+  sizes: sizeOptions = PAGE_SIZES,
+  label = 'Resultados por página',
+  onChange,
+  className,
+}: {
+  pageSize: number;
+  sizes?: readonly number[];
+  label?: string;
+  onChange: (size: number) => void;
+  className?: string;
+}) {
+  // Tamanho da URL fora das opções (ex.: 10 numa lista que oferece 25/50/100): continua escolhível.
+  const sizes = sizeOptions.includes(pageSize) ? [...sizeOptions] : [pageSize, ...sizeOptions];
+  return (
+    <div className={cn('flex items-center gap-2', className)}>
+      <Select value={String(pageSize)} onValueChange={(value) => onChange(Number(value))}>
+        <SelectTrigger className="h-8 w-17.5" aria-label={label}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent side="top">
+          {sizes.map((size) => (
+            <SelectItem key={size} value={String(size)}>
+              {size}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <p className="hidden text-sm font-medium sm:block">{label}</p>
+    </div>
+  );
+}
+
 /** Paginação do template, mas pela URL (a lista vem paginada do servidor). */
 export function UrlPagination({
   page,
@@ -59,13 +106,13 @@ export function UrlPagination({
   hrefFor,
   sizes: sizeOptions = PAGE_SIZES,
   sizeLabel = 'Resultados por página',
+  hideSizes = false,
+  summary,
 }: UrlPaginationProps) {
   const router = useRouter();
   const totalPages = Math.max(1, rawTotal);
   const hasPrevious = page > 1;
   const hasNext = page < totalPages;
-  // Tamanho da URL fora das opções (ex.: 10 numa lista que oferece 25/50/100): continua escolhível.
-  const sizes = sizeOptions.includes(pageSize) ? [...sizeOptions] : [pageSize, ...sizeOptions];
 
   return (
     <nav
@@ -80,21 +127,16 @@ export function UrlPagination({
         <div className="flex w-25 items-center justify-center text-sm font-medium @2xl/content:hidden">
           Página {page} de {totalPages}
         </div>
-        <div className="flex items-center gap-2 @max-2xl/content:flex-row-reverse">
-          <Select value={String(pageSize)} onValueChange={(value) => router.push(hrefFor(1, Number(value)))}>
-            <SelectTrigger className="h-8 w-17.5" aria-label={sizeLabel}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent side="top">
-              {sizes.map((size) => (
-                <SelectItem key={size} value={String(size)}>
-                  {size}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className="hidden text-sm font-medium sm:block">{sizeLabel}</p>
-        </div>
+        {summary}
+        {!hideSizes && (
+          <PageSizeSelect
+            pageSize={pageSize}
+            sizes={sizeOptions}
+            label={sizeLabel}
+            onChange={(size) => router.push(hrefFor(1, size))}
+            className="@max-2xl/content:flex-row-reverse"
+          />
+        )}
       </div>
 
       <div className="flex items-center sm:space-x-6 lg:space-x-8">

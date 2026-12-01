@@ -94,6 +94,7 @@ const detailTicket = (over: Partial<AdminTicketDetail> = {}): AdminTicketDetail 
   ...item(),
   drawHour: 9,
   lotteryGame: 'tradicional',
+  contest: null,
   settledAt: '2026-10-09T12:40:00.000Z',
   expectedPrizeCents: 800000,
   correctedPrizeCents: null,
@@ -126,6 +127,7 @@ function renderTickets(
     <Tickets
       query={query}
       today={TODAY}
+      nowIso={NOW}
       promoters={[PROMOTER]}
       draws={[DRAW]}
       player={raw.apostador ? { id: PLAYER.id, displayId: PLAYER.displayId, name: PLAYER.name } : null}
@@ -151,10 +153,10 @@ describe('Pules Registradas: filtros', () => {
   it('mostra os filtros da URL e Pesquisar navega com eles, desde a primeira página', async () => {
     renderTickets({ data: '2026-10-08', extracao: DRAW.id, promotor: PROMOTER.id, page: '3', pageSize: '50' });
     const filters = screen.getByRole('form', { name: 'Filtros' });
-    expect(within(filters).getByRole('button', { name: 'Data' })).toHaveTextContent('08/10/2026');
+    expect(within(filters).getByRole('button', { name: 'Período' })).toHaveTextContent('08/10/2026');
     expect(within(filters).getByRole('combobox', { name: 'Loterias' })).toHaveTextContent('LT PT RIO 09:00');
-    expect(within(filters).getByRole('combobox', { name: 'Promotor' })).toHaveTextContent('7 · Ana Promo');
-    expect(within(filters).getByRole('combobox', { name: 'Apostador' })).toHaveTextContent('Todos os apostadores');
+    expect(within(filters).getByRole('combobox', { name: 'Cobradores' })).toHaveTextContent('7 · Ana Promo');
+    expect(within(filters).getByRole('combobox', { name: 'Unidades' })).toHaveTextContent('Todas as unidades');
 
     await userEvent.click(within(filters).getByRole('combobox', { name: 'Loterias' }));
     await userEvent.click(screen.getByRole('option', { name: 'Todas as loterias' }));
@@ -166,10 +168,10 @@ describe('Pules Registradas: filtros', () => {
   it('data: atalhos Hoje/Ontem e sem dias futuros', async () => {
     renderTickets();
     const filters = screen.getByRole('form', { name: 'Filtros' });
-    const date = within(filters).getByRole('button', { name: 'Data' });
+    const date = within(filters).getByRole('button', { name: 'Período' });
     expect(date).toHaveTextContent('09/10/2026');
     await userEvent.click(date);
-    const shortcuts = screen.getByRole('group', { name: 'Atalhos de data' });
+    const shortcuts = screen.getByRole('group', { name: 'Atalhos de período' });
     expect(within(shortcuts).getByRole('button', { name: 'Hoje' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: /10 de outubro/i })).toBeDisabled();
     await userEvent.click(within(shortcuts).getByRole('button', { name: 'Ontem' }));
@@ -182,14 +184,14 @@ describe('Pules Registradas: filtros', () => {
     searchPlayersAction.mockResolvedValue({ ok: true, data: [PLAYER] });
     renderTickets();
     const filters = screen.getByRole('form', { name: 'Filtros' });
-    await userEvent.click(within(filters).getByRole('combobox', { name: 'Apostador' }));
+    await userEvent.click(within(filters).getByRole('combobox', { name: 'Unidades' }));
     const input = screen.getByRole('combobox', { name: 'Buscar apostador' });
     await userEvent.type(input, 'j');
     expect(screen.getByText('Digite ao menos 2 caracteres para buscar.')).toBeInTheDocument();
     await userEvent.type(input, 'os');
     await userEvent.click(await screen.findByRole('option', { name: '1020 | José Ávila' }));
     expect(searchPlayersAction).toHaveBeenLastCalledWith('jos');
-    expect(within(filters).getByRole('combobox', { name: 'Apostador' })).toHaveTextContent('1020 | José Ávila');
+    expect(within(filters).getByRole('combobox', { name: 'Unidades' })).toHaveTextContent('1020 | José Ávila');
     await userEvent.click(within(filters).getByRole('button', { name: 'Pesquisar' }));
     expect(router.push).toHaveBeenCalledWith(`/bilhetes?data=2026-10-09&apostador=${PLAYER.id}`);
   });
@@ -198,14 +200,14 @@ describe('Pules Registradas: filtros', () => {
     searchPlayersAction.mockResolvedValueOnce({ ok: true, data: [] });
     renderTickets({ apostador: PLAYER.id });
     const filters = screen.getByRole('form', { name: 'Filtros' });
-    expect(within(filters).getByRole('combobox', { name: 'Apostador' })).toHaveTextContent('1020 | José Ávila');
-    await userEvent.click(within(filters).getByRole('combobox', { name: 'Apostador' }));
+    expect(within(filters).getByRole('combobox', { name: 'Unidades' })).toHaveTextContent('1020 | José Ávila');
+    await userEvent.click(within(filters).getByRole('combobox', { name: 'Unidades' }));
     await userEvent.type(screen.getByRole('combobox', { name: 'Buscar apostador' }), 'zzz');
     expect(await screen.findByText('Nenhum apostador encontrado.')).toBeInTheDocument();
     searchPlayersAction.mockResolvedValueOnce({ ok: false, code: 'INTERNAL', message: 'x' });
     await userEvent.type(screen.getByRole('combobox', { name: 'Buscar apostador' }), 'z');
     expect(await screen.findByText('Não foi possível buscar. Tente novamente.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('option', { name: 'Todos os apostadores' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Todas as unidades' }));
     await userEvent.click(within(filters).getByRole('button', { name: 'Pesquisar' }));
     expect(router.push).toHaveBeenCalledWith('/bilhetes?data=2026-10-09');
   });
@@ -268,13 +270,29 @@ describe('Pules Registradas: tabela e resumo', () => {
     expect(summary).toHaveTextContent('Total vendidoR$ 1.234,56');
   });
 
+  it('impressão: linha com data, loteria, promotor, apostador e quando foi gerado (só no papel)', () => {
+    const { container, unmount } = renderTickets({ data: '2026-10-08', extracao: DRAW.id, promotor: PROMOTER.id });
+    const header = container.querySelector('[data-print-header]')!;
+    expect(header).toHaveClass('hidden', 'print:block');
+    expect(header).toHaveTextContent(
+      'Data da venda: 08/10/2026 · Loteria: LT PT RIO 09:00 · Promotor: 7 · Ana Promo · Apostador: Todos · Gerado em 09/10/2026 12:00',
+    );
+    unmount();
+    const byNumber = renderTickets({ ticket: '4512' }, { kind: 'ticket', items: [] });
+    expect(byNumber.container.querySelector('[data-print-header]')).toHaveTextContent(
+      'Pule Nº 4512 (todas as datas) · Gerado em 09/10/2026 12:00',
+    );
+  });
+
   it('pesquisa da página (pule, apostador, loteria) e atalho para buscar a pule em todas as datas', async () => {
     renderTickets();
     const search = screen.getByRole('searchbox', { name: 'Pesquisar nesta página' });
     await userEvent.type(search, 'maria');
     expect(bodyRows()).toHaveLength(1);
     expect(bodyRows()[0]).toHaveTextContent('#77');
+    expect(screen.getByText(/^1 de \d+ desta página \(filtro da pesquisa\)$/)).toBeInTheDocument();
     await userEvent.clear(search);
+    expect(screen.queryByText(/desta página \(filtro da pesquisa\)/)).not.toBeInTheDocument();
     await userEvent.type(search, 'fz14');
     expect(bodyRows()).toHaveLength(1);
     await userEvent.clear(search);
@@ -304,7 +322,7 @@ describe('Pules Registradas: tabela e resumo', () => {
     );
     expect(screen.getByRole('link', { name: 'Voltar à lista do dia' })).toHaveAttribute('href', '/bilhetes');
     // O filtro de data não finge um dia: mostra todas as datas.
-    expect(screen.getByRole('button', { name: 'Data' })).toHaveTextContent('Todas as datas');
+    expect(screen.getByRole('button', { name: 'Período' })).toHaveTextContent('Escolha o período');
     expect(screen.getByRole('link', { name: 'Ver a pule 77 da Fazendinha' })).toHaveAttribute(
       'href',
       '/bilhetes?ticket=77&pule=fazendinha-77',
@@ -400,9 +418,8 @@ describe('Pules Registradas: detalhe', () => {
       '1234, 4321',
       '1 PRÊMIO',
       'R$ 10,00',
-      'R$ 8.000,00R$ 8.000,00',
       'R$ 8.000,00',
-      'Premiada',
+      'R$ 8.000,00',
     ]);
     expect(within(sheet).queryByRole('alert')).not.toBeInTheDocument();
 
@@ -600,6 +617,6 @@ describe('Pules Registradas: página do servidor', () => {
     expect(api.getTicket).not.toHaveBeenCalled();
     expect(api.getUser).toHaveBeenCalledWith(gate.session, PLAYER.id);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Apostador' })).toHaveTextContent('1020 | José Ávila');
+    expect(screen.getByRole('combobox', { name: 'Unidades' })).toHaveTextContent('1020 | José Ávila');
   });
 });

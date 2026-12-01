@@ -10,7 +10,7 @@ import { hostnameOnly, isAdminHost } from '@/lib/server-env';
 
 /** O painel não é de uma banca: ícone da plataforma (o layout raiz usaria o da banca). */
 export const metadata: Metadata = {
-  title: { default: 'Painel administrativo', template: '%s · Painel administrativo' },
+  title: { default: 'Painel administrativo', template: '%s' },
   icons: { icon: '/brands/admin-favicon.png', apple: '/brands/admin-apple-icon.png' },
 };
 

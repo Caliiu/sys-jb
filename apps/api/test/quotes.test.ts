@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { INestApplication } from '@nestjs/common';
 import {
   type AdminQuoteTable,
@@ -24,6 +25,10 @@ import {
   startApp,
   SYNTHETIC_PASSWORD,
   tenantId,
+  notSunday,
+  saleDayWhere,
+  defaultQuoteTableId,
+  setDefaultTraditionalQuote,
 } from './helpers.js';
 
 let app: INestApplication;
@@ -94,6 +99,31 @@ describe('tabelas de cotação', () => {
       (q: { mode: string; stakeCents: number }) => q.mode === 'centena' && q.stakeCents === 10000,
     );
     expect(ct100.prizeCents).toBe(0);
+    // Ordem da tabela de pagamentos oficial: cada derivada (invertida, esquerda, meio, mais números) com cotação
+    // própria, logo depois da base; MILHAR E CT desligada.
+    const row = (id: string) =>
+      res.body.traditional.find((q: { modality: string }) => q.modality === id) as Record<string, unknown>;
+    expect(res.body.traditional).toHaveLength(148);
+    expect(
+      res.body.traditional
+        .slice(0, 3)
+        .map((q: { modality: string; label: string; prizeCents: number }) => [q.modality, q.label, q.prizeCents]),
+    ).toEqual([
+      ['centena', 'CENTENA', 80_000],
+      ['centena_invertida', 'CENTENA INV', 80_000],
+      ['centena_invertida_4', 'CENTENA INV 4D', 80_000],
+    ]);
+    expect(row('milhar_centena')).toMatchObject({ label: 'MILHAR E CT', prizeCents: 0 });
+    expect(row('milhar_invertida_10')).toMatchObject({ label: 'MILHAR INV 10D', prizeCents: 800_000 });
+    expect(row('duque_dez_meio_10')).toMatchObject({ label: 'DUQUE DEZ MEIO 10D', prizeCents: 30_000 });
+    expect(row('grupo_esq')).toMatchObject({ label: 'GRUPO ESQ', prizeCents: 2_000 });
+    expect(row('sena_gp_10_6_meio')).toMatchObject({ label: 'SENA GP 10/6 MEIO', prizeCents: 60_000 });
+    // Milhar Brinde: cotação própria (R$ 1.000,00 por R$ 1,00 do brinde), depois das modalidades de aposta.
+    expect(res.body.traditional.at(-1)).toEqual({
+      modality: 'milhar_brinde',
+      label: 'MILHAR BRINDE!',
+      prizeCents: 100_000,
+    });
     expect((await api(app, 'aurora').get('/v1/quotes')).status).toBe(401);
 
     const session = await loginOperator(app, 'aurora');
@@ -113,12 +143,14 @@ describe('tabelas de cotação', () => {
     const table = await defaultTable(session);
     const res = await session.http.put(
       `${TABLES}/${table.id}/tradicional`,
-      traditionalBody(defaultQuotes(), { centena: 85000, grupo: 1850 }),
+      traditionalBody(defaultQuotes(), { centena: 85000, grupo: 1850, milhar_brinde: 120_000 }),
     );
     expect(res.status).toBe(200);
     // Nome = o do painel; rótulo = os valores (centena/1/milhar), o que sai no pule.
     expect(res.body).toMatchObject({ id: table.id, name: '800/1/8000', tableLabel: '850/1/8000' });
     expect(prizeOf(res.body, 'grupo').prizeCents).toBe(1850);
+    // O Milhar Brinde não entra no rótulo (centena/1/milhar).
+    expect(prizeOf(res.body, 'milhar_brinde').prizeCents).toBe(120_000);
 
     // Repetir a mesma tabela não gera nova auditoria.
     await session.http.put(`${TABLES}/${table.id}/tradicional`, traditionalBody(res.body));
@@ -126,7 +158,10 @@ describe('tabelas de cotação', () => {
     expect(audit).toHaveLength(1);
     expect(audit[0]).toMatchObject({
       targetType: 'tenant',
-      details: { fields: ['Tradicional GRUPO', 'Tradicional CENTENA'], quoteTable: '800/1/8000' },
+      details: {
+        fields: ['Tradicional CENTENA', 'Tradicional GRUPO', 'Tradicional MILHAR BRINDE!'],
+        quoteTable: '800/1/8000',
+      },
     });
 
     const rows = await asTenant(migratorPool, auroraId, (c) =>
@@ -135,6 +170,7 @@ describe('tabelas de cotação', () => {
     expect(rows.rows).toEqual([
       { modality: 'centena', quote_table_id: table.id },
       { modality: 'grupo', quote_table_id: table.id },
+      { modality: 'milhar_brinde', quote_table_id: table.id },
     ]);
   });
 
@@ -301,7 +337,8 @@ describe('tabelas de cotação', () => {
     const bet = (http: typeof common.http, prizeCents: number, number: number) =>
       http.post('/v1/fazendinha/bets', {
         idempotencyKey: randomUUID(),
-        drawDate: drawDateOf(new Date().toISOString(), 1),
+        // A PT RIO 09HS não corre no domingo.
+        drawDate: saleDayWhere(notSunday),
         lottery: 'LT PT RIO 09HS',
         hour: 9,
         mode: 'grupo',
@@ -384,7 +421,7 @@ describe('tabelas de cotação', () => {
     await rejects('UPDATE quote_tables SET is_default = false WHERE id = $1', [table.id]);
     // Tabela de outra banca (a FK é composta com a banca; o RLS também esconde).
     await rejects('UPDATE users SET quote_table_id = $2 WHERE id = $1', [person.id, borealTable.id]);
-    await rejects("UPDATE users SET region = 'XX' WHERE id = $1", [person.id]);
+    await rejects("UPDATE users SET region = ' ' WHERE id = $1", [person.id]);
     await rejects('UPDATE users SET unit_commission_bps = 10001 WHERE id = $1', [person.id]);
     await rejects('UPDATE users SET daily_limit_enabled = true WHERE id = $1', [person.id]);
     await rejects('UPDATE users SET daily_limit_cents = 0 WHERE id = $1', [person.id]);
@@ -423,5 +460,44 @@ describe('tabelas de cotação', () => {
       daily_limit_enabled: false,
       daily_limit_cents: null,
     });
+  });
+
+  it('migração dos códigos novos: herdam o valor salvo da base, sem mexer em linha existente (idempotente)', async () => {
+    await setDefaultTraditionalQuote(auroraId, 'centena_invertida', 70_000);
+    await setDefaultTraditionalQuote(auroraId, 'duque_dez', 0);
+    await setDefaultTraditionalQuote(auroraId, 'duque_dez_5', 12_345);
+    const sql = readFileSync(
+      new URL(
+        '../../../packages/database/prisma/migrations/20261113000000_more_numbers_side_quotes/migration.sql',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    // Rodar duas vezes dá o mesmo resultado.
+    await migratorPool.query(sql);
+    await migratorPool.query(sql);
+    const tableId = await defaultQuoteTableId(auroraId);
+    const saved = await asTenant(migratorPool, auroraId, async (c) =>
+      Object.fromEntries(
+        (
+          await c.query<{ modality: string; prize_cents: number }>(
+            'SELECT modality, prize_cents FROM traditional_quotes WHERE quote_table_id = $1',
+            [tableId],
+          )
+        ).rows.map((r) => [r.modality, r.prize_cents]),
+      ),
+    );
+    expect(saved).toMatchObject({
+      centena_invertida_4: 70_000,
+      centena_invertida_8: 70_000,
+      duque_dez_3: 0,
+      duque_dez_esq: 0,
+      duque_dez_meio_10: 0,
+      // Já existia: fica como estava.
+      duque_dez_5: 12_345,
+    });
+    // Base sem linha salva: nada é criado (vale o padrão da planilha).
+    expect(saved).not.toHaveProperty('grupo_esq');
+    expect(saved).not.toHaveProperty('milhar_invertida_5');
   });
 });

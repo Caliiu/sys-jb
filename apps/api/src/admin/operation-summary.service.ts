@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AdminOperationSummary, OperationGameTotals } from '@sysjb/contracts';
+import { type AdminAccessSummary, type AdminOperationSummary, type OperationGameTotals, drawDateOf } from '@sysjb/contracts';
 import { Prisma } from '@sysjb/database';
 import { AppError } from '../common/app-error.js';
 import { DatabaseService } from '../database/database.service.js';
@@ -19,6 +19,7 @@ interface SummaryRow {
   withdrawable: bigint | null;
   deposits: bigint | null;
   withdrawals: bigint | null;
+  withdrawal_fees: bigint | null;
   first_deposits: bigint;
   first_deposit_avg: string | null;
   casino_turnover: bigint | null;
@@ -51,6 +52,32 @@ const game = (turnoverCents: number, payoutCents: number): OperationGameTotals =
 @Injectable()
 export class OperationSummaryService {
   constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
+
+  accesses(tenant: ResolvedTenant): Promise<AdminAccessSummary> {
+    const now = new Date().toISOString();
+    const dates = Array.from({ length: 7 }, (_, index) => drawDateOf(now, index - 6));
+    const start = new Date(`${dates[0]}T00:00:00-03:00`);
+    const end = new Date(new Date(`${dates[6]}T00:00:00-03:00`).getTime() + DAY_MS);
+    return this.db.withTenant(tenant.id, async (tx) => {
+      const rows = await tx.$queryRaw<{ date: string | null; logins: bigint; unique_players: bigint }[]>`
+        SELECT to_char(day, 'YYYY-MM-DD') AS date, count(*) AS logins, count(DISTINCT user_id) AS unique_players
+        FROM (
+          SELECT ("created_at" AT TIME ZONE 'America/Sao_Paulo')::date AS day, "user_id"
+          FROM "sessions"
+          WHERE "tenant_id" = ${tenant.id}::uuid AND "created_at" >= ${start} AND "created_at" < ${end}
+        ) AS logins_by_day
+        GROUP BY GROUPING SETS ((day), ())
+      `;
+      const counts = (row: (typeof rows)[number] | undefined) => ({
+        logins: Number(row?.logins ?? 0n),
+        uniquePlayers: Number(row?.unique_players ?? 0n),
+      });
+      return {
+        ...counts(rows.find((row) => row.date === null)),
+        days: dates.map((date) => ({ date, ...counts(rows.find((row) => row.date === date)) })),
+      };
+    });
+  }
 
   summary(tenant: ResolvedTenant, query: OperationSummaryQuery): Promise<AdminOperationSummary> {
     return this.db.withTenant(tenant.id, async (tx) => {
@@ -122,10 +149,15 @@ export class OperationSummaryService {
             WHERE d."tenant_id" = ${tenantId} AND d."status" = 'PAID' AND ${inPeriod(Prisma.sql`d."paid_at"`)}
               ${player(Prisma.sql`d."user_id"`)}
           ) AS deposits,
+          -- Saques pagos: o valor inteiro que os clientes receberam e, à parte, a taxa do gateway (custo da banca).
           (SELECT sum(w."amount_cents") FROM "pix_withdrawals" w
             WHERE w."tenant_id" = ${tenantId} AND w."status" = 'PAID' AND ${inPeriod(Prisma.sql`w."paid_at"`)}
               ${player(Prisma.sql`w."user_id"`)}
           ) AS withdrawals,
+          (SELECT sum(w."fee_cents") FROM "pix_withdrawals" w
+            WHERE w."tenant_id" = ${tenantId} AND w."status" = 'PAID' AND ${inPeriod(Prisma.sql`w."paid_at"`)}
+              ${player(Prisma.sql`w."user_id"`)}
+          ) AS withdrawal_fees,
           -- Primeiro depósito (FTD): cadastros do período que já têm um depósito pago, e a média do primeiro.
           (SELECT count(f.amount) FROM (
              SELECT (SELECT d."amount_cents" FROM "pix_deposits" d
@@ -157,6 +189,7 @@ export class OperationSummaryService {
       const firstDeposits = Number(row?.first_deposits ?? 0n);
       const depositsCents = cents(row?.deposits ?? null);
       const withdrawalsCents = cents(row?.withdrawals ?? null);
+      const withdrawalFeesCents = cents(row?.withdrawal_fees ?? null);
       return {
         from: query.from,
         to: query.to,
@@ -167,7 +200,13 @@ export class OperationSummaryService {
           firstDepositRateBps: signups > 0 ? Math.round((firstDeposits * 10_000) / signups) : 0,
           firstDepositAverageCents: Number(row?.first_deposit_avg ?? 0),
         },
-        cashflow: { depositsCents, withdrawalsCents, netCents: depositsCents - withdrawalsCents },
+        cashflow: {
+          depositsCents,
+          withdrawalsCents,
+          withdrawalFeesCents,
+          // Caixa: depósitos − saques − taxa do gateway paga pela banca.
+          netCents: depositsCents - withdrawalsCents - withdrawalFeesCents,
+        },
         balances: {
           // Prêmios das loterias + do cassino (o que os jogadores podem sacar agora).
           withdrawableCents: cents(row?.withdrawable ?? null),

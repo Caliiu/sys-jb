@@ -28,6 +28,8 @@ import {
   startApp,
   SYNTHETIC_PASSWORD,
   tenantId,
+  notSunday,
+  saleDayWhere,
 } from './helpers.js';
 
 let app: INestApplication;
@@ -45,7 +47,8 @@ beforeEach(resetUsers);
 
 const NOW = () => new Date().toISOString();
 const TODAY = () => drawDateOf(NOW(), 0);
-const TOMORROW = drawDateOf(NOW(), 1);
+// Amanhã, ou depois de amanhã se amanhã for domingo (as PT RIO 09/11/21 não correm no domingo).
+const TOMORROW = saleDayWhere(notSunday);
 
 /** Jogador da aurora com saldo e sessão; `extra` vai para o cadastro (ex.: inviteCode). */
 async function player(extra: Record<string, unknown> = {}) {
@@ -156,6 +159,9 @@ describe('GET /v1/admin/tickets', () => {
     const session = await loginOperator(app, 'aurora');
     expect(numbers(await list(session, `date=${TODAY()}`))).toEqual([`lotteries:${today}`]);
     expect(numbers(await list(session, `date=${drawDateOf(NOW(), -1)}`))).toEqual([`lotteries:${old}`]);
+    expect(numbers(await list(session, `from=${drawDateOf(NOW(), -1)}&to=${TODAY()}`))).toEqual([
+      `lotteries:${today}`, `lotteries:${old}`,
+    ]);
   });
 
   it('filtra por apostador, por promotor (só indicados de promotor) e por sorteio', async () => {
@@ -166,6 +172,8 @@ describe('GET /v1/admin/tickets', () => {
 
     const referred = await player({ inviteCode: String(promoter.displayId) });
     const byPlain = await player({ inviteCode: String(plain.displayId) });
+    expect((await session.http.patch(`/v1/admin/users/${referred.person.id}/settings`, { region: 'Rolândia' })).status)
+      .toBe(200);
     const a = await buyLottery(referred.http);
     const b = await buyFazendinha(referred.http);
     const c = await buyLottery(byPlain.http, { name: 'LT BAHIA 15HS', hour: 15 });
@@ -178,6 +186,8 @@ describe('GET /v1/admin/tickets', () => {
     );
     // Quem indicou não é promotor: não é filtro de promotor.
     expect((await list(session, `${date}&promoterId=${plain.id}`)).total).toBe(0);
+    expect((await list(session, `${date}&promoterId=${promoter.id}&region=Rol%C3%A2ndia`)).total).toBe(2);
+    expect(numbers(await list(session, `${date}&region=none`))).toEqual([`lotteries:${c}`]);
 
     const options = (await session.http.get('/v1/admin/tickets/draw-options')).body as AdminTicketDrawOption[];
     const rio14 = options.find((o) => o.name === 'LT PT RIO 14HS')!;

@@ -8,6 +8,7 @@ import { parsePuleCode } from './RepeatSteps';
 
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/loterias' }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ logout: vi.fn() }) }));
+vi.mock('@/app/caixa-actions', () => ({ placeCaixaTicketAction: vi.fn(), loadCaixaContestsAction: vi.fn() }));
 vi.mock('@/app/lottery-actions', () => ({ placeLotteryTicketsAction: vi.fn(), repeatLotteryTicketAction: vi.fn() }));
 
 const { repeatLotteryTicketAction } = await import('@/app/lottery-actions');
@@ -23,6 +24,7 @@ const RECEIPT: PlaceLotteryTicketsResponse = {
     {
       puleNumber: 562910578,
       game: 'tradicional',
+      contest: null,
       drawDate: '2026-09-29',
       lottery: 'LT PT RIO 14HS',
       hour: 14,
@@ -60,12 +62,15 @@ function renderScreen() {
   return renderWithProviders(
     <InviteProvider inviteCode="CDYGE">
       <LotteriesScreen
+        userId={user.id}
         nowIso={NOW}
         wallet={user.wallet}
         quotes={defaultQuotes()}
         schedule={TEST_SCHEDULE}
         sellerId={100042}
         userName="Pessoa Sintética"
+        userDocument={user.document}
+        caixaContests={null}
       />
     </InviteProvider>,
   );

@@ -56,6 +56,30 @@ describe('Calcular prêmio', () => {
     expect(within(result).getByRole('link', { name: 'Apostar agora' })).toHaveAttribute('href', '/loterias');
   });
 
+  it('Quininha 12 dezenas: busca pelo código, posição única (concurso) e prêmio = valor × cotação', async () => {
+    renderCalculator();
+    await userEvent.click(step(/^Modalidade/));
+    await userEvent.type(screen.getByLabelText('Buscar modalidade ou código'), 'QUI1');
+    const found = within(screen.getByRole('list', { name: 'Escolha a modalidade' })).getAllByRole('button');
+    expect(found.map((b) => b.textContent)).toEqual([
+      'QUININHA 12D',
+      'QUININHA 13D',
+      'QUININHA 14D',
+      'QUININHA 15D',
+      'QUININHA 16D',
+      'QUININHA 17D',
+      'QUININHA 18D',
+      'QUININHA 19D',
+    ]);
+    await pick('Escolha a modalidade', /^QUININHA 12D$/);
+    expect(step(/^Posição: CONCURSO$/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Valor da aposta'), '250');
+    await userEvent.click(calculate());
+    const result = screen.getByRole('dialog', { name: 'Possível prêmio' });
+    expect(result).toHaveTextContent(/R\$\s*25\.000,00/);
+    expect(result).toHaveTextContent('as 5 dezenas sorteadas no concurso da Quina estiverem entre as 12 marcadas');
+  });
+
   it('combos já vêm com a posição fixa; ao trocar de modalidade, a posição continua se ainda valer', async () => {
     renderCalculator();
     await userEvent.click(step(/^Modalidade/));
@@ -113,7 +137,12 @@ describe('Calcular prêmio', () => {
   });
 
   it('conta igual à compra: divisor da posição, invertida e milhar e centena', () => {
-    const quotes = defaultQuotes();
+    // MILHAR E CENTENA ligada (vem desligada no padrão): paga pelas cotações da milhar e da centena.
+    const defaults = defaultQuotes();
+    const quotes = {
+      ...defaults,
+      traditional: defaults.traditional.map((q) => (q.modality === 'milhar_centena' ? { ...q, prizeCents: 100 } : q)),
+    };
     const prize = (modality: string, placement: string, cents: number) =>
       simulatePrize(findLotteryModality(modality)!, findLotteryPlacement(placement)!, cents, quotes);
     expect(prize('milhar', 'p1', 100)).toBe(800_000);
@@ -123,5 +152,50 @@ describe('Calcular prêmio', () => {
     expect(prize('milhar_invertida', 'p1', 2400)).toBe(800_000);
     // Milhar e centena: metade em cada.
     expect(prize('milhar_centena', 'p1', 200)).toBe(800_000 + 80_000);
+    // Mais números: centena invertida 6D (6 algarismos diferentes = 120 arranjos de 3).
+    expect(prize('centena_invertida_6', 'p1', 12_000)).toBe(80_000);
+    // Duque de dezena 5D: R$ 10 em 10 duques; no 1/5 os 10 podem sair juntos.
+    expect(prize('duque_dez_5', 'p1_5', 1_000)).toBe(300_000);
+    // Terno de grupo 10D: 120 ternos; no 1/5 saem no máximo 5 grupos = 10 ternos.
+    expect(prize('terno_gp_10', 'p1_5', 12_000)).toBe(1_800_000);
+    expect(prize('grupo_esq', 'p1', 100)).toBe(2_000);
+  });
+
+  it('lista de modalidades com busca por nome ou código', async () => {
+    renderCalculator();
+    await userEvent.click(step(/^Modalidade/));
+    const search = screen.getByLabelText('Buscar modalidade ou código');
+    const names = () =>
+      within(screen.getByRole('list', { name: 'Escolha a modalidade' }))
+        .queryAllByRole('button')
+        .map((b) => b.textContent);
+    await userEvent.type(search, 'tgm1');
+    expect(names()).toEqual(['TERNO GP MEIO 10D']);
+    await userEvent.clear(search);
+    await userEvent.type(search, 'grupo esq');
+    expect(names()).toEqual(['GRUPO ESQ']);
+    await userEvent.clear(search);
+    await userEvent.type(search, 'xyz');
+    expect(screen.getByText('Nada encontrado.')).toBeInTheDocument();
+    await userEvent.clear(search);
+    await userEvent.type(search, 'dd5');
+    await pick('Escolha a modalidade', /^DUQUE DEZ 5D$/);
+    expect(step(/^Modalidade: DUQUE DEZ 5D/)).toBeInTheDocument();
+    // Reabrir a lista começa sem filtro.
+    await userEvent.click(step(/^Modalidade/));
+    expect(screen.getByLabelText('Buscar modalidade ou código')).toHaveValue('');
+  });
+
+  it('combinado de mais números explica as combinações no resultado', async () => {
+    renderCalculator();
+    await userEvent.click(step(/^Modalidade/));
+    await pick('Escolha a modalidade', /^DUQUE GP 4D$/);
+    await userEvent.type(screen.getByLabelText('Valor da aposta'), '600');
+    await userEvent.click(calculate());
+    // R$ 6 em 6 duques (R$ 1 × 180 cada); no 1/5 os 6 podem sair juntos.
+    expect(screen.getByText('1.080,00')).toBeInTheDocument();
+    expect(
+      screen.getByText('Combinado: 4 números formam 6 combinações; o prêmio considera as 6 que podem sair juntas.'),
+    ).toBeInTheDocument();
   });
 });

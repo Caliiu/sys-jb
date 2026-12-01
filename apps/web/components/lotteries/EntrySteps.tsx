@@ -2,7 +2,7 @@
 
 import { type LotteryModality, type LotterySplit, formatGuess, randomLotteryGuess } from '@sysjb/contracts';
 import { ClipboardPaste, Dices } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { formatBrl, formatCents, parseCurrencyInput } from '@/lib/currency';
 import { useToast } from '../ui/Toast';
 import GuessInput, { mergeGuesses, parseGuesses, pasteMismatchMessage } from './GuessInput';
@@ -111,6 +111,64 @@ export function GuessesStep({
         )}
       </main>
       <FooterButton label="Avançar" onClick={onNext} disabled={guesses.length === 0} />
+    </>
+  );
+}
+
+const PALPITAO_NUMBERS = Array.from({ length: 100 }, (_, number) => String(number).padStart(2, '0'));
+
+export function PalpitaoStep({
+  guess,
+  onNext,
+  summary,
+}: {
+  guess?: string;
+  onNext: (guess: string) => void;
+  summary: ReactNode;
+}) {
+  const [selected, setSelected] = useState<string[]>(() => guess?.match(/\d{2}/g) ?? []);
+  return (
+    <>
+      <main className="space-y-3 px-3 py-3 pb-28">
+        {summary}
+        <p className="font-semibold" aria-live="polite">
+          {selected.length} de 20 dezenas selecionadas
+        </p>
+        <div className="grid grid-cols-10 gap-1" role="group" aria-label="Dezenas do Palpitão">
+          {PALPITAO_NUMBERS.map((number) => {
+            const checked = selected.includes(number);
+            return (
+              <button
+                key={number}
+                type="button"
+                aria-pressed={checked}
+                disabled={!checked && selected.length === 20}
+                onClick={() =>
+                  setSelected(checked ? selected.filter((item) => item !== number) : [...selected, number])
+                }
+                className="aspect-square rounded-lg bg-white text-sm font-semibold tabular-nums aria-pressed:bg-brand-primary aria-pressed:text-white disabled:opacity-40"
+              >
+                {number}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          className="rounded-lg border px-3 py-2 font-semibold"
+          onClick={() => {
+            const pool = [...PALPITAO_NUMBERS];
+            setSelected(Array.from({ length: 20 }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]!));
+          }}
+        >
+          Surpresinha
+        </button>
+      </main>
+      <FooterButton
+        label="Avançar"
+        disabled={selected.length !== 20}
+        onClick={() => onNext([...selected].sort().join(''))}
+      />
     </>
   );
 }

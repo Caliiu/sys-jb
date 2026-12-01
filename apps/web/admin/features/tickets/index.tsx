@@ -12,12 +12,14 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import type { PlayerOption } from '@/app/admin/actions';
 import { Main } from '@/admin/components/layout/main';
+import { PrintHeader } from '@/admin/components/print-header';
 import { UrlPagination } from '@/admin/components/url-pagination';
 import { ADMIN_ROUTES } from '@/lib/admin/admin-routes';
 import { soldCents, ticketsBaseHref, withPule } from '@/lib/admin/tickets-format';
 import { type TicketsQuery, ticketsHref } from '@/lib/admin/tickets-query';
+import { formatCalendarDate, formatDateTime } from '@/lib/datetime';
 import { type TicketDetailState, TicketDetailSheet } from './components/ticket-detail-sheet';
-import { TicketsFilters } from './components/tickets-filters';
+import { TicketsFilters, drawOptionLabel } from './components/tickets-filters';
 import { TicketsSummary } from './components/tickets-summary';
 import { TicketsTable } from './components/tickets-table';
 
@@ -28,7 +30,10 @@ export type TicketsProps = {
   query: TicketsQuery;
   /** Hoje (YYYY-MM-DD, Brasília), do servidor. */
   today: string;
+  /** Agora (ISO), do servidor: "Gerado em" na impressão. */
+  nowIso?: string;
   promoters: AdminPromoterOption[] | null;
+  regions?: string[];
   draws: AdminTicketDrawOption[] | null;
   player: PlayerOption | null;
   result: TicketsResult;
@@ -57,8 +62,33 @@ function useOpenTicket(urlKey: string | null) {
   return [override ? override.key : urlKey, (key: string | null) => setOverride({ key })] as const;
 }
 
+/** Filtros na impressão (o cartão de filtros não sai no papel). */
+export function ticketsPrintParts(
+  query: TicketsQuery,
+  options: Pick<TicketsProps, 'promoters' | 'draws' | 'player' | 'nowIso'>,
+): Array<string | null> {
+  const generated = options.nowIso ? `Gerado em ${formatDateTime(options.nowIso)}` : null;
+  if (query.ticket !== null) return [`Pule Nº ${query.ticket} (todas as datas)`, generated];
+  const draw = options.draws?.find((d) => d.id === query.drawId);
+  const promoter = options.promoters?.find((p) => p.id === query.promoterId);
+  const player = options.player && options.player.id === query.userId ? options.player : null;
+  return [
+    `Data da venda: ${formatCalendarDate(query.date)}`,
+    `Loteria: ${query.drawId ? (draw ? drawOptionLabel(draw) : 'Loteria filtrada') : 'Todas as loterias'}`,
+    `Promotor: ${
+      query.promoterId
+        ? promoter
+          ? `${promoter.displayId} · ${promoter.name}`
+          : 'Promotor filtrado'
+        : 'Todos os promotores'
+    }`,
+    `Apostador: ${query.userId ? (player ? `${player.displayId} | ${player.name}` : 'Apostador filtrado') : 'Todos'}`,
+    generated,
+  ];
+}
+
 /** Pules > Pules Registradas: pules vendidos no dia (data da venda), com o detalhe de cada um. */
-export function Tickets({ query, today, promoters, draws, player, result, detail }: TicketsProps) {
+export function Tickets({ query, today, nowIso, promoters, regions, draws, player, result, detail }: TicketsProps) {
   const router = useRouter();
   const baseHref = ticketsBaseHref(query);
   const [openKey, setOpenKey] = useOpenTicket(detail?.key ?? null);
@@ -74,12 +104,14 @@ export function Tickets({ query, today, promoters, draws, player, result, detail
           Pules vendidas no dia, das mais recentes para as mais antigas. Clique no número para ver as apostas.
         </p>
       </div>
+      <PrintHeader parts={ticketsPrintParts(query, { promoters, draws, player, nowIso })} />
       {/* key: Limpar e voltar/avançar trocam a URL; os campos acompanham. */}
       <TicketsFilters
         key={ticketsHref(query)}
         query={query}
         today={today}
         promoters={promoters}
+        regions={regions}
         draws={draws}
         player={player}
       />

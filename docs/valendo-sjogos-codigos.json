@@ -1,0 +1,2307 @@
+[
+  {
+    "id_jogo": 4,
+    "id_jogo_tipo": 1,
+    "codigo": "C"
+  },
+  {
+    "id_jogo": 5,
+    "id_jogo_tipo": 1,
+    "codigo": "CINV"
+  },
+  {
+    "id_jogo": 18,
+    "id_jogo_tipo": 1,
+    "codigo": "CINV4"
+  },
+  {
+    "id_jogo": 200,
+    "id_jogo_tipo": 1,
+    "codigo": "CINVE8"
+  },
+  {
+    "id_jogo": 198,
+    "id_jogo_tipo": 1,
+    "codigo": "CINVE6"
+  },
+  {
+    "id_jogo": 196,
+    "id_jogo_tipo": 1,
+    "codigo": "CINVE4"
+  },
+  {
+    "id_jogo": 66,
+    "id_jogo_tipo": 1,
+    "codigo": "CINV8"
+  },
+  {
+    "id_jogo": 19,
+    "id_jogo_tipo": 1,
+    "codigo": "CINV5"
+  },
+  {
+    "id_jogo": 199,
+    "id_jogo_tipo": 1,
+    "codigo": "CINVE7"
+  },
+  {
+    "id_jogo": 91,
+    "id_jogo_tipo": 1,
+    "codigo": "CE"
+  },
+  {
+    "id_jogo": 197,
+    "id_jogo_tipo": 1,
+    "codigo": "CINVE5"
+  },
+  {
+    "id_jogo": 23,
+    "id_jogo_tipo": 1,
+    "codigo": "CINV7"
+  },
+  {
+    "id_jogo": 195,
+    "id_jogo_tipo": 1,
+    "codigo": "CINVE"
+  },
+  {
+    "id_jogo": 20,
+    "id_jogo_tipo": 1,
+    "codigo": "CINV6"
+  },
+  {
+    "id_jogo": 6,
+    "id_jogo_tipo": 1,
+    "codigo": "M"
+  },
+  {
+    "id_jogo": 16,
+    "id_jogo_tipo": 1,
+    "codigo": "MINV6"
+  },
+  {
+    "id_jogo": 7,
+    "id_jogo_tipo": 1,
+    "codigo": "MINV"
+  },
+  {
+    "id_jogo": 14,
+    "id_jogo_tipo": 1,
+    "codigo": "MINV8"
+  },
+  {
+    "id_jogo": 201,
+    "id_jogo_tipo": 1,
+    "codigo": "MINV9"
+  },
+  {
+    "id_jogo": 17,
+    "id_jogo_tipo": 1,
+    "codigo": "MINV7"
+  },
+  {
+    "id_jogo": 8,
+    "id_jogo_tipo": 1,
+    "codigo": "MC"
+  },
+  {
+    "id_jogo": 15,
+    "id_jogo_tipo": 1,
+    "codigo": "MINV5"
+  },
+  {
+    "id_jogo": 65,
+    "id_jogo_tipo": 1,
+    "codigo": "MINV10"
+  },
+  {
+    "id_jogo": 1,
+    "id_jogo_tipo": 1,
+    "codigo": "U"
+  },
+  {
+    "id_jogo": 3,
+    "id_jogo_tipo": 1,
+    "codigo": "D"
+  },
+  {
+    "id_jogo": 94,
+    "id_jogo_tipo": 1,
+    "codigo": "DE"
+  },
+  {
+    "id_jogo": 95,
+    "id_jogo_tipo": 1,
+    "codigo": "DM"
+  },
+  {
+    "id_jogo": 11,
+    "id_jogo_tipo": 1,
+    "codigo": "DD"
+  },
+  {
+    "id_jogo": 26,
+    "id_jogo_tipo": 1,
+    "codigo": "DD5"
+  },
+  {
+    "id_jogo": 70,
+    "id_jogo_tipo": 1,
+    "codigo": "DD9"
+  },
+  {
+    "id_jogo": 24,
+    "id_jogo_tipo": 1,
+    "codigo": "DD3"
+  },
+  {
+    "id_jogo": 68,
+    "id_jogo_tipo": 1,
+    "codigo": "DD7"
+  },
+  {
+    "id_jogo": 21,
+    "id_jogo_tipo": 1,
+    "codigo": "DD10"
+  },
+  {
+    "id_jogo": 25,
+    "id_jogo_tipo": 1,
+    "codigo": "DD4"
+  },
+  {
+    "id_jogo": 69,
+    "id_jogo_tipo": 1,
+    "codigo": "DD8"
+  },
+  {
+    "id_jogo": 67,
+    "id_jogo_tipo": 1,
+    "codigo": "DD6"
+  },
+  {
+    "id_jogo": 105,
+    "id_jogo_tipo": 1,
+    "codigo": "DDE9"
+  },
+  {
+    "id_jogo": 103,
+    "id_jogo_tipo": 1,
+    "codigo": "DDE7"
+  },
+  {
+    "id_jogo": 101,
+    "id_jogo_tipo": 1,
+    "codigo": "DDE5"
+  },
+  {
+    "id_jogo": 99,
+    "id_jogo_tipo": 1,
+    "codigo": "DDE3"
+  },
+  {
+    "id_jogo": 106,
+    "id_jogo_tipo": 1,
+    "codigo": "DDE10"
+  },
+  {
+    "id_jogo": 104,
+    "id_jogo_tipo": 1,
+    "codigo": "DDE8"
+  },
+  {
+    "id_jogo": 102,
+    "id_jogo_tipo": 1,
+    "codigo": "DDE6"
+  },
+  {
+    "id_jogo": 100,
+    "id_jogo_tipo": 1,
+    "codigo": "DDE4"
+  },
+  {
+    "id_jogo": 98,
+    "id_jogo_tipo": 1,
+    "codigo": "DDE"
+  },
+  {
+    "id_jogo": 112,
+    "id_jogo_tipo": 1,
+    "codigo": "DDM7"
+  },
+  {
+    "id_jogo": 110,
+    "id_jogo_tipo": 1,
+    "codigo": "DDM5"
+  },
+  {
+    "id_jogo": 108,
+    "id_jogo_tipo": 1,
+    "codigo": "DDM3"
+  },
+  {
+    "id_jogo": 115,
+    "id_jogo_tipo": 1,
+    "codigo": "DDM10"
+  },
+  {
+    "id_jogo": 113,
+    "id_jogo_tipo": 1,
+    "codigo": "DDM8"
+  },
+  {
+    "id_jogo": 111,
+    "id_jogo_tipo": 1,
+    "codigo": "DDM6"
+  },
+  {
+    "id_jogo": 109,
+    "id_jogo_tipo": 1,
+    "codigo": "DDM4"
+  },
+  {
+    "id_jogo": 107,
+    "id_jogo_tipo": 1,
+    "codigo": "DDM"
+  },
+  {
+    "id_jogo": 114,
+    "id_jogo_tipo": 1,
+    "codigo": "DDM9"
+  },
+  {
+    "id_jogo": 192,
+    "id_jogo_tipo": 1,
+    "codigo": "TDS"
+  },
+  {
+    "id_jogo": 193,
+    "id_jogo_tipo": 1,
+    "codigo": "TDSE"
+  },
+  {
+    "id_jogo": 194,
+    "id_jogo_tipo": 1,
+    "codigo": "TDSM"
+  },
+  {
+    "id_jogo": 72,
+    "id_jogo_tipo": 1,
+    "codigo": "TD8"
+  },
+  {
+    "id_jogo": 32,
+    "id_jogo_tipo": 1,
+    "codigo": "TD5"
+  },
+  {
+    "id_jogo": 12,
+    "id_jogo_tipo": 1,
+    "codigo": "TD"
+  },
+  {
+    "id_jogo": 73,
+    "id_jogo_tipo": 1,
+    "codigo": "TD9"
+  },
+  {
+    "id_jogo": 71,
+    "id_jogo_tipo": 1,
+    "codigo": "TD7"
+  },
+  {
+    "id_jogo": 33,
+    "id_jogo_tipo": 1,
+    "codigo": "TD6"
+  },
+  {
+    "id_jogo": 13,
+    "id_jogo_tipo": 1,
+    "codigo": "TD10"
+  },
+  {
+    "id_jogo": 31,
+    "id_jogo_tipo": 1,
+    "codigo": "TD4"
+  },
+  {
+    "id_jogo": 145,
+    "id_jogo_tipo": 1,
+    "codigo": "TDE6"
+  },
+  {
+    "id_jogo": 143,
+    "id_jogo_tipo": 1,
+    "codigo": "TDE4"
+  },
+  {
+    "id_jogo": 148,
+    "id_jogo_tipo": 1,
+    "codigo": "TDE9"
+  },
+  {
+    "id_jogo": 146,
+    "id_jogo_tipo": 1,
+    "codigo": "TDE7"
+  },
+  {
+    "id_jogo": 144,
+    "id_jogo_tipo": 1,
+    "codigo": "TDE5"
+  },
+  {
+    "id_jogo": 142,
+    "id_jogo_tipo": 1,
+    "codigo": "TDE"
+  },
+  {
+    "id_jogo": 149,
+    "id_jogo_tipo": 1,
+    "codigo": "TDE10"
+  },
+  {
+    "id_jogo": 147,
+    "id_jogo_tipo": 1,
+    "codigo": "TDE8"
+  },
+  {
+    "id_jogo": 152,
+    "id_jogo_tipo": 1,
+    "codigo": "TDM5"
+  },
+  {
+    "id_jogo": 150,
+    "id_jogo_tipo": 1,
+    "codigo": "TDM"
+  },
+  {
+    "id_jogo": 157,
+    "id_jogo_tipo": 1,
+    "codigo": "TDM10"
+  },
+  {
+    "id_jogo": 155,
+    "id_jogo_tipo": 1,
+    "codigo": "TDM8"
+  },
+  {
+    "id_jogo": 153,
+    "id_jogo_tipo": 1,
+    "codigo": "TDM6"
+  },
+  {
+    "id_jogo": 151,
+    "id_jogo_tipo": 1,
+    "codigo": "TDM4"
+  },
+  {
+    "id_jogo": 156,
+    "id_jogo_tipo": 1,
+    "codigo": "TDM9"
+  },
+  {
+    "id_jogo": 154,
+    "id_jogo_tipo": 1,
+    "codigo": "TDM7"
+  },
+  {
+    "id_jogo": 2,
+    "id_jogo_tipo": 1,
+    "codigo": "G"
+  },
+  {
+    "id_jogo": 96,
+    "id_jogo_tipo": 1,
+    "codigo": "GE"
+  },
+  {
+    "id_jogo": 97,
+    "id_jogo_tipo": 1,
+    "codigo": "GM"
+  },
+  {
+    "id_jogo": 177,
+    "id_jogo_tipo": 1,
+    "codigo": "DG9"
+  },
+  {
+    "id_jogo": 28,
+    "id_jogo_tipo": 1,
+    "codigo": "DG4"
+  },
+  {
+    "id_jogo": 9,
+    "id_jogo_tipo": 1,
+    "codigo": "DG"
+  },
+  {
+    "id_jogo": 175,
+    "id_jogo_tipo": 1,
+    "codigo": "DG7"
+  },
+  {
+    "id_jogo": 178,
+    "id_jogo_tipo": 1,
+    "codigo": "DG10"
+  },
+  {
+    "id_jogo": 29,
+    "id_jogo_tipo": 1,
+    "codigo": "DG5"
+  },
+  {
+    "id_jogo": 176,
+    "id_jogo_tipo": 1,
+    "codigo": "DG8"
+  },
+  {
+    "id_jogo": 27,
+    "id_jogo_tipo": 1,
+    "codigo": "DG3"
+  },
+  {
+    "id_jogo": 174,
+    "id_jogo_tipo": 1,
+    "codigo": "DG6"
+  },
+  {
+    "id_jogo": 121,
+    "id_jogo_tipo": 1,
+    "codigo": "DGE7"
+  },
+  {
+    "id_jogo": 119,
+    "id_jogo_tipo": 1,
+    "codigo": "DGE5"
+  },
+  {
+    "id_jogo": 117,
+    "id_jogo_tipo": 1,
+    "codigo": "DGE3"
+  },
+  {
+    "id_jogo": 124,
+    "id_jogo_tipo": 1,
+    "codigo": "DGE10"
+  },
+  {
+    "id_jogo": 122,
+    "id_jogo_tipo": 1,
+    "codigo": "DGE8"
+  },
+  {
+    "id_jogo": 120,
+    "id_jogo_tipo": 1,
+    "codigo": "DGE6"
+  },
+  {
+    "id_jogo": 118,
+    "id_jogo_tipo": 1,
+    "codigo": "DGE4"
+  },
+  {
+    "id_jogo": 116,
+    "id_jogo_tipo": 1,
+    "codigo": "DGE"
+  },
+  {
+    "id_jogo": 123,
+    "id_jogo_tipo": 1,
+    "codigo": "DGE9"
+  },
+  {
+    "id_jogo": 136,
+    "id_jogo_tipo": 1,
+    "codigo": "DGM5"
+  },
+  {
+    "id_jogo": 134,
+    "id_jogo_tipo": 1,
+    "codigo": "DGM3"
+  },
+  {
+    "id_jogo": 141,
+    "id_jogo_tipo": 1,
+    "codigo": "DGM10"
+  },
+  {
+    "id_jogo": 139,
+    "id_jogo_tipo": 1,
+    "codigo": "DGM8"
+  },
+  {
+    "id_jogo": 137,
+    "id_jogo_tipo": 1,
+    "codigo": "DGM6"
+  },
+  {
+    "id_jogo": 135,
+    "id_jogo_tipo": 1,
+    "codigo": "DGM4"
+  },
+  {
+    "id_jogo": 125,
+    "id_jogo_tipo": 1,
+    "codigo": "DGM"
+  },
+  {
+    "id_jogo": 140,
+    "id_jogo_tipo": 1,
+    "codigo": "DGM9"
+  },
+  {
+    "id_jogo": 138,
+    "id_jogo_tipo": 1,
+    "codigo": "DGM7"
+  },
+  {
+    "id_jogo": 36,
+    "id_jogo_tipo": 1,
+    "codigo": "TG6"
+  },
+  {
+    "id_jogo": 182,
+    "id_jogo_tipo": 1,
+    "codigo": "TG10"
+  },
+  {
+    "id_jogo": 34,
+    "id_jogo_tipo": 1,
+    "codigo": "TG4"
+  },
+  {
+    "id_jogo": 180,
+    "id_jogo_tipo": 1,
+    "codigo": "TG8"
+  },
+  {
+    "id_jogo": 10,
+    "id_jogo_tipo": 1,
+    "codigo": "TG"
+  },
+  {
+    "id_jogo": 35,
+    "id_jogo_tipo": 1,
+    "codigo": "TG5"
+  },
+  {
+    "id_jogo": 181,
+    "id_jogo_tipo": 1,
+    "codigo": "TG9"
+  },
+  {
+    "id_jogo": 179,
+    "id_jogo_tipo": 1,
+    "codigo": "TG7"
+  },
+  {
+    "id_jogo": 161,
+    "id_jogo_tipo": 1,
+    "codigo": "TGE6"
+  },
+  {
+    "id_jogo": 159,
+    "id_jogo_tipo": 1,
+    "codigo": "TGE4"
+  },
+  {
+    "id_jogo": 164,
+    "id_jogo_tipo": 1,
+    "codigo": "TGE9"
+  },
+  {
+    "id_jogo": 162,
+    "id_jogo_tipo": 1,
+    "codigo": "TGE7"
+  },
+  {
+    "id_jogo": 160,
+    "id_jogo_tipo": 1,
+    "codigo": "TGE5"
+  },
+  {
+    "id_jogo": 158,
+    "id_jogo_tipo": 1,
+    "codigo": "TGE"
+  },
+  {
+    "id_jogo": 165,
+    "id_jogo_tipo": 1,
+    "codigo": "TGE10"
+  },
+  {
+    "id_jogo": 163,
+    "id_jogo_tipo": 1,
+    "codigo": "TGE8"
+  },
+  {
+    "id_jogo": 168,
+    "id_jogo_tipo": 1,
+    "codigo": "TGM5"
+  },
+  {
+    "id_jogo": 166,
+    "id_jogo_tipo": 1,
+    "codigo": "TGM"
+  },
+  {
+    "id_jogo": 173,
+    "id_jogo_tipo": 1,
+    "codigo": "TGM10"
+  },
+  {
+    "id_jogo": 171,
+    "id_jogo_tipo": 1,
+    "codigo": "TGM8"
+  },
+  {
+    "id_jogo": 169,
+    "id_jogo_tipo": 1,
+    "codigo": "TGM6"
+  },
+  {
+    "id_jogo": 167,
+    "id_jogo_tipo": 1,
+    "codigo": "TGM4"
+  },
+  {
+    "id_jogo": 172,
+    "id_jogo_tipo": 1,
+    "codigo": "TGM9"
+  },
+  {
+    "id_jogo": 170,
+    "id_jogo_tipo": 1,
+    "codigo": "TGM7"
+  },
+  {
+    "id_jogo": 183,
+    "id_jogo_tipo": 1,
+    "codigo": "QAG"
+  },
+  {
+    "id_jogo": 184,
+    "id_jogo_tipo": 1,
+    "codigo": "QAGE"
+  },
+  {
+    "id_jogo": 185,
+    "id_jogo_tipo": 1,
+    "codigo": "QAGM"
+  },
+  {
+    "id_jogo": 186,
+    "id_jogo_tipo": 1,
+    "codigo": "QIG"
+  },
+  {
+    "id_jogo": 187,
+    "id_jogo_tipo": 1,
+    "codigo": "QIGE"
+  },
+  {
+    "id_jogo": 188,
+    "id_jogo_tipo": 1,
+    "codigo": "QIGM"
+  },
+  {
+    "id_jogo": 189,
+    "id_jogo_tipo": 1,
+    "codigo": "SG"
+  },
+  {
+    "id_jogo": 37,
+    "id_jogo_tipo": 1,
+    "codigo": "PP"
+  },
+  {
+    "id_jogo": 190,
+    "id_jogo_tipo": 1,
+    "codigo": "SGE"
+  },
+  {
+    "id_jogo": 191,
+    "id_jogo_tipo": 1,
+    "codigo": "SGM"
+  },
+  {
+    "id_jogo": 81,
+    "id_jogo_tipo": 1,
+    "codigo": "PV"
+  },
+  {
+    "id_jogo": 82,
+    "id_jogo_tipo": 1,
+    "codigo": "PVV"
+  },
+  {
+    "id_jogo": 4,
+    "id_jogo_tipo": 10,
+    "codigo": "C"
+  },
+  {
+    "id_jogo": 5,
+    "id_jogo_tipo": 10,
+    "codigo": "CINV"
+  },
+  {
+    "id_jogo": 199,
+    "id_jogo_tipo": 10,
+    "codigo": "CINVE7"
+  },
+  {
+    "id_jogo": 20,
+    "id_jogo_tipo": 10,
+    "codigo": "CINV6"
+  },
+  {
+    "id_jogo": 197,
+    "id_jogo_tipo": 10,
+    "codigo": "CINVE5"
+  },
+  {
+    "id_jogo": 18,
+    "id_jogo_tipo": 10,
+    "codigo": "CINV4"
+  },
+  {
+    "id_jogo": 195,
+    "id_jogo_tipo": 10,
+    "codigo": "CINVE"
+  },
+  {
+    "id_jogo": 200,
+    "id_jogo_tipo": 10,
+    "codigo": "CINVE8"
+  },
+  {
+    "id_jogo": 66,
+    "id_jogo_tipo": 10,
+    "codigo": "CINV8"
+  },
+  {
+    "id_jogo": 198,
+    "id_jogo_tipo": 10,
+    "codigo": "CINVE6"
+  },
+  {
+    "id_jogo": 19,
+    "id_jogo_tipo": 10,
+    "codigo": "CINV5"
+  },
+  {
+    "id_jogo": 196,
+    "id_jogo_tipo": 10,
+    "codigo": "CINVE4"
+  },
+  {
+    "id_jogo": 91,
+    "id_jogo_tipo": 10,
+    "codigo": "CE"
+  },
+  {
+    "id_jogo": 23,
+    "id_jogo_tipo": 10,
+    "codigo": "CINV7"
+  },
+  {
+    "id_jogo": 6,
+    "id_jogo_tipo": 10,
+    "codigo": "M"
+  },
+  {
+    "id_jogo": 65,
+    "id_jogo_tipo": 10,
+    "codigo": "MINV10"
+  },
+  {
+    "id_jogo": 16,
+    "id_jogo_tipo": 10,
+    "codigo": "MINV6"
+  },
+  {
+    "id_jogo": 7,
+    "id_jogo_tipo": 10,
+    "codigo": "MINV"
+  },
+  {
+    "id_jogo": 14,
+    "id_jogo_tipo": 10,
+    "codigo": "MINV8"
+  },
+  {
+    "id_jogo": 17,
+    "id_jogo_tipo": 10,
+    "codigo": "MINV7"
+  },
+  {
+    "id_jogo": 8,
+    "id_jogo_tipo": 10,
+    "codigo": "MC"
+  },
+  {
+    "id_jogo": 201,
+    "id_jogo_tipo": 10,
+    "codigo": "MINV9"
+  },
+  {
+    "id_jogo": 15,
+    "id_jogo_tipo": 10,
+    "codigo": "MINV5"
+  },
+  {
+    "id_jogo": 1,
+    "id_jogo_tipo": 10,
+    "codigo": "U"
+  },
+  {
+    "id_jogo": 3,
+    "id_jogo_tipo": 10,
+    "codigo": "D"
+  },
+  {
+    "id_jogo": 94,
+    "id_jogo_tipo": 10,
+    "codigo": "DE"
+  },
+  {
+    "id_jogo": 95,
+    "id_jogo_tipo": 10,
+    "codigo": "DM"
+  },
+  {
+    "id_jogo": 11,
+    "id_jogo_tipo": 10,
+    "codigo": "DD"
+  },
+  {
+    "id_jogo": 26,
+    "id_jogo_tipo": 10,
+    "codigo": "DD5"
+  },
+  {
+    "id_jogo": 70,
+    "id_jogo_tipo": 10,
+    "codigo": "DD9"
+  },
+  {
+    "id_jogo": 24,
+    "id_jogo_tipo": 10,
+    "codigo": "DD3"
+  },
+  {
+    "id_jogo": 68,
+    "id_jogo_tipo": 10,
+    "codigo": "DD7"
+  },
+  {
+    "id_jogo": 21,
+    "id_jogo_tipo": 10,
+    "codigo": "DD10"
+  },
+  {
+    "id_jogo": 25,
+    "id_jogo_tipo": 10,
+    "codigo": "DD4"
+  },
+  {
+    "id_jogo": 69,
+    "id_jogo_tipo": 10,
+    "codigo": "DD8"
+  },
+  {
+    "id_jogo": 67,
+    "id_jogo_tipo": 10,
+    "codigo": "DD6"
+  },
+  {
+    "id_jogo": 98,
+    "id_jogo_tipo": 10,
+    "codigo": "DDE"
+  },
+  {
+    "id_jogo": 105,
+    "id_jogo_tipo": 10,
+    "codigo": "DDE9"
+  },
+  {
+    "id_jogo": 103,
+    "id_jogo_tipo": 10,
+    "codigo": "DDE7"
+  },
+  {
+    "id_jogo": 101,
+    "id_jogo_tipo": 10,
+    "codigo": "DDE5"
+  },
+  {
+    "id_jogo": 99,
+    "id_jogo_tipo": 10,
+    "codigo": "DDE3"
+  },
+  {
+    "id_jogo": 106,
+    "id_jogo_tipo": 10,
+    "codigo": "DDE10"
+  },
+  {
+    "id_jogo": 104,
+    "id_jogo_tipo": 10,
+    "codigo": "DDE8"
+  },
+  {
+    "id_jogo": 102,
+    "id_jogo_tipo": 10,
+    "codigo": "DDE6"
+  },
+  {
+    "id_jogo": 100,
+    "id_jogo_tipo": 10,
+    "codigo": "DDE4"
+  },
+  {
+    "id_jogo": 107,
+    "id_jogo_tipo": 10,
+    "codigo": "DDM"
+  },
+  {
+    "id_jogo": 114,
+    "id_jogo_tipo": 10,
+    "codigo": "DDM9"
+  },
+  {
+    "id_jogo": 112,
+    "id_jogo_tipo": 10,
+    "codigo": "DDM7"
+  },
+  {
+    "id_jogo": 110,
+    "id_jogo_tipo": 10,
+    "codigo": "DDM5"
+  },
+  {
+    "id_jogo": 108,
+    "id_jogo_tipo": 10,
+    "codigo": "DDM3"
+  },
+  {
+    "id_jogo": 115,
+    "id_jogo_tipo": 10,
+    "codigo": "DDM10"
+  },
+  {
+    "id_jogo": 113,
+    "id_jogo_tipo": 10,
+    "codigo": "DDM8"
+  },
+  {
+    "id_jogo": 111,
+    "id_jogo_tipo": 10,
+    "codigo": "DDM6"
+  },
+  {
+    "id_jogo": 109,
+    "id_jogo_tipo": 10,
+    "codigo": "DDM4"
+  },
+  {
+    "id_jogo": 192,
+    "id_jogo_tipo": 10,
+    "codigo": "TDS"
+  },
+  {
+    "id_jogo": 193,
+    "id_jogo_tipo": 10,
+    "codigo": "TDSE"
+  },
+  {
+    "id_jogo": 194,
+    "id_jogo_tipo": 10,
+    "codigo": "TDSM"
+  },
+  {
+    "id_jogo": 31,
+    "id_jogo_tipo": 10,
+    "codigo": "TD4"
+  },
+  {
+    "id_jogo": 13,
+    "id_jogo_tipo": 10,
+    "codigo": "TD10"
+  },
+  {
+    "id_jogo": 72,
+    "id_jogo_tipo": 10,
+    "codigo": "TD8"
+  },
+  {
+    "id_jogo": 32,
+    "id_jogo_tipo": 10,
+    "codigo": "TD5"
+  },
+  {
+    "id_jogo": 73,
+    "id_jogo_tipo": 10,
+    "codigo": "TD9"
+  },
+  {
+    "id_jogo": 12,
+    "id_jogo_tipo": 10,
+    "codigo": "TD"
+  },
+  {
+    "id_jogo": 71,
+    "id_jogo_tipo": 10,
+    "codigo": "TD7"
+  },
+  {
+    "id_jogo": 33,
+    "id_jogo_tipo": 10,
+    "codigo": "TD6"
+  },
+  {
+    "id_jogo": 147,
+    "id_jogo_tipo": 10,
+    "codigo": "TDE8"
+  },
+  {
+    "id_jogo": 145,
+    "id_jogo_tipo": 10,
+    "codigo": "TDE6"
+  },
+  {
+    "id_jogo": 149,
+    "id_jogo_tipo": 10,
+    "codigo": "TDE10"
+  },
+  {
+    "id_jogo": 143,
+    "id_jogo_tipo": 10,
+    "codigo": "TDE4"
+  },
+  {
+    "id_jogo": 148,
+    "id_jogo_tipo": 10,
+    "codigo": "TDE9"
+  },
+  {
+    "id_jogo": 146,
+    "id_jogo_tipo": 10,
+    "codigo": "TDE7"
+  },
+  {
+    "id_jogo": 144,
+    "id_jogo_tipo": 10,
+    "codigo": "TDE5"
+  },
+  {
+    "id_jogo": 142,
+    "id_jogo_tipo": 10,
+    "codigo": "TDE"
+  },
+  {
+    "id_jogo": 151,
+    "id_jogo_tipo": 10,
+    "codigo": "TDM4"
+  },
+  {
+    "id_jogo": 156,
+    "id_jogo_tipo": 10,
+    "codigo": "TDM9"
+  },
+  {
+    "id_jogo": 154,
+    "id_jogo_tipo": 10,
+    "codigo": "TDM7"
+  },
+  {
+    "id_jogo": 152,
+    "id_jogo_tipo": 10,
+    "codigo": "TDM5"
+  },
+  {
+    "id_jogo": 150,
+    "id_jogo_tipo": 10,
+    "codigo": "TDM"
+  },
+  {
+    "id_jogo": 157,
+    "id_jogo_tipo": 10,
+    "codigo": "TDM10"
+  },
+  {
+    "id_jogo": 155,
+    "id_jogo_tipo": 10,
+    "codigo": "TDM8"
+  },
+  {
+    "id_jogo": 153,
+    "id_jogo_tipo": 10,
+    "codigo": "TDM6"
+  },
+  {
+    "id_jogo": 2,
+    "id_jogo_tipo": 10,
+    "codigo": "G"
+  },
+  {
+    "id_jogo": 96,
+    "id_jogo_tipo": 10,
+    "codigo": "GE"
+  },
+  {
+    "id_jogo": 97,
+    "id_jogo_tipo": 10,
+    "codigo": "GM"
+  },
+  {
+    "id_jogo": 174,
+    "id_jogo_tipo": 10,
+    "codigo": "DG6"
+  },
+  {
+    "id_jogo": 28,
+    "id_jogo_tipo": 10,
+    "codigo": "DG4"
+  },
+  {
+    "id_jogo": 9,
+    "id_jogo_tipo": 10,
+    "codigo": "DG"
+  },
+  {
+    "id_jogo": 177,
+    "id_jogo_tipo": 10,
+    "codigo": "DG9"
+  },
+  {
+    "id_jogo": 175,
+    "id_jogo_tipo": 10,
+    "codigo": "DG7"
+  },
+  {
+    "id_jogo": 29,
+    "id_jogo_tipo": 10,
+    "codigo": "DG5"
+  },
+  {
+    "id_jogo": 27,
+    "id_jogo_tipo": 10,
+    "codigo": "DG3"
+  },
+  {
+    "id_jogo": 178,
+    "id_jogo_tipo": 10,
+    "codigo": "DG10"
+  },
+  {
+    "id_jogo": 176,
+    "id_jogo_tipo": 10,
+    "codigo": "DG8"
+  },
+  {
+    "id_jogo": 123,
+    "id_jogo_tipo": 10,
+    "codigo": "DGE9"
+  },
+  {
+    "id_jogo": 121,
+    "id_jogo_tipo": 10,
+    "codigo": "DGE7"
+  },
+  {
+    "id_jogo": 119,
+    "id_jogo_tipo": 10,
+    "codigo": "DGE5"
+  },
+  {
+    "id_jogo": 117,
+    "id_jogo_tipo": 10,
+    "codigo": "DGE3"
+  },
+  {
+    "id_jogo": 124,
+    "id_jogo_tipo": 10,
+    "codigo": "DGE10"
+  },
+  {
+    "id_jogo": 122,
+    "id_jogo_tipo": 10,
+    "codigo": "DGE8"
+  },
+  {
+    "id_jogo": 120,
+    "id_jogo_tipo": 10,
+    "codigo": "DGE6"
+  },
+  {
+    "id_jogo": 118,
+    "id_jogo_tipo": 10,
+    "codigo": "DGE4"
+  },
+  {
+    "id_jogo": 116,
+    "id_jogo_tipo": 10,
+    "codigo": "DGE"
+  },
+  {
+    "id_jogo": 138,
+    "id_jogo_tipo": 10,
+    "codigo": "DGM7"
+  },
+  {
+    "id_jogo": 136,
+    "id_jogo_tipo": 10,
+    "codigo": "DGM5"
+  },
+  {
+    "id_jogo": 134,
+    "id_jogo_tipo": 10,
+    "codigo": "DGM3"
+  },
+  {
+    "id_jogo": 141,
+    "id_jogo_tipo": 10,
+    "codigo": "DGM10"
+  },
+  {
+    "id_jogo": 139,
+    "id_jogo_tipo": 10,
+    "codigo": "DGM8"
+  },
+  {
+    "id_jogo": 137,
+    "id_jogo_tipo": 10,
+    "codigo": "DGM6"
+  },
+  {
+    "id_jogo": 135,
+    "id_jogo_tipo": 10,
+    "codigo": "DGM4"
+  },
+  {
+    "id_jogo": 125,
+    "id_jogo_tipo": 10,
+    "codigo": "DGM"
+  },
+  {
+    "id_jogo": 140,
+    "id_jogo_tipo": 10,
+    "codigo": "DGM9"
+  },
+  {
+    "id_jogo": 181,
+    "id_jogo_tipo": 10,
+    "codigo": "TG9"
+  },
+  {
+    "id_jogo": 36,
+    "id_jogo_tipo": 10,
+    "codigo": "TG6"
+  },
+  {
+    "id_jogo": 179,
+    "id_jogo_tipo": 10,
+    "codigo": "TG7"
+  },
+  {
+    "id_jogo": 34,
+    "id_jogo_tipo": 10,
+    "codigo": "TG4"
+  },
+  {
+    "id_jogo": 182,
+    "id_jogo_tipo": 10,
+    "codigo": "TG10"
+  },
+  {
+    "id_jogo": 180,
+    "id_jogo_tipo": 10,
+    "codigo": "TG8"
+  },
+  {
+    "id_jogo": 10,
+    "id_jogo_tipo": 10,
+    "codigo": "TG"
+  },
+  {
+    "id_jogo": 35,
+    "id_jogo_tipo": 10,
+    "codigo": "TG5"
+  },
+  {
+    "id_jogo": 158,
+    "id_jogo_tipo": 10,
+    "codigo": "TGE"
+  },
+  {
+    "id_jogo": 165,
+    "id_jogo_tipo": 10,
+    "codigo": "TGE10"
+  },
+  {
+    "id_jogo": 163,
+    "id_jogo_tipo": 10,
+    "codigo": "TGE8"
+  },
+  {
+    "id_jogo": 161,
+    "id_jogo_tipo": 10,
+    "codigo": "TGE6"
+  },
+  {
+    "id_jogo": 159,
+    "id_jogo_tipo": 10,
+    "codigo": "TGE4"
+  },
+  {
+    "id_jogo": 164,
+    "id_jogo_tipo": 10,
+    "codigo": "TGE9"
+  },
+  {
+    "id_jogo": 162,
+    "id_jogo_tipo": 10,
+    "codigo": "TGE7"
+  },
+  {
+    "id_jogo": 160,
+    "id_jogo_tipo": 10,
+    "codigo": "TGE5"
+  },
+  {
+    "id_jogo": 167,
+    "id_jogo_tipo": 10,
+    "codigo": "TGM4"
+  },
+  {
+    "id_jogo": 172,
+    "id_jogo_tipo": 10,
+    "codigo": "TGM9"
+  },
+  {
+    "id_jogo": 170,
+    "id_jogo_tipo": 10,
+    "codigo": "TGM7"
+  },
+  {
+    "id_jogo": 168,
+    "id_jogo_tipo": 10,
+    "codigo": "TGM5"
+  },
+  {
+    "id_jogo": 166,
+    "id_jogo_tipo": 10,
+    "codigo": "TGM"
+  },
+  {
+    "id_jogo": 173,
+    "id_jogo_tipo": 10,
+    "codigo": "TGM10"
+  },
+  {
+    "id_jogo": 171,
+    "id_jogo_tipo": 10,
+    "codigo": "TGM8"
+  },
+  {
+    "id_jogo": 169,
+    "id_jogo_tipo": 10,
+    "codigo": "TGM6"
+  },
+  {
+    "id_jogo": 183,
+    "id_jogo_tipo": 10,
+    "codigo": "QAG"
+  },
+  {
+    "id_jogo": 184,
+    "id_jogo_tipo": 10,
+    "codigo": "QAGE"
+  },
+  {
+    "id_jogo": 185,
+    "id_jogo_tipo": 10,
+    "codigo": "QAGM"
+  },
+  {
+    "id_jogo": 186,
+    "id_jogo_tipo": 10,
+    "codigo": "QIG"
+  },
+  {
+    "id_jogo": 187,
+    "id_jogo_tipo": 10,
+    "codigo": "QIGE"
+  },
+  {
+    "id_jogo": 188,
+    "id_jogo_tipo": 10,
+    "codigo": "QIGM"
+  },
+  {
+    "id_jogo": 189,
+    "id_jogo_tipo": 10,
+    "codigo": "SG"
+  },
+  {
+    "id_jogo": 190,
+    "id_jogo_tipo": 10,
+    "codigo": "SGE"
+  },
+  {
+    "id_jogo": 37,
+    "id_jogo_tipo": 10,
+    "codigo": "PP"
+  },
+  {
+    "id_jogo": 191,
+    "id_jogo_tipo": 10,
+    "codigo": "SGM"
+  },
+  {
+    "id_jogo": 81,
+    "id_jogo_tipo": 10,
+    "codigo": "PV"
+  },
+  {
+    "id_jogo": 82,
+    "id_jogo_tipo": 10,
+    "codigo": "PVV"
+  },
+  {
+    "id_jogo": 4,
+    "id_jogo_tipo": 6,
+    "codigo": "C"
+  },
+  {
+    "id_jogo": 5,
+    "id_jogo_tipo": 6,
+    "codigo": "CINV"
+  },
+  {
+    "id_jogo": 20,
+    "id_jogo_tipo": 6,
+    "codigo": "CINV6"
+  },
+  {
+    "id_jogo": 197,
+    "id_jogo_tipo": 6,
+    "codigo": "CINVE5"
+  },
+  {
+    "id_jogo": 195,
+    "id_jogo_tipo": 6,
+    "codigo": "CINVE"
+  },
+  {
+    "id_jogo": 18,
+    "id_jogo_tipo": 6,
+    "codigo": "CINV4"
+  },
+  {
+    "id_jogo": 200,
+    "id_jogo_tipo": 6,
+    "codigo": "CINVE8"
+  },
+  {
+    "id_jogo": 198,
+    "id_jogo_tipo": 6,
+    "codigo": "CINVE6"
+  },
+  {
+    "id_jogo": 19,
+    "id_jogo_tipo": 6,
+    "codigo": "CINV5"
+  },
+  {
+    "id_jogo": 66,
+    "id_jogo_tipo": 6,
+    "codigo": "CINV8"
+  },
+  {
+    "id_jogo": 196,
+    "id_jogo_tipo": 6,
+    "codigo": "CINVE4"
+  },
+  {
+    "id_jogo": 23,
+    "id_jogo_tipo": 6,
+    "codigo": "CINV7"
+  },
+  {
+    "id_jogo": 199,
+    "id_jogo_tipo": 6,
+    "codigo": "CINVE7"
+  },
+  {
+    "id_jogo": 1,
+    "id_jogo_tipo": 6,
+    "codigo": "U"
+  },
+  {
+    "id_jogo": 3,
+    "id_jogo_tipo": 6,
+    "codigo": "D"
+  },
+  {
+    "id_jogo": 67,
+    "id_jogo_tipo": 6,
+    "codigo": "DD6"
+  },
+  {
+    "id_jogo": 26,
+    "id_jogo_tipo": 6,
+    "codigo": "DD5"
+  },
+  {
+    "id_jogo": 24,
+    "id_jogo_tipo": 6,
+    "codigo": "DD3"
+  },
+  {
+    "id_jogo": 70,
+    "id_jogo_tipo": 6,
+    "codigo": "DD9"
+  },
+  {
+    "id_jogo": 21,
+    "id_jogo_tipo": 6,
+    "codigo": "DD10"
+  },
+  {
+    "id_jogo": 68,
+    "id_jogo_tipo": 6,
+    "codigo": "DD7"
+  },
+  {
+    "id_jogo": 25,
+    "id_jogo_tipo": 6,
+    "codigo": "DD4"
+  },
+  {
+    "id_jogo": 11,
+    "id_jogo_tipo": 6,
+    "codigo": "DD"
+  },
+  {
+    "id_jogo": 69,
+    "id_jogo_tipo": 6,
+    "codigo": "DD8"
+  },
+  {
+    "id_jogo": 106,
+    "id_jogo_tipo": 6,
+    "codigo": "DDE10"
+  },
+  {
+    "id_jogo": 104,
+    "id_jogo_tipo": 6,
+    "codigo": "DDE8"
+  },
+  {
+    "id_jogo": 102,
+    "id_jogo_tipo": 6,
+    "codigo": "DDE6"
+  },
+  {
+    "id_jogo": 100,
+    "id_jogo_tipo": 6,
+    "codigo": "DDE4"
+  },
+  {
+    "id_jogo": 98,
+    "id_jogo_tipo": 6,
+    "codigo": "DDE"
+  },
+  {
+    "id_jogo": 105,
+    "id_jogo_tipo": 6,
+    "codigo": "DDE9"
+  },
+  {
+    "id_jogo": 103,
+    "id_jogo_tipo": 6,
+    "codigo": "DDE7"
+  },
+  {
+    "id_jogo": 101,
+    "id_jogo_tipo": 6,
+    "codigo": "DDE5"
+  },
+  {
+    "id_jogo": 99,
+    "id_jogo_tipo": 6,
+    "codigo": "DDE3"
+  },
+  {
+    "id_jogo": 192,
+    "id_jogo_tipo": 6,
+    "codigo": "TDS"
+  },
+  {
+    "id_jogo": 193,
+    "id_jogo_tipo": 6,
+    "codigo": "TDSE"
+  },
+  {
+    "id_jogo": 72,
+    "id_jogo_tipo": 6,
+    "codigo": "TD8"
+  },
+  {
+    "id_jogo": 12,
+    "id_jogo_tipo": 6,
+    "codigo": "TD"
+  },
+  {
+    "id_jogo": 32,
+    "id_jogo_tipo": 6,
+    "codigo": "TD5"
+  },
+  {
+    "id_jogo": 73,
+    "id_jogo_tipo": 6,
+    "codigo": "TD9"
+  },
+  {
+    "id_jogo": 13,
+    "id_jogo_tipo": 6,
+    "codigo": "TD10"
+  },
+  {
+    "id_jogo": 71,
+    "id_jogo_tipo": 6,
+    "codigo": "TD7"
+  },
+  {
+    "id_jogo": 33,
+    "id_jogo_tipo": 6,
+    "codigo": "TD6"
+  },
+  {
+    "id_jogo": 31,
+    "id_jogo_tipo": 6,
+    "codigo": "TD4"
+  },
+  {
+    "id_jogo": 148,
+    "id_jogo_tipo": 6,
+    "codigo": "TDE9"
+  },
+  {
+    "id_jogo": 146,
+    "id_jogo_tipo": 6,
+    "codigo": "TDE7"
+  },
+  {
+    "id_jogo": 144,
+    "id_jogo_tipo": 6,
+    "codigo": "TDE5"
+  },
+  {
+    "id_jogo": 142,
+    "id_jogo_tipo": 6,
+    "codigo": "TDE"
+  },
+  {
+    "id_jogo": 149,
+    "id_jogo_tipo": 6,
+    "codigo": "TDE10"
+  },
+  {
+    "id_jogo": 147,
+    "id_jogo_tipo": 6,
+    "codigo": "TDE8"
+  },
+  {
+    "id_jogo": 145,
+    "id_jogo_tipo": 6,
+    "codigo": "TDE6"
+  },
+  {
+    "id_jogo": 143,
+    "id_jogo_tipo": 6,
+    "codigo": "TDE4"
+  },
+  {
+    "id_jogo": 2,
+    "id_jogo_tipo": 6,
+    "codigo": "G"
+  },
+  {
+    "id_jogo": 96,
+    "id_jogo_tipo": 6,
+    "codigo": "GE"
+  },
+  {
+    "id_jogo": 28,
+    "id_jogo_tipo": 6,
+    "codigo": "DG4"
+  },
+  {
+    "id_jogo": 178,
+    "id_jogo_tipo": 6,
+    "codigo": "DG10"
+  },
+  {
+    "id_jogo": 176,
+    "id_jogo_tipo": 6,
+    "codigo": "DG8"
+  },
+  {
+    "id_jogo": 174,
+    "id_jogo_tipo": 6,
+    "codigo": "DG6"
+  },
+  {
+    "id_jogo": 29,
+    "id_jogo_tipo": 6,
+    "codigo": "DG5"
+  },
+  {
+    "id_jogo": 27,
+    "id_jogo_tipo": 6,
+    "codigo": "DG3"
+  },
+  {
+    "id_jogo": 177,
+    "id_jogo_tipo": 6,
+    "codigo": "DG9"
+  },
+  {
+    "id_jogo": 175,
+    "id_jogo_tipo": 6,
+    "codigo": "DG7"
+  },
+  {
+    "id_jogo": 9,
+    "id_jogo_tipo": 6,
+    "codigo": "DG"
+  },
+  {
+    "id_jogo": 122,
+    "id_jogo_tipo": 6,
+    "codigo": "DGE8"
+  },
+  {
+    "id_jogo": 120,
+    "id_jogo_tipo": 6,
+    "codigo": "DGE6"
+  },
+  {
+    "id_jogo": 118,
+    "id_jogo_tipo": 6,
+    "codigo": "DGE4"
+  },
+  {
+    "id_jogo": 116,
+    "id_jogo_tipo": 6,
+    "codigo": "DGE"
+  },
+  {
+    "id_jogo": 123,
+    "id_jogo_tipo": 6,
+    "codigo": "DGE9"
+  },
+  {
+    "id_jogo": 121,
+    "id_jogo_tipo": 6,
+    "codigo": "DGE7"
+  },
+  {
+    "id_jogo": 119,
+    "id_jogo_tipo": 6,
+    "codigo": "DGE5"
+  },
+  {
+    "id_jogo": 117,
+    "id_jogo_tipo": 6,
+    "codigo": "DGE3"
+  },
+  {
+    "id_jogo": 124,
+    "id_jogo_tipo": 6,
+    "codigo": "DGE10"
+  },
+  {
+    "id_jogo": 180,
+    "id_jogo_tipo": 6,
+    "codigo": "TG8"
+  },
+  {
+    "id_jogo": 36,
+    "id_jogo_tipo": 6,
+    "codigo": "TG6"
+  },
+  {
+    "id_jogo": 34,
+    "id_jogo_tipo": 6,
+    "codigo": "TG4"
+  },
+  {
+    "id_jogo": 10,
+    "id_jogo_tipo": 6,
+    "codigo": "TG"
+  },
+  {
+    "id_jogo": 181,
+    "id_jogo_tipo": 6,
+    "codigo": "TG9"
+  },
+  {
+    "id_jogo": 179,
+    "id_jogo_tipo": 6,
+    "codigo": "TG7"
+  },
+  {
+    "id_jogo": 35,
+    "id_jogo_tipo": 6,
+    "codigo": "TG5"
+  },
+  {
+    "id_jogo": 182,
+    "id_jogo_tipo": 6,
+    "codigo": "TG10"
+  },
+  {
+    "id_jogo": 163,
+    "id_jogo_tipo": 6,
+    "codigo": "TGE8"
+  },
+  {
+    "id_jogo": 161,
+    "id_jogo_tipo": 6,
+    "codigo": "TGE6"
+  },
+  {
+    "id_jogo": 159,
+    "id_jogo_tipo": 6,
+    "codigo": "TGE4"
+  },
+  {
+    "id_jogo": 164,
+    "id_jogo_tipo": 6,
+    "codigo": "TGE9"
+  },
+  {
+    "id_jogo": 162,
+    "id_jogo_tipo": 6,
+    "codigo": "TGE7"
+  },
+  {
+    "id_jogo": 160,
+    "id_jogo_tipo": 6,
+    "codigo": "TGE5"
+  },
+  {
+    "id_jogo": 158,
+    "id_jogo_tipo": 6,
+    "codigo": "TGE"
+  },
+  {
+    "id_jogo": 165,
+    "id_jogo_tipo": 6,
+    "codigo": "TGE10"
+  },
+  {
+    "id_jogo": 183,
+    "id_jogo_tipo": 6,
+    "codigo": "QAG"
+  },
+  {
+    "id_jogo": 184,
+    "id_jogo_tipo": 6,
+    "codigo": "QAGE"
+  },
+  {
+    "id_jogo": 185,
+    "id_jogo_tipo": 6,
+    "codigo": "QAGM"
+  },
+  {
+    "id_jogo": 186,
+    "id_jogo_tipo": 6,
+    "codigo": "QIG"
+  },
+  {
+    "id_jogo": 187,
+    "id_jogo_tipo": 6,
+    "codigo": "QIGE"
+  },
+  {
+    "id_jogo": 188,
+    "id_jogo_tipo": 6,
+    "codigo": "QIGM"
+  },
+  {
+    "id_jogo": 189,
+    "id_jogo_tipo": 6,
+    "codigo": "SG"
+  },
+  {
+    "id_jogo": 190,
+    "id_jogo_tipo": 6,
+    "codigo": "SGE"
+  },
+  {
+    "id_jogo": 191,
+    "id_jogo_tipo": 6,
+    "codigo": "SGM"
+  },
+  {
+    "id_jogo": 38,
+    "id_jogo_tipo": 2,
+    "codigo": "QUI12"
+  },
+  {
+    "id_jogo": 39,
+    "id_jogo_tipo": 2,
+    "codigo": "QUI13"
+  },
+  {
+    "id_jogo": 40,
+    "id_jogo_tipo": 2,
+    "codigo": "QUI14"
+  },
+  {
+    "id_jogo": 41,
+    "id_jogo_tipo": 2,
+    "codigo": "QUI15"
+  },
+  {
+    "id_jogo": 42,
+    "id_jogo_tipo": 2,
+    "codigo": "QUI16"
+  },
+  {
+    "id_jogo": 43,
+    "id_jogo_tipo": 2,
+    "codigo": "QUI17"
+  },
+  {
+    "id_jogo": 44,
+    "id_jogo_tipo": 2,
+    "codigo": "QUI18"
+  },
+  {
+    "id_jogo": 45,
+    "id_jogo_tipo": 2,
+    "codigo": "QUI19"
+  },
+  {
+    "id_jogo": 46,
+    "id_jogo_tipo": 2,
+    "codigo": "QUI20"
+  },
+  {
+    "id_jogo": 47,
+    "id_jogo_tipo": 2,
+    "codigo": "QUI25"
+  },
+  {
+    "id_jogo": 48,
+    "id_jogo_tipo": 2,
+    "codigo": "QUI30"
+  },
+  {
+    "id_jogo": 49,
+    "id_jogo_tipo": 2,
+    "codigo": "QUI35"
+  },
+  {
+    "id_jogo": 50,
+    "id_jogo_tipo": 2,
+    "codigo": "QUI40"
+  },
+  {
+    "id_jogo": 51,
+    "id_jogo_tipo": 2,
+    "codigo": "QUI45"
+  },
+  {
+    "id_jogo": 22,
+    "id_jogo_tipo": 4,
+    "codigo": "MBRINDE"
+  },
+  {
+    "id_jogo": 52,
+    "id_jogo_tipo": 3,
+    "codigo": "SEN13"
+  },
+  {
+    "id_jogo": 53,
+    "id_jogo_tipo": 3,
+    "codigo": "SEN14"
+  },
+  {
+    "id_jogo": 54,
+    "id_jogo_tipo": 3,
+    "codigo": "SEN15"
+  },
+  {
+    "id_jogo": 55,
+    "id_jogo_tipo": 3,
+    "codigo": "SEN16"
+  },
+  {
+    "id_jogo": 56,
+    "id_jogo_tipo": 3,
+    "codigo": "SEN17"
+  },
+  {
+    "id_jogo": 57,
+    "id_jogo_tipo": 3,
+    "codigo": "SEN18"
+  },
+  {
+    "id_jogo": 58,
+    "id_jogo_tipo": 3,
+    "codigo": "SEN19"
+  },
+  {
+    "id_jogo": 59,
+    "id_jogo_tipo": 3,
+    "codigo": "SEN20"
+  },
+  {
+    "id_jogo": 60,
+    "id_jogo_tipo": 3,
+    "codigo": "SEN25"
+  },
+  {
+    "id_jogo": 61,
+    "id_jogo_tipo": 3,
+    "codigo": "SEN30"
+  },
+  {
+    "id_jogo": 62,
+    "id_jogo_tipo": 3,
+    "codigo": "SEN35"
+  },
+  {
+    "id_jogo": 63,
+    "id_jogo_tipo": 3,
+    "codigo": "SEN40"
+  },
+  {
+    "id_jogo": 74,
+    "id_jogo_tipo": 5,
+    "codigo": "SUP17"
+  },
+  {
+    "id_jogo": 75,
+    "id_jogo_tipo": 5,
+    "codigo": "SUP18"
+  },
+  {
+    "id_jogo": 76,
+    "id_jogo_tipo": 5,
+    "codigo": "SUP19"
+  },
+  {
+    "id_jogo": 77,
+    "id_jogo_tipo": 5,
+    "codigo": "SUP20"
+  },
+  {
+    "id_jogo": 78,
+    "id_jogo_tipo": 5,
+    "codigo": "SUP21"
+  },
+  {
+    "id_jogo": 79,
+    "id_jogo_tipo": 5,
+    "codigo": "SUP22"
+  },
+  {
+    "id_jogo": 80,
+    "id_jogo_tipo": 5,
+    "codigo": "SUP23"
+  },
+  {
+    "id_jogo": 84,
+    "id_jogo_tipo": 7,
+    "codigo": "ESC"
+  },
+  {
+    "id_jogo": 85,
+    "id_jogo_tipo": 7,
+    "codigo": "GOLS"
+  },
+  {
+    "id_jogo": 86,
+    "id_jogo_tipo": 7,
+    "codigo": "AMB"
+  },
+  {
+    "id_jogo": 87,
+    "id_jogo_tipo": 7,
+    "codigo": "VIT"
+  },
+  {
+    "id_jogo": 203,
+    "id_jogo_tipo": 11,
+    "codigo": "FZG3"
+  },
+  {
+    "id_jogo": 219,
+    "id_jogo_tipo": 11,
+    "codigo": "FZD30"
+  },
+  {
+    "id_jogo": 231,
+    "id_jogo_tipo": 11,
+    "codigo": "FZC25"
+  },
+  {
+    "id_jogo": 210,
+    "id_jogo_tipo": 11,
+    "codigo": "FZG30"
+  },
+  {
+    "id_jogo": 222,
+    "id_jogo_tipo": 11,
+    "codigo": "FZD50"
+  },
+  {
+    "id_jogo": 217,
+    "id_jogo_tipo": 11,
+    "codigo": "FZD20"
+  },
+  {
+    "id_jogo": 229,
+    "id_jogo_tipo": 11,
+    "codigo": "FZC15"
+  },
+  {
+    "id_jogo": 208,
+    "id_jogo_tipo": 11,
+    "codigo": "FZG20"
+  },
+  {
+    "id_jogo": 215,
+    "id_jogo_tipo": 11,
+    "codigo": "FZD10"
+  },
+  {
+    "id_jogo": 227,
+    "id_jogo_tipo": 11,
+    "codigo": "FZC7"
+  },
+  {
+    "id_jogo": 206,
+    "id_jogo_tipo": 11,
+    "codigo": "FZG10"
+  },
+  {
+    "id_jogo": 234,
+    "id_jogo_tipo": 11,
+    "codigo": "FZC100"
+  },
+  {
+    "id_jogo": 213,
+    "id_jogo_tipo": 11,
+    "codigo": "FZD5"
+  },
+  {
+    "id_jogo": 225,
+    "id_jogo_tipo": 11,
+    "codigo": "FZC3"
+  },
+  {
+    "id_jogo": 204,
+    "id_jogo_tipo": 11,
+    "codigo": "FZG5"
+  },
+  {
+    "id_jogo": 220,
+    "id_jogo_tipo": 11,
+    "codigo": "FZG50"
+  },
+  {
+    "id_jogo": 232,
+    "id_jogo_tipo": 11,
+    "codigo": "FZC30"
+  },
+  {
+    "id_jogo": 211,
+    "id_jogo_tipo": 11,
+    "codigo": "FZD1"
+  },
+  {
+    "id_jogo": 223,
+    "id_jogo_tipo": 11,
+    "codigo": "FZD100"
+  },
+  {
+    "id_jogo": 202,
+    "id_jogo_tipo": 11,
+    "codigo": "FZG1"
+  },
+  {
+    "id_jogo": 218,
+    "id_jogo_tipo": 11,
+    "codigo": "FZD25"
+  },
+  {
+    "id_jogo": 230,
+    "id_jogo_tipo": 11,
+    "codigo": "FZC20"
+  },
+  {
+    "id_jogo": 209,
+    "id_jogo_tipo": 11,
+    "codigo": "FZG25"
+  },
+  {
+    "id_jogo": 221,
+    "id_jogo_tipo": 11,
+    "codigo": "FZG100"
+  },
+  {
+    "id_jogo": 216,
+    "id_jogo_tipo": 11,
+    "codigo": "FZD15"
+  },
+  {
+    "id_jogo": 228,
+    "id_jogo_tipo": 11,
+    "codigo": "FZC10"
+  },
+  {
+    "id_jogo": 207,
+    "id_jogo_tipo": 11,
+    "codigo": "FZG15"
+  },
+  {
+    "id_jogo": 214,
+    "id_jogo_tipo": 11,
+    "codigo": "FZD7"
+  },
+  {
+    "id_jogo": 226,
+    "id_jogo_tipo": 11,
+    "codigo": "FZC5"
+  },
+  {
+    "id_jogo": 205,
+    "id_jogo_tipo": 11,
+    "codigo": "FZG7"
+  },
+  {
+    "id_jogo": 233,
+    "id_jogo_tipo": 11,
+    "codigo": "FZC50"
+  },
+  {
+    "id_jogo": 212,
+    "id_jogo_tipo": 11,
+    "codigo": "FZD3"
+  },
+  {
+    "id_jogo": 224,
+    "id_jogo_tipo": 11,
+    "codigo": "FZC1"
+  }
+]

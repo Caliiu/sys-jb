@@ -13,15 +13,21 @@ import { BrandingAdminController } from './admin/branding-admin.controller.js';
 import { TicketsAdminController } from './admin/tickets-admin.controller.js';
 import { TicketsAdminService } from './admin/tickets-admin.service.js';
 import { PrizesAdminController } from './admin/prizes-admin.controller.js';
-import { OperationSummaryController } from './admin/operation-summary.controller.js';
+import { AccessSummaryController, OperationSummaryController } from './admin/operation-summary.controller.js';
 import { OperationSummaryService } from './admin/operation-summary.service.js';
 import { GeneralReportController } from './admin/general-report.controller.js';
 import { GeneralReportService } from './admin/general-report.service.js';
+import { MovementReportController } from './admin/movement-report.controller.js';
+import { MovementReportService } from './admin/movement-report.service.js';
 import { CrmController } from './admin/crm.controller.js';
 import { CrmService } from './admin/crm.service.js';
 import { SalesByDrawController } from './admin/sales-by-draw.controller.js';
 import { SalesByDrawService } from './admin/sales-by-draw.service.js';
 import { CasinoGeneralController } from './admin/casino-general.controller.js';
+import { CaixaAdminController } from './admin/caixa-admin.controller.js';
+import { CaixaSyncService } from './caixa-results/caixa-sync.service.js';
+import { CaixaService } from './caixa-results/caixa.service.js';
+import { CaixaSalesService } from './lotteries/caixa-sales.service.js';
 import { CasinoGeneralService } from './admin/casino-general.service.js';
 import { CasinoClosingController } from './admin/casino-closing.controller.js';
 import { CasinoClosingService } from './admin/casino-closing.service.js';
@@ -133,11 +139,14 @@ export class AppModule {
         TicketsAdminController,
         PrizesAdminController,
         OperationSummaryController,
+        AccessSummaryController,
         GeneralReportController,
+        MovementReportController,
         CrmController,
         SalesByDrawController,
         CasinoGeneralController,
         CasinoClosingController,
+        CaixaAdminController,
         PlayerStatementController,
         OperatorsController,
         MuralsController,
@@ -192,6 +201,7 @@ export class AppModule {
         PrizesAdminService,
         OperationSummaryService,
         GeneralReportService,
+        MovementReportService,
         CrmService,
         SalesByDrawService,
         CasinoGeneralService,
@@ -207,6 +217,9 @@ export class AppModule {
         BrandingService,
         HomeLayoutService,
         LotteriesService,
+        CaixaService,
+        CaixaSyncService,
+        CaixaSalesService,
         SessionGuard,
         ProfileService,
         FazendinhaService,

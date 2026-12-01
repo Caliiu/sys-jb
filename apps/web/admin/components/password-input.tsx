@@ -7,16 +7,21 @@ import { Button } from './ui/button';
 
 type PasswordInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> & {
   ref?: React.Ref<HTMLInputElement>;
+  /** Classes do campo em si (o className vai para a caixa em volta). */
+  inputClassName?: string;
 };
 
-export function PasswordInput({ className, disabled, ref, ...props }: PasswordInputProps) {
+export function PasswordInput({ className, inputClassName, disabled, ref, ...props }: PasswordInputProps) {
   const [showPassword, setShowPassword] = React.useState(false);
 
   return (
     <div className={cn('relative rounded-md', className)}>
       <input
         type={showPassword ? 'text' : 'password'}
-        className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
+        className={cn(
+          'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40',
+          inputClassName,
+        )}
         ref={ref}
         disabled={disabled}
         {...props}
@@ -26,7 +31,7 @@ export function PasswordInput({ className, disabled, ref, ...props }: PasswordIn
         size="icon"
         variant="ghost"
         disabled={disabled}
-        className="absolute inset-e-1 top-1/2 h-6 w-6 -translate-y-1/2 rounded-md text-muted-foreground"
+        className="absolute inset-e-2 top-1/2 size-8 -translate-y-1/2 rounded-md text-muted-foreground"
         onClick={() => setShowPassword((prev) => !prev)}
       >
         {showPassword ? <Eye size={18} /> : <EyeOff size={18} />}

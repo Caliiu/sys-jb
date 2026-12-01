@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AdminAuditEntry, AuditAction, AuditChange, Page } from '@sysjb/contracts';
-import type { Prisma } from '@sysjb/database';
+import { Prisma } from '@sysjb/database';
 import { DatabaseService } from '../database/database.service.js';
 import type { ResolvedTenant } from '../tenancy/tenant.types.js';
 import type { ListAuditQuery } from './admin.schemas.js';
@@ -19,7 +19,7 @@ export class AuditService {
       ...(query.period ? { createdAt: { gte: auditPeriodStart(query.period) } } : {}),
     };
 
-    const { rows, total, targets, operators } = await this.db.withTenant(tenant.id, async (tx) => {
+    const { rows, total, targets, operators, commissions } = await this.db.withTenant(tenant.id, async (tx) => {
       const rows = await tx.auditLog.findMany({
         where,
         include: { operator: { select: { id: true, name: true, email: true } } },
@@ -31,7 +31,9 @@ export class AuditService {
       const total = await tx.auditLog.count({ where });
       // Alvos: usuários e operadores (sem FK: a trilha não depende do alvo existir). Uma consulta para cada.
       const idsOf = (type: string) => [...new Set(rows.filter((r) => r.targetType === type).map((r) => r.targetId))];
-      const [targets, operators] = await Promise.all([
+      const unitRows = rows.filter((row) => row.targetType === 'user' &&
+        ['user.unit', 'wallet.credit', 'wallet.debit'].includes(row.action));
+      const [targets, operators, commissions] = await Promise.all([
         tx.user.findMany({
           where: { tenantId: tenant.id, id: { in: idsOf('user') } },
           select: { id: true, displayId: true, name: true },
@@ -40,26 +42,58 @@ export class AuditService {
           where: { tenantId: tenant.id, id: { in: idsOf('operator') } },
           select: { id: true, name: true, email: true },
         }),
+        unitRows.length ? tx.$queryRaw<{ id: string; bps: number | null }[]>`
+          SELECT entry."id", COALESCE(next_change.bps, u."unit_commission_bps") AS bps
+          FROM "audit_logs" entry
+          LEFT JOIN "users" u ON u."tenant_id" = entry."tenant_id" AND u."id" = entry."target_id"
+          LEFT JOIN LATERAL (
+            SELECT (change.value->>'from')::int AS bps
+            FROM "audit_logs" later
+            CROSS JOIN LATERAL jsonb_array_elements(
+              CASE WHEN jsonb_typeof(later."details"->'changes') = 'array'
+                THEN later."details"->'changes' ELSE '[]'::jsonb END
+            ) AS change(value)
+            WHERE later."tenant_id" = entry."tenant_id"
+              AND later."target_id" = entry."target_id"
+              AND later."target_type" = 'user' AND later."action" = 'user.unit'
+              AND (later."created_at", later."id") > (entry."created_at", entry."id")
+              AND change.value->>'field' = 'unitCommissionBps'
+              AND jsonb_typeof(change.value->'from') = 'number'
+            ORDER BY later."created_at", later."id"
+            LIMIT 1
+          ) next_change ON true
+          WHERE entry."tenant_id" = ${tenant.id}::uuid
+            AND entry."id" IN (${Prisma.join(unitRows.map(({ id }) => Prisma.sql`${id}::uuid`))})
+        ` : [],
       ]);
       return {
         rows,
         total,
         targets: new Map(targets.map((t) => [t.id, t])),
         operators: new Map(operators.map((o) => [o.id, o])),
+        commissions: new Map(commissions.map(({ id, bps }) => [id, bps])),
       };
     });
 
     return {
-      items: rows.map((row) => ({
-        id: row.id,
-        createdAt: row.createdAt.toISOString(),
-        action: row.action as AuditAction,
-        operator: row.operator,
-        targetType: row.targetType === 'tenant' || row.targetType === 'operator' ? row.targetType : ('user' as const),
-        target: row.targetType === 'user' ? (targets.get(row.targetId) ?? null) : null,
-        operatorTarget: row.targetType === 'operator' ? (operators.get(row.targetId) ?? null) : null,
-        details: toDetails(row.details),
-      })),
+      items: rows.map((row) => {
+        const details = toDetails(row.details);
+        const change = details?.changes?.find(({ field }) => field === 'unitCommissionBps');
+        const bps = commissions.get(row.id);
+        const beforeBps = typeof change?.from === 'number' ? change.from : bps;
+        const afterBps = typeof change?.to === 'number' ? change.to : bps;
+        return {
+          id: row.id,
+          createdAt: row.createdAt.toISOString(),
+          action: row.action as AuditAction,
+          operator: row.operator,
+          targetType: row.targetType === 'tenant' || row.targetType === 'operator' ? row.targetType : ('user' as const),
+          target: row.targetType === 'user' ? (targets.get(row.targetId) ?? null) : null,
+          operatorTarget: row.targetType === 'operator' ? (operators.get(row.targetId) ?? null) : null,
+          details,
+          ...(beforeBps == null || afterBps == null ? {} : { unitCommission: { beforeBps, afterBps } }),
+        };
+      }),
       page: query.page,
       pageSize: query.pageSize,
       total,

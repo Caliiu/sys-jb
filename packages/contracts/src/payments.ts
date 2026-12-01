@@ -141,11 +141,14 @@ export interface AdminDepositListItem {
   id: string;
   createdAt: string;
   paidAt: string | null;
-  user: { id: string; displayId: number; name: string };
+  /** `document`: CPF do jogador (só dígitos), como na lista de usuários (`users.read`). */
+  user: { id: string; displayId: number; name: string; document: string };
   gateway: PaymentGatewayId;
   destination: DepositDestination;
   amountCents: number;
   status: DepositStatus;
+  /** Id da transação no gateway (TxID do Pix, para conferir lá); null enquanto o gateway não devolveu a cobrança. */
+  providerTransactionId: string | null;
   /**
    * Quem pagou (do aviso do gateway); null enquanto não informado ou para perfil sem `payments.read` (dado de
    * terceiro: esses perfis veem só `payerMatches`).
@@ -228,6 +231,9 @@ export const WITHDRAWAL_LIMITS = {
   /** Motivo da recusa: 3 a 200 caracteres. */
   noteMin: 3,
   noteMax: 200,
+  /** Taxa de saque: fixa até R$ 1.000,00; percentual em centésimos de % (10000 = 100%). */
+  maxFeeFixedCents: 100_000,
+  maxFeePercentBps: 10_000,
 } as const;
 
 /** Limites de saque da banca (Configurações > Pagamentos). Centavos. */
@@ -240,6 +246,22 @@ export interface WithdrawalSettings {
   dailyCount: number;
   /** Até este valor o saque vai direto ao gateway; acima, o Gerente aprova. 0 = todos passam pela aprovação. */
   autoLimitCents: number;
+  /** Taxa de saque fixa (centavos) cobrada pelo gateway, paga pela banca (nunca descontada do cliente). 0 = sem. */
+  feeFixedCents: number;
+  /** Taxa de saque percentual cobrada pelo gateway, paga pela banca, em centésimos de % (150 = 1,5%). 0 = sem. */
+  feePercentBps: number;
+}
+
+/**
+ * Taxa do gateway sobre um saque (custo da banca): fixa + percentual do valor, arredondado ao centavo mais próximo
+ * (meio centavo para cima). O cliente recebe sempre o valor pedido inteiro; a taxa só é registrada no saque, para os
+ * relatórios. Mesma conta do banco (pix_withdrawal_request).
+ */
+export function withdrawalFee(
+  amountCents: number,
+  settings: Pick<WithdrawalSettings, 'feeFixedCents' | 'feePercentBps'>,
+): number {
+  return settings.feeFixedCents + Math.floor((amountCents * settings.feePercentBps + 5000) / 10000);
 }
 
 // Jogador -----------------------------------------------------------------
@@ -270,7 +292,8 @@ export interface MyWithdrawals {
    * ligada, mas continuam valendo para apostar.
    */
   retainedPrizesCents: number;
-  limits: WithdrawalSettings & {
+  /** Sem a taxa do gateway: é custo da banca e o jogador nunca a vê. */
+  limits: Omit<WithdrawalSettings, 'feeFixedCents' | 'feePercentBps'> & {
     /** Saques que já contam no limite de hoje. */
     usedToday: number;
   };
@@ -297,7 +320,12 @@ export interface AdminWithdrawalListItem {
   createdAt: string;
   paidAt: string | null;
   user: { id: string; displayId: number; name: string };
+  /** Valor pedido: sai da carteira e é o que o cliente recebe no Pix (inteiro). */
   amountCents: number;
+  /** Taxa do gateway paga pela banca (retrato da configuração no pedido; nunca descontada do cliente). */
+  feeCents: number;
+  /** Custo do saque para a banca: valor + taxa. */
+  costCents: number;
   /** De onde saiu: prêmios das loterias e do cassino. */
   fromPrizesJbCents: number;
   fromPrizesGamesCents: number;
@@ -328,8 +356,11 @@ export interface AdminWithdrawalList {
   total: number;
   page: number;
   pageSize: number;
-  /** Soma dos saques pagos no filtro (centavos). */
+  /** Soma dos saques pagos no filtro: o que os clientes receberam (centavos). */
   paidTotalCents: number;
+  /** Taxas do gateway desses saques (custo da banca) e o custo total (paidTotalCents + paidFeesCents). */
+  paidFeesCents: number;
+  paidCostCents: number;
 }
 
 /** Aprovar (vai para o gateway) ou recusar (devolve; motivo opcional, mostrado ao jogador). */

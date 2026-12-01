@@ -3,7 +3,7 @@
 import {
   type AdminQuoteTableSummary,
   type AdminUserDetail,
-  BRAZILIAN_UFS,
+  ADMIN_REGION_MAX_LENGTH,
   MAX_DAILY_LIMIT_CENTS,
 } from '@sysjb/contracts';
 import { useRouter } from 'next/navigation';
@@ -17,20 +17,19 @@ import { Input } from '@/admin/components/ui/input';
 import { Label } from '@/admin/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/admin/components/ui/select';
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from '@/admin/components/ui/sheet';
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/admin/components/ui/dialog';
 import { Skeleton } from '@/admin/components/ui/skeleton';
 import { Switch } from '@/admin/components/ui/switch';
 import { ADMIN_ROUTES } from '@/lib/admin/admin-routes';
 import { formatCommission } from '@/lib/admin/commission';
 import {
   dailyLimitText,
-  isBrazilianUf,
   UNIT_COMMISSION_HELP,
   type UnitSettingsForm,
   unitSettingsForm,
@@ -38,14 +37,13 @@ import {
 } from '@/lib/admin/units';
 import { formatBrl } from '@/lib/currency';
 import { FieldError } from '@/admin/components/field-error';
+import { UnitWallet } from './unit-wallet';
 
 /** Unidade aberta pela URL (?unidade=...), carregada pelo servidor. */
 export type UnitDetailState = { id: string } & (
   { status: 'ok'; unit: AdminUserDetail } | { status: 'not-found' } | { status: 'error'; message: string }
 );
 
-/** Radix Select não aceita item com valor vazio. */
-const NONE = 'none';
 const BANK_DEFAULT = 'default';
 
 type UnitSettingsSheetProps = {
@@ -57,6 +55,8 @@ type UnitSettingsSheetProps = {
   quoteTables: AdminQuoteTableSummary[] | null;
   /** `units.manage`: pode alterar; sem ela, só consulta. */
   canManage: boolean;
+  /** `wallet.adjust`: crédito e débito manual na carteira; sem ela, só os saldos. */
+  canAdjustWallet?: boolean;
   onClose: () => void;
 };
 
@@ -109,15 +109,21 @@ function SwitchField({
   );
 }
 
-/** Opções da tabela de cotação: a padrão da banca (null) e as tabelas; sem a lista, só a atual. */
+/**
+ * Opções da tabela de cotação além de "Padrão da banca" (null): as outras tabelas. A padrão não se repete na lista —
+ * só aparece se a unidade já estiver presa a ela, para não trocar a configuração dela sem querer. Sem a lista, só a
+ * atual.
+ */
 function quoteTableOptions(unit: AdminUserDetail, tables: AdminQuoteTableSummary[] | null) {
   const current =
     unit.quoteTable.own && unit.quoteTable.id ? { id: unit.quoteTable.id, name: unit.quoteTable.name } : null;
   if (!tables) return current ? [current] : [];
-  const options = tables.map((table) => ({
-    id: table.id,
-    name: table.isDefault ? `${table.name} (padrão)` : table.name,
-  }));
+  const options = tables
+    .filter((table) => !table.isDefault || table.id === current?.id)
+    .map((table) => ({
+      id: table.id,
+      name: table.isDefault ? `${table.name} (fixa nesta unidade)` : table.name,
+    }));
   return current && !options.some((option) => option.id === current.id) ? [current, ...options] : options;
 }
 
@@ -125,10 +131,12 @@ function UnitSettingsBody({
   unit: initial,
   quoteTables,
   canManage,
+  canAdjustWallet,
 }: {
   unit: AdminUserDetail;
   quoteTables: AdminQuoteTableSummary[] | null;
   canManage: boolean;
+  canAdjustWallet: boolean;
 }) {
   const router = useRouter();
   const [unit, setUnit] = useState(initial);
@@ -180,7 +188,7 @@ function UnitSettingsBody({
 
   return (
     <>
-      <div className="flex flex-col gap-5 px-4 pb-4">
+      <div className="flex min-w-0 flex-col gap-5">
         <dl aria-label="Uso de hoje" className="grid grid-cols-2 gap-4 rounded-md border bg-muted/40 p-3">
           <div className="flex flex-col gap-0.5">
             <dt className="text-xs text-muted-foreground">Apostado hoje</dt>
@@ -192,31 +200,25 @@ function UnitSettingsBody({
           </div>
         </dl>
 
+        <UnitWallet unit={initial} canAdjust={canAdjustWallet} />
+
         {!canManage && (
           <Alert>
             <AlertDescription>Somente consulta: seu perfil não altera as configurações da unidade.</AlertDescription>
           </Alert>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Região (UF)" htmlFor="unit-region" error={err('region')}>
-            <Select
-              value={form.region ?? NONE}
-              onValueChange={(value) => update({ region: isBrazilianUf(value) ? value : null }, ['region'])}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Field label="Região" htmlFor="unit-region" error={err('region')}>
+            <Input
+              id="unit-region"
+              value={form.region ?? ''}
+              onChange={(event) => update({ region: event.target.value || null }, ['region'])}
+              maxLength={ADMIN_REGION_MAX_LENGTH}
+              placeholder="Não informada"
               disabled={readOnly}
-            >
-              <SelectTrigger id="unit-region" className="w-full" aria-invalid={!!err('region')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>Não informada</SelectItem>
-                {BRAZILIAN_UFS.map((uf) => (
-                  <SelectItem key={uf} value={uf}>
-                    {uf}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              aria-invalid={!!err('region')}
+            />
           </Field>
 
           <Field
@@ -315,59 +317,72 @@ function UnitSettingsBody({
         )}
       </div>
       {canManage && (
-        <SheetFooter className="border-t">
+        <DialogFooter className="border-t pt-4">
           <Button type="button" onClick={save} disabled={!changed || pending}>
             {pending ? 'Salvando…' : 'Salvar alterações'}
           </Button>
-        </SheetFooter>
+        </DialogFooter>
       )}
     </>
   );
 }
 
-/** Configurações da unidade numa gaveta à direita; fechar volta a URL da lista. */
-export function UnitSettingsSheet({ openId, detail, quoteTables, canManage, onClose }: UnitSettingsSheetProps) {
+/** Configurações da unidade num diálogo centralizado; fechar volta a URL da lista. */
+export function UnitSettingsSheet({
+  openId,
+  detail,
+  quoteTables,
+  canManage,
+  canAdjustWallet = false,
+  onClose,
+}: UnitSettingsSheetProps) {
   const unit = detail?.status === 'ok' ? detail.unit : null;
   return (
-    <Sheet open={openId !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+    <Dialog open={openId !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain sm:max-w-4xl">
         {!detail ? (
           <>
-            <SheetHeader>
-              <SheetTitle>Carregando unidade…</SheetTitle>
-              <SheetDescription className="sr-only">Buscando os dados da unidade.</SheetDescription>
-            </SheetHeader>
+            <DialogHeader>
+              <DialogTitle>Carregando unidade…</DialogTitle>
+              <DialogDescription className="sr-only">Buscando os dados da unidade.</DialogDescription>
+            </DialogHeader>
             <div className="flex flex-col gap-3 px-4" aria-hidden>
               <Skeleton className="h-6 w-1/2" />
               <Skeleton className="h-40 w-full" />
             </div>
           </>
         ) : detail.status === 'not-found' ? (
-          <SheetHeader>
-            <SheetTitle>Unidade não encontrada</SheetTitle>
-            <SheetDescription>O apostador pode não ser desta banca.</SheetDescription>
-          </SheetHeader>
+          <DialogHeader>
+            <DialogTitle>Unidade não encontrada</DialogTitle>
+            <DialogDescription>O apostador pode não ser desta banca.</DialogDescription>
+          </DialogHeader>
         ) : detail.status === 'error' ? (
-          <SheetHeader>
-            <SheetTitle>Não foi possível carregar a unidade</SheetTitle>
-            <SheetDescription>{detail.message}</SheetDescription>
-          </SheetHeader>
+          <DialogHeader>
+            <DialogTitle>Não foi possível carregar a unidade</DialogTitle>
+            <DialogDescription>{detail.message}</DialogDescription>
+          </DialogHeader>
         ) : (
           unit && (
             <>
-              <SheetHeader className="pe-12">
-                <SheetTitle className="text-lg">
+              <DialogHeader className="pe-12">
+                <DialogTitle className="text-lg">
                   <span className="text-muted-foreground tabular-nums">{unit.displayId}</span> |{' '}
                   {unit.name.toUpperCase()}
-                </SheetTitle>
-                <SheetDescription>Configurações da unidade</SheetDescription>
-              </SheetHeader>
+                </DialogTitle>
+                <DialogDescription>Configurações da unidade</DialogDescription>
+              </DialogHeader>
               {/* key: outra unidade (ou a mesma recarregada) começa o formulário do zero. */}
-              <UnitSettingsBody key={unit.id} unit={unit} quoteTables={quoteTables} canManage={canManage} />
+              <UnitSettingsBody
+                key={unit.id}
+                unit={unit}
+                quoteTables={quoteTables}
+                canManage={canManage}
+                canAdjustWallet={canAdjustWallet}
+              />
             </>
           )
         )}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }

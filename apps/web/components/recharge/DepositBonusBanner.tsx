@@ -43,7 +43,7 @@ export default function DepositBonusBanner({ bonus, amountCents, destination }: 
           {detail}
         </p>
         <p className="mt-1 text-[11.5px] text-emerald-800/80">
-          Para apostar em Loterias e Fazendinha. O bônus não pode ser sacado; os prêmios ganhos com ele, sim.
+          Para apostar em Loterias. O bônus não pode ser sacado; os prêmios ganhos com ele, sim.
         </p>
       </div>
     </section>

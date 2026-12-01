@@ -31,7 +31,10 @@ import {
   runtimePool,
   startApp,
   SYNTHETIC_PASSWORD,
+  setDefaultTraditionalQuote,
   tenantId,
+  notSunday,
+  saleDayWhere,
 } from './helpers.js';
 
 type Slug = 'aurora' | 'boreal';
@@ -67,7 +70,8 @@ const NOW = new Date().toISOString();
 const day = (offset: number) => drawDateOf(NOW, offset);
 const TODAY = day(0);
 const YESTERDAY = day(-1);
-const TOMORROW = day(1);
+// Amanhã, ou depois de amanhã se amanhã for domingo (as PT RIO 09/11/21 não correm no domingo).
+const TOMORROW = saleDayWhere(notSunday);
 /** Ligado ao resultado rj 09 no cadastro padrão. */
 const RIO_09 = { name: 'LT PT RIO 09HS', hour: 9 };
 /** Sem resultado ligado no cadastro padrão. */
@@ -276,7 +280,10 @@ describe('apuração: pagamento depois da carência', () => {
 
   it('MILHAR E CENTENA grava a cotação da centena e paga só a centena pela metade dela', async () => {
     const p = await player();
-    const pule = await buyLottery(p, [lotteryItem('milhar_centena', 'p1', ['9452'], 200)]);
+    // Vem desligada no padrão; ligada, paga pelas cotações da milhar e da centena.
+    await setDefaultTraditionalQuote(ids.aurora, 'milhar_centena', 100);
+    const quoteCents = lotteryItem('milhar', 'p1', []).quoteCents + lotteryItem('centena', 'p1', []).quoteCents;
+    const pule = await buyLottery(p, [{ ...lotteryItem('milhar_centena', 'p1', ['9452'], 200), quoteCents }]);
     expect(await query('aurora', 'SELECT quote_cents, centena_quote_cents FROM lottery_ticket_items')).toEqual([
       { quote_cents: 880_000, centena_quote_cents: 80_000 },
     ]);

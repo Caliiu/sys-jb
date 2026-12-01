@@ -28,7 +28,7 @@ export interface DestinationOption {
 
 export const DESTINATIONS: readonly DestinationOption[] = [
   { value: 'lotteries', label: 'Loterias', description: 'Válido para todas as loterias', bonusAvailable: true },
-  { value: 'games', label: 'Games', description: 'Todas as modalidades', bonusAvailable: false },
+  { value: 'games', label: 'Games', description: 'Cassino e Fazendinha', bonusAvailable: false },
 ];
 
 /** Campo de valor da recarga (máscara de moeda, com o teto da tela). null = passou do teto. */

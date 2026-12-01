@@ -8,6 +8,7 @@ const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(
 const redirect = vi.fn((href: string) => {
   throw new Error(`redirect:${href}`);
 });
+vi.mock('@/app/admin/actions', () => ({ searchPlayersAction: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => router,
   usePathname: () => '/premios',
@@ -101,13 +102,13 @@ describe('Pules Premiadas: filtros', () => {
     renderPrizes({ de: '2026-10-01', ate: '2026-10-08', status: 'aguardando', promotor: PROMOTER.id, page: '3' });
     const filters = screen.getByRole('form', { name: 'Filtros' });
     expect(within(filters).getByRole('button', { name: 'Período' })).toHaveTextContent('01/10/2026 a 08/10/2026');
-    expect(within(filters).getByRole('combobox', { name: 'Promotor' })).toHaveTextContent('7 · Ana Promo');
+    expect(within(filters).getByRole('combobox', { name: 'Cobradores' })).toHaveTextContent('7 · Ana Promo');
     expect(within(filters).getByRole('combobox', { name: 'Status' })).toHaveTextContent('Aguardando apuração');
 
     await userEvent.click(within(filters).getByRole('combobox', { name: 'Status' }));
     await userEvent.click(screen.getByRole('option', { name: 'Pagos' }));
-    await userEvent.click(within(filters).getByRole('combobox', { name: 'Promotor' }));
-    await userEvent.click(screen.getByRole('option', { name: 'Todos os promotores' }));
+    await userEvent.click(within(filters).getByRole('combobox', { name: 'Cobradores' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Todos os cobradores' }));
     await userEvent.click(within(filters).getByRole('button', { name: 'Pesquisar' }));
     expect(router.push).toHaveBeenCalledWith('/premios?de=2026-10-01&ate=2026-10-08&status=pagos');
     expect(within(filters).getByRole('link', { name: 'Limpar' })).toHaveAttribute('href', '/premios');
@@ -242,12 +243,22 @@ describe('Pules Premiadas: tabela e resumo', () => {
     expect(review).toHaveTextContent('Pago R$ 100,00 · corrigido R$ 0,00 · −R$ 100,00');
   });
 
+  it('impressão: linha com período, promotor, status e quando foi gerado (só no papel)', () => {
+    const { container } = renderPrizes({ de: '2026-10-01', ate: '2026-10-08', status: 'pagos', promotor: PROMOTER.id });
+    const header = container.querySelector('[data-print-header]')!;
+    expect(header).toHaveClass('hidden', 'print:block');
+    expect(header).toHaveTextContent(
+      'Período: 01/10/2026 a 08/10/2026 · Promotor: 7 · Ana Promo · Status: Pagos · Gerado em 09/10/2026 12:00',
+    );
+  });
+
   it('Pesquisar filtra só as linhas da página (pule, apostador, loteria, número)', async () => {
     renderPrizes();
     const search = screen.getByRole('searchbox', { name: 'Pesquisar nesta página' });
     expect(search).toHaveAttribute('placeholder', expect.stringMatching(/pule, apostador, loteria ou número/));
     await userEvent.type(search, 'maria');
     expect(bodyRows()).toHaveLength(1);
+    expect(screen.getByText('1 de 2 desta página (filtro da pesquisa)')).toBeInTheDocument();
     expect(bodyRows()[0]).toHaveTextContent('#77');
     await userEvent.clear(search);
     await userEvent.type(search, 'ptrio09');

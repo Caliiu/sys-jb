@@ -32,8 +32,8 @@ export function NavGroup({ title, items }: NavGroupProps) {
   const { state, isMobile } = useSidebar();
   const pathname = usePathname();
   return (
-    <SidebarGroup role="group" aria-label={title}>
-      <SidebarGroupLabel>{title}</SidebarGroupLabel>
+    <SidebarGroup role={title ? 'group' : undefined} aria-label={title}>
+      {title && <SidebarGroupLabel>{title}</SidebarGroupLabel>}
       <SidebarMenu>
         {items.map((item) => {
           const key = `${item.title}-${item.url}`;

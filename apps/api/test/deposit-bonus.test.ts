@@ -6,7 +6,6 @@ import {
   type PublicDepositBonusOffers,
   type PublicDepositStatus,
   defaultQuotes,
-  drawDateOf,
   findLotteryModality,
   lotteryQuoteCents,
 } from '@sysjb/contracts';
@@ -24,6 +23,8 @@ import {
   startApp,
   tenantId,
   settleAll,
+  notSunday,
+  saleDayWhere,
 } from './helpers.js';
 
 let app: INestApplication;
@@ -55,7 +56,7 @@ async function federalToday(on: boolean) {
   await asTenant(migratorPool, auroraId, async (c) => {
     await c.query(`DELETE FROM draw_exceptions WHERE date = brasilia_today()`);
     await c.query(`UPDATE draws SET weekdays = $1::smallint[] WHERE result_lottery = 'fd'`, [
-      on ? [0, 1, 2, 3, 4, 5, 6] : [0, 3],
+      on ? [0, 1, 2, 3, 4, 5, 6] : [3],
     ]);
     if (!on) {
       await c.query(
@@ -302,7 +303,8 @@ describe('Concessão do bônus na recarga', () => {
 });
 
 describe('Uso do bônus nas apostas', () => {
-  const TOMORROW = drawDateOf(new Date().toISOString(), 1);
+  // Amanhã, ou depois de amanhã se amanhã for domingo (as PT RIO 09/11/21 não correm no domingo).
+  const TOMORROW = saleDayWhere(notSunday);
   const lotteryItem = (amountCents: number) => ({
     modality: 'milhar',
     placement: 'p1',

@@ -25,7 +25,7 @@ import type { PlaceBetInput } from './fazendinha.schemas.js';
 const TO_DB_MODE: Record<FazendinhaModeId, FazendinhaMode> = { grupo: 'GRUPO', dezena: 'DEZENA', centena: 'CENTENA' };
 const FROM_DB_MODE: Record<FazendinhaMode, FazendinhaModeId> = { GRUPO: 'grupo', DEZENA: 'dezena', CENTENA: 'centena' };
 
-/** SQLSTATEs próprios: fazendinha_debit (saldo + prêmios não cobrem o total) e o trigger de fechamento. */
+/** SQLSTATEs próprios: saldo insuficiente na Fazendinha e trigger de fechamento. */
 const INSUFFICIENT_FUNDS_SQLSTATE = 'SJ001';
 const DRAW_CLOSED_SQLSTATE = 'SJ002';
 

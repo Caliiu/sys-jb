@@ -23,6 +23,8 @@ import {
   tenantId,
   defaultQuoteTableId,
   defaultQuoteTablePath,
+  notSunday,
+  saleDayWhere,
 } from './helpers.js';
 
 let app: INestApplication;
@@ -40,13 +42,14 @@ beforeEach(resetUsers);
 
 type Tenant = 'aurora' | 'boreal';
 
-// Amanhã (Brasília): toda extração do catálogo está aberta, qualquer que seja a hora do teste.
-const TOMORROW = drawDateOf(new Date().toISOString(), 1);
+// Amanhã (Brasília), ou depois de amanhã se amanhã for domingo (as PT RIO 09/11 não correm no domingo): toda
+// extração usada aqui está aberta, qualquer que seja a hora do teste.
+const TOMORROW = saleDayWhere(notSunday);
 
 /** Cadastra, credita saldo (só a dona das tabelas consegue) e devolve um cliente HTTP logado. */
 async function player(
   tenant: Tenant = 'aurora',
-  funds: { balanceJb?: number; prizesJb?: number; bonusJb?: number } = {},
+  funds: { balanceGames?: number; balanceJb?: number; prizesJb?: number; bonusJb?: number } = {},
 ) {
   const person = await createUser(app, tenant);
   const login = await api(app, tenant).post('/v1/auth/login', {
@@ -68,19 +71,30 @@ async function player(
       ]),
     );
   }
+  if (funds.balanceGames) {
+    const operator = await loginOperator(app, tenant);
+    const credit = await operator.http.post(`/v1/admin/users/${person.id}/wallet/credits`, {
+      idempotencyKey: randomUUID(),
+      bucket: 'games',
+      amountCents: funds.balanceGames,
+      note: 'Crédito de teste Games',
+    });
+    expect(credit.status).toBe(201);
+  }
   return { person, http: api(app, tenant, KEYS[tenant], { 'X-Session-Token': token }) };
 }
 
 /** Soma das movimentações de um usuário, por bolsa. */
 const ledgerOf = (userId: string) =>
   asTenant(migratorPool, auroraId, async (c) => {
-    const { rows } = await c.query<{ b: string; p: string; bo: string }>(
+    const { rows } = await c.query<{ b: string; p: string; bo: string; games: string }>(
       `SELECT COALESCE(sum(balance_jb_delta), 0) AS b, COALESCE(sum(prizes_jb_delta), 0) AS p,
-              COALESCE(sum(bonus_jb_delta), 0) AS bo
+              COALESCE(sum(bonus_jb_delta), 0) AS bo, COALESCE(sum(balance_games_delta), 0) AS games
        FROM wallet_entries WHERE user_id = $1`,
       [userId],
     );
-    return { balanceJb: Number(rows[0]!.b), prizesJb: Number(rows[0]!.p), bonusJb: Number(rows[0]!.bo) };
+    return { balanceJb: Number(rows[0]!.b), prizesJb: Number(rows[0]!.p), bonusJb: Number(rows[0]!.bo),
+      balanceGames: Number(rows[0]!.games) };
   });
 
 const bet = (extra: Record<string, unknown> = {}) => {
@@ -105,7 +119,7 @@ const count = (sql: string) =>
 
 describe('POST /v1/fazendinha/bets', () => {
   it('grava o pule, debita a carteira e devolve o comprovante', async () => {
-    const { person, http } = await player('aurora', { balanceJb: 700 });
+    const { person, http } = await player('aurora', { balanceGames: 700 });
     const res = await http.post('/v1/fazendinha/bets', bet());
 
     expect(res.status).toBe(201);
@@ -126,28 +140,28 @@ describe('POST /v1/fazendinha/bets', () => {
       sellerId: person.displayId,
     });
     expect(body.bet.puleNumber).toBeGreaterThanOrEqual(100_000_000);
-    expect(body.wallet).toMatchObject({ balanceJb: 500, totalAvailableJb: 500 });
+    expect(body.wallet).toMatchObject({ balanceGames: 500, totalAvailableJb: 0 });
     expect(JSON.stringify(body)).not.toMatch(/tenantId|userId|idempotency/);
 
     const ledger = await asTenant(migratorPool, auroraId, (c) =>
       c.query(
-        'SELECT kind, balance_jb_delta, prizes_jb_delta FROM wallet_entries WHERE user_id = $1 AND kind = $$FAZENDINHA_BET$$',
+        'SELECT kind, balance_games_delta, prizes_games_delta FROM wallet_entries WHERE user_id = $1 AND kind = $$FAZENDINHA_BET$$',
         [person.id],
       ),
     );
-    expect(ledger.rows).toEqual([{ kind: 'FAZENDINHA_BET', balance_jb_delta: '-200', prizes_jb_delta: '0' }]);
+    expect(ledger.rows).toEqual([{ kind: 'FAZENDINHA_BET', balance_games_delta: '-200', prizes_games_delta: '0' }]);
   });
 
-  it('debita primeiro o bônus, depois o saldo e por último os prêmios', async () => {
-    const { http } = await player('aurora', { balanceJb: 100, prizesJb: 1000, bonusJb: 50 });
+  it('debita Games e preserva todas as bolsas de Loterias', async () => {
+    const { http } = await player('aurora', { balanceGames: 500, balanceJb: 100, prizesJb: 1000, bonusJb: 50 });
     const res = await http.post('/v1/fazendinha/bets', bet({ stakeCents: 300, numbers: [1] }));
     expect(res.status).toBe(201);
-    expect(res.body.wallet).toMatchObject({ bonusJb: 0, balanceJb: 0, prizesJb: 850 });
+    expect(res.body.wallet).toMatchObject({ balanceGames: 200, bonusJb: 50, balanceJb: 100, prizesJb: 1000 });
   });
 
   it('saldo insuficiente: 409 e nada é gravado', async () => {
-    // 100 de saldo + 50 de bônus não cobrem os 200 do pule.
-    const { http } = await player('aurora', { balanceJb: 100, bonusJb: 50 });
+    // Saldo suficiente em Loterias, mas sem fundos em Games.
+    const { http } = await player('aurora', { balanceJb: 1000, bonusJb: 50 });
     const res = await http.post('/v1/fazendinha/bets', bet());
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('INSUFFICIENT_FUNDS');
@@ -156,15 +170,15 @@ describe('POST /v1/fazendinha/bets', () => {
   });
 
   it('número já vendido: 409 com os números, sem débito; em outro valor, modalidade ou banca pode', async () => {
-    const first = await player('aurora', { balanceJb: 10_000 });
-    const second = await player('aurora', { balanceJb: 10_000 });
+    const first = await player('aurora', { balanceGames: 10_000, balanceJb: 10_000 });
+    const second = await player('aurora', { balanceGames: 10_000, balanceJb: 10_000 });
     expect((await first.http.post('/v1/fazendinha/bets', bet({ numbers: [4, 17] }))).status).toBe(201);
 
     const res = await second.http.post('/v1/fazendinha/bets', bet({ numbers: [3, 4, 17] }));
     expect(res.status).toBe(409);
     expect(res.body).toMatchObject({ code: 'NUMBERS_UNAVAILABLE', details: [{ field: 'numbers', message: '4,17' }] });
     const me = await second.http.get('/v1/me');
-    expect(me.body.wallet.balanceJb).toBe(10_000);
+    expect(me.body.wallet.balanceGames).toBe(10_000);
 
     expect((await second.http.post('/v1/fazendinha/bets', bet({ numbers: [4], stakeCents: 300 }))).status).toBe(201);
     expect((await second.http.post('/v1/fazendinha/bets', bet({ numbers: [4], mode: 'dezena' }))).status).toBe(201);
@@ -172,19 +186,19 @@ describe('POST /v1/fazendinha/bets', () => {
       (await second.http.post('/v1/fazendinha/bets', bet({ numbers: [4], lottery: 'LT PT RIO 11HS', hour: 11 })))
         .status,
     ).toBe(201);
-    const foreign = await player('boreal', { balanceJb: 10_000 });
+    const foreign = await player('boreal', { balanceGames: 10_000, balanceJb: 10_000 });
     expect((await foreign.http.post('/v1/fazendinha/bets', bet({ numbers: [4, 17] }))).status).toBe(201);
   });
 
   it('mesma chave repete o pule sem cobrar de novo; chave reutilizada em outra aposta é recusada', async () => {
-    const { http } = await player('aurora', { balanceJb: 1000 });
+    const { http } = await player('aurora', { balanceGames: 1000, balanceJb: 1000 });
     const payload = bet();
     const a = await http.post('/v1/fazendinha/bets', payload);
     const b = await http.post('/v1/fazendinha/bets', { ...payload, numbers: [4, 5] });
     expect(a.status).toBe(201);
     expect(b.status).toBe(201);
     expect(b.body.bet.puleNumber).toBe(a.body.bet.puleNumber);
-    expect(b.body.wallet.balanceJb).toBe(800);
+    expect(b.body.wallet.balanceGames).toBe(800);
 
     const other = await http.post('/v1/fazendinha/bets', { ...payload, numbers: [6] });
     expect(other.status).toBe(409);
@@ -192,7 +206,7 @@ describe('POST /v1/fazendinha/bets', () => {
   });
 
   it('reenvio de compra já feita devolve o pule mesmo se a cotação mudou depois', async () => {
-    const { http } = await player('aurora', { balanceJb: 1000 });
+    const { http } = await player('aurora', { balanceGames: 1000, balanceJb: 1000 });
     const payload = bet();
     const first = await http.post('/v1/fazendinha/bets', payload);
     expect(first.status).toBe(201);
@@ -208,7 +222,7 @@ describe('POST /v1/fazendinha/bets', () => {
   });
 
   it('cotação salva no meio da compra: a compra espera o salvamento e recusa com a cotação nova', async () => {
-    const { http } = await player('aurora', { balanceJb: 1000 });
+    const { http } = await player('aurora', { balanceGames: 1000, balanceJb: 1000 });
     const tableId = await defaultQuoteTableId(auroraId);
     const manager = await runtimePool.connect();
     try {
@@ -236,7 +250,7 @@ describe('POST /v1/fazendinha/bets', () => {
   });
 
   it('compras simultâneas do mesmo número: só uma leva', async () => {
-    const buyers = await Promise.all([1, 2, 3, 4].map(() => player('aurora', { balanceJb: 1000 })));
+    const buyers = await Promise.all([1, 2, 3, 4].map(() => player('aurora', { balanceGames: 1000, balanceJb: 1000 })));
     const results = await Promise.all(
       buyers.map(({ http }) => http.post('/v1/fazendinha/bets', bet({ numbers: [9] }))),
     );
@@ -245,7 +259,7 @@ describe('POST /v1/fazendinha/bets', () => {
   });
 
   it('compras simultâneas do mesmo jogador não gastam o mesmo saldo duas vezes', async () => {
-    const { http } = await player('aurora', { balanceJb: 500 });
+    const { http } = await player('aurora', { balanceGames: 500, balanceJb: 500 });
     // 5 compras de R$ 2,00 (chaves e números diferentes) com R$ 5,00: só 2 cabem no saldo.
     const results = await Promise.all(
       [1, 2, 3, 4, 5].map((n) => http.post('/v1/fazendinha/bets', bet({ numbers: [n, n + 10] }))),
@@ -254,12 +268,12 @@ describe('POST /v1/fazendinha/bets', () => {
     expect(statuses).toEqual([201, 201, 409, 409, 409]);
     expect(results.filter((r) => r.status === 409).every((r) => r.body.code === 'INSUFFICIENT_FUNDS')).toBe(true);
     const me = await http.get('/v1/me');
-    expect(me.body.wallet.balanceJb).toBe(100);
+    expect(me.body.wallet.balanceGames).toBe(100);
     expect(await count('SELECT count(*) AS n FROM fazendinha_bets')).toBe(2);
   });
 
   it('cliques simultâneos com a mesma chave: um pule e um débito', async () => {
-    const { http } = await player('aurora', { balanceJb: 1000 });
+    const { http } = await player('aurora', { balanceGames: 1000, balanceJb: 1000 });
     const payload = bet();
     const results = await Promise.all([1, 2, 3].map(() => http.post('/v1/fazendinha/bets', payload)));
     expect(results.every((r) => r.status === 201)).toBe(true);
@@ -268,7 +282,7 @@ describe('POST /v1/fazendinha/bets', () => {
   });
 
   it('valida catálogo, faixa dos palpites e janela de datas', async () => {
-    const { http } = await player('aurora', { balanceJb: 100_000 });
+    const { http } = await player('aurora', { balanceGames: 100_000, balanceJb: 100_000 });
     const cases: Array<[Record<string, unknown>, number, string]> = [
       [{ lottery: 'INEXISTENTE' }, 400, 'lottery'],
       [{ hour: 10 }, 400, 'lottery'],
@@ -290,8 +304,9 @@ describe('POST /v1/fazendinha/bets', () => {
 
     // Ontem e além da janela de 6 dias. (Hoje depende da hora em que o teste roda: coberto no teste de isDrawOpen.)
     const closed = [
-      { drawDate: drawDateOf(new Date().toISOString(), -1) },
-      { drawDate: drawDateOf(new Date().toISOString(), 7) },
+      // Extração diária: o dia da semana não pode recusar antes da janela.
+      { drawDate: drawDateOf(new Date().toISOString(), -1), lottery: 'LT PT RIO 14HS', hour: 14 },
+      { drawDate: drawDateOf(new Date().toISOString(), 7), lottery: 'LT PT RIO 14HS', hour: 14 },
     ];
     for (const patch of closed) {
       const res = await http.post('/v1/fazendinha/bets', bet(patch));
@@ -303,7 +318,7 @@ describe('POST /v1/fazendinha/bets', () => {
 
   it('exige sessão e credencial da banca', async () => {
     expect((await api(app, 'aurora').post('/v1/fazendinha/bets', bet())).status).toBe(401);
-    const { http } = await player('aurora', { balanceJb: 1000 });
+    const { http } = await player('aurora', { balanceGames: 1000, balanceJb: 1000 });
     const res = await api(app, 'aurora', 'x'.repeat(40))
       .post('/v1/fazendinha/bets', bet())
       .set('X-Session-Token', 'y'.repeat(43));
@@ -314,15 +329,15 @@ describe('POST /v1/fazendinha/bets', () => {
 
 describe('GET /v1/fazendinha/sold', () => {
   it('lista só os números vendidos na banca, agrupados, sem dados de quem comprou', async () => {
-    const a = await player('aurora', { balanceJb: 10_000 });
-    const b = await player('aurora', { balanceJb: 10_000 });
+    const a = await player('aurora', { balanceGames: 10_000, balanceJb: 10_000 });
+    const b = await player('aurora', { balanceGames: 10_000, balanceJb: 10_000 });
     await a.http.post('/v1/fazendinha/bets', bet({ numbers: [7, 2] }));
     await b.http.post('/v1/fazendinha/bets', bet({ numbers: [3] }));
     await b.http.post(
       '/v1/fazendinha/bets',
       bet({ mode: 'centena', numbers: [413], lottery: 'LT PT RIO 11HS', hour: 11 }),
     );
-    const foreign = await player('boreal', { balanceJb: 10_000 });
+    const foreign = await player('boreal', { balanceGames: 10_000, balanceJb: 10_000 });
     await foreign.http.post('/v1/fazendinha/bets', bet({ numbers: [20] }));
 
     const res = await a.http.get(`/v1/fazendinha/sold?drawDate=${TOMORROW}`);
@@ -332,7 +347,7 @@ describe('GET /v1/fazendinha/sold', () => {
       { lottery: 'LT PT RIO 11HS', hour: 11, mode: 'centena', stakeCents: 100, numbers: [413] },
     ]);
 
-    const other = await a.http.get(`/v1/fazendinha/sold?drawDate=${drawDateOf(new Date().toISOString(), 2)}`);
+    const other = await a.http.get(`/v1/fazendinha/sold?drawDate=${drawDateOf(new Date().toISOString(), 3)}`);
     expect(other.body).toEqual([]);
     expect((await a.http.get('/v1/fazendinha/sold?drawDate=ontem')).status).toBe(400);
     expect((await a.http.get('/v1/fazendinha/sold')).status).toBe(400);
@@ -341,7 +356,7 @@ describe('GET /v1/fazendinha/sold', () => {
 
 describe('travas do banco (role de runtime)', () => {
   it('não altera saldo, não grava movimentação e não cria pule sem débito', async () => {
-    const { person } = await player('aurora', { balanceJb: 1000 });
+    const { person } = await player('aurora', { balanceGames: 1000, balanceJb: 1000 });
     await expect(
       asTenant(runtimePool, auroraId, (c) =>
         c.query('UPDATE wallets SET balance_jb = 1 WHERE user_id = $1', [person.id]),
@@ -377,7 +392,7 @@ describe('travas do banco (role de runtime)', () => {
   });
 
   it('não debita duas vezes o mesmo pule, nem cobra total diferente dos números, nem mexe em pule fechado', async () => {
-    const { person, http } = await player('aurora', { balanceJb: 1000 });
+    const { person, http } = await player('aurora', { balanceGames: 1000, balanceJb: 1000 });
     const res = await http.post('/v1/fazendinha/bets', bet());
     const { rows } = await asTenant(migratorPool, auroraId, (c) =>
       c.query<{ id: string }>('SELECT id FROM fazendinha_bets WHERE user_id = $1', [person.id]),
@@ -423,7 +438,7 @@ describe('travas do banco (role de runtime)', () => {
     ).rejects.toMatchObject({ code: '23514' });
 
     const me = await http.get('/v1/me');
-    expect(me.body.wallet.balanceJb).toBe(800);
+    expect(me.body.wallet.balanceGames).toBe(800);
   });
 
   it('sem contexto de banca, a função não debita nada', async () => {
@@ -433,7 +448,7 @@ describe('travas do banco (role de runtime)', () => {
   });
 
   it('recusa pule fora do cadastro, fechado ou além da janela, mesmo sem passar pela API', async () => {
-    const { person } = await player('aurora', { balanceJb: 1000 });
+    const { person } = await player('aurora', { balanceGames: 1000, balanceJb: 1000 });
     const insertBet = (drawDate: string, lottery: string, hour: number) =>
       asTenant(runtimePool, auroraId, (c) =>
         c.query(
@@ -444,7 +459,7 @@ describe('travas do banco (role de runtime)', () => {
         ),
       );
     const now = new Date().toISOString();
-    const tomorrow = drawDateOf(now, 1);
+    const tomorrow = TOMORROW;
     // Ontem; 7 dias à frente; sorteio inexistente; hora diferente da do cadastro.
     await expect(insertBet(drawDateOf(now, -1), 'LT PT RIO 21HS', 21)).rejects.toMatchObject({ code: 'SJ002' });
     await expect(insertBet(drawDateOf(now, 7), 'LT PT RIO 09HS', 9)).rejects.toMatchObject({ code: 'SJ002' });
@@ -460,11 +475,11 @@ describe('travas do banco (role de runtime)', () => {
 
 describe('carteira conciliada com as movimentações', () => {
   it('saldo sempre igual à soma das movimentações, depois de crédito e compras', async () => {
-    const { person, http } = await player('aurora', { balanceJb: 300, prizesJb: 1000, bonusJb: 100 });
-    await http.post('/v1/fazendinha/bets', bet({ stakeCents: 500, numbers: [1] }));
+    const { person, http } = await player('aurora', { balanceGames: 500, balanceJb: 300, prizesJb: 1000, bonusJb: 100 });
+    expect((await http.post('/v1/fazendinha/bets', bet({ stakeCents: 500, numbers: [1] }))).status).toBe(201);
     const me = await http.get('/v1/me');
-    expect(me.body.wallet).toMatchObject({ balanceJb: 0, prizesJb: 900, bonusJb: 0 });
-    expect(await ledgerOf(person.id)).toEqual({ balanceJb: 0, prizesJb: 900, bonusJb: 0 });
+    expect(me.body.wallet).toMatchObject({ balanceGames: 0, balanceJb: 300, prizesJb: 1000, bonusJb: 100 });
+    expect(await ledgerOf(person.id)).toEqual({ balanceGames: 0, balanceJb: 300, prizesJb: 1000, bonusJb: 100 });
   });
 
   it('mudar saldo sem registrar movimentação é recusado, até para a dona das tabelas', async () => {
@@ -499,7 +514,7 @@ describe('carteira conciliada com as movimentações', () => {
     await expect(adjust(runtimePool, 100, 'tentativa pela API')).rejects.toMatchObject({ code: '42501' });
 
     await adjust(migratorPool, -250, 'estorno de teste');
-    expect(await ledgerOf(person.id)).toEqual({ balanceJb: 750, prizesJb: 0, bonusJb: 0 });
+    expect(await ledgerOf(person.id)).toEqual({ balanceJb: 750, prizesJb: 0, bonusJb: 0, balanceGames: 0 });
     const { rows } = await asTenant(migratorPool, auroraId, (c) =>
       c.query('SELECT kind, note FROM wallet_entries WHERE user_id = $1 ORDER BY created_at', [person.id]),
     );

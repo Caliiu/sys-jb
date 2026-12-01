@@ -1,4 +1,4 @@
-import { WITHDRAWALS_PATH } from '@sysjb/contracts';
+import { CAIXA_RESULTS_VIEW_PATH, WITHDRAWALS_PATH } from '@sysjb/contracts';
 
 /** Rotas do app do cliente (fonte única para links, menu lateral e navegação inferior). */
 export const ROUTES = {
@@ -11,6 +11,7 @@ export const ROUTES = {
   casino: '/cassino',
   results: '/resultados',
   lotteryResults: '/resultados/loterias',
+  caixaResults: CAIXA_RESULTS_VIEW_PATH,
   reports: '/relatorios',
   quotes: '/relatorios/cotacoes',
   balanceReport: '/relatorios/saldo',

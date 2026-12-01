@@ -11,6 +11,7 @@ import {
   type WithdrawalResult,
   type WithdrawalSettings,
   type WithdrawalStatus,
+  type AuditChange,
   WITHDRAWALS_PATH,
   publicWithdrawalStatus,
 } from '@sysjb/contracts';
@@ -24,7 +25,8 @@ import { DatabaseService, type TenantTx } from '../database/database.service.js'
 import { PushService } from '../push/push.service.js';
 import type { ResolvedTenant } from '../tenancy/tenant.types.js';
 import { toPublicWallet } from '../users/user.mapper.js';
-import { publicDomain } from './deposits.service.js';
+import { publicDomain, searchWhere } from './deposits.service.js';
+
 import { GatewayError } from './gateway-adapter.js';
 import { PaymentGatewaysService } from './payment-gateways.service.js';
 import type { CreateWithdrawalInput, ListWithdrawalsQuery, WithdrawalSettingsInput } from './withdrawals.schemas.js';
@@ -45,7 +47,19 @@ const DEFAULT_SETTINGS: WithdrawalSettings = {
   maxCents: 500000,
   dailyCount: 3,
   autoLimitCents: 20000,
+  feeFixedCents: 0,
+  feePercentBps: 0,
 };
+
+const SETTINGS_FIELDS = [
+  'enabled',
+  'minCents',
+  'maxCents',
+  'dailyCount',
+  'autoLimitCents',
+  'feeFixedCents',
+  'feePercentBps',
+] as const satisfies ReadonlyArray<keyof WithdrawalSettings>;
 
 const withdrawalNotFound = () => new AppError(404, 'NOT_FOUND', 'Saque não encontrado.');
 
@@ -256,7 +270,15 @@ export class WithdrawalsService implements OnApplicationBootstrap, OnModuleDestr
         // Prêmios retidos (unidade): os das loterias ficam fora do sacável (o banco confere de novo no pedido).
         withdrawableCents: Number(wallet.user.retainPrizes ? wallet.prizesGames : wallet.prizesJb + wallet.prizesGames),
         retainedPrizesCents: wallet.user.retainPrizes ? Number(wallet.prizesJb) : 0,
-        limits: { ...settings, usedToday },
+        // A taxa do gateway é custo da banca: nunca vai para o jogador.
+        limits: {
+          enabled: settings.enabled,
+          minCents: settings.minCents,
+          maxCents: settings.maxCents,
+          dailyCount: settings.dailyCount,
+          autoLimitCents: settings.autoLimitCents,
+          usedToday,
+        },
       };
     });
   }
@@ -276,6 +298,7 @@ export class WithdrawalsService implements OnApplicationBootstrap, OnModuleDestr
       });
     } catch (error) {
       if (hasSqlState(error, 'SJ023')) throw await this.prizesRetained(tenant.id, session.userId);
+
       translate(error);
     }
     const { withdrawal } = created.result;
@@ -364,6 +387,7 @@ export class WithdrawalsService implements OnApplicationBootstrap, OnModuleDestr
     try {
       ({ providerTransactionId } = await active.adapter.createPayout(active.credentials, {
         withdrawalId,
+        // O cliente recebe o valor pedido inteiro; a taxa do gateway é custo da banca (só registrada no saque).
         amountCents: Number(row.amountCents),
         keyType: row.keyType as WithdrawalKeyType,
         keyValue: row.keyValue,
@@ -547,7 +571,13 @@ export class WithdrawalsService implements OnApplicationBootstrap, OnModuleDestr
       createdAt: { gte: start, lt: end },
       ...(query.userId ? { userId: query.userId } : {}),
       ...(query.status ? { status: query.status } : {}),
-      ...(query.promoterId ? { user: { referredByUserId: query.promoterId } } : {}),
+      ...(query.promoterId || query.region !== undefined ? {
+        user: {
+          ...(query.promoterId ? { referredByUserId: query.promoterId } : {}),
+          ...(query.region !== undefined ? { region: query.region === 'none' ? null : query.region } : {}),
+        },
+      } : {}),
+      ...(query.search ? { AND: [searchWhere(query.search)] } : {}),
     };
     return this.db.withTenant(tenant.id, async (tx) => {
       const [rows, total, paid] = await Promise.all([
@@ -559,7 +589,10 @@ export class WithdrawalsService implements OnApplicationBootstrap, OnModuleDestr
           select: ADMIN_SELECT,
         }),
         tx.pixWithdrawal.count({ where }),
-        tx.pixWithdrawal.aggregate({ where: { ...where, status: 'PAID' }, _sum: { amountCents: true } }),
+        tx.pixWithdrawal.aggregate({
+          where: { ...where, status: 'PAID' },
+          _sum: { amountCents: true, feeCents: true },
+        }),
       ]);
       const now = Date.now();
       return {
@@ -568,6 +601,8 @@ export class WithdrawalsService implements OnApplicationBootstrap, OnModuleDestr
         page: query.page,
         pageSize: query.pageSize,
         paidTotalCents: Number(paid._sum.amountCents ?? 0n),
+        paidFeesCents: Number(paid._sum.feeCents ?? 0n),
+        paidCostCents: Number((paid._sum.amountCents ?? 0n) + (paid._sum.feeCents ?? 0n)),
       };
     });
   }
@@ -629,7 +664,11 @@ export class WithdrawalsService implements OnApplicationBootstrap, OnModuleDestr
       translate(error);
     }
     if (paid)
-      this.notify(tenant.id, item.user.id, 'paid', { id: item.id, amountCents: item.amountCents, status: 'PAID' });
+      this.notify(tenant.id, item.user.id, 'paid', {
+        id: item.id,
+        amountCents: item.amountCents,
+        status: 'PAID',
+      });
     return item;
   }
 
@@ -644,17 +683,30 @@ export class WithdrawalsService implements OnApplicationBootstrap, OnModuleDestr
   ): Promise<WithdrawalSettings> {
     try {
       return await this.db.withTenant(tenant.id, async (tx) => {
+        const before = await this.readSettings(tx, tenant.id);
+        // Taxa omitida (tela que ainda não tem os campos): mantém a atual.
+        const next: WithdrawalSettings = {
+          ...input,
+          feeFixedCents: input.feeFixedCents ?? before.feeFixedCents,
+          feePercentBps: input.feePercentBps ?? before.feePercentBps,
+        };
+
         await tx.$executeRaw`
-          SELECT "withdrawal_settings_save"(${actor.id}::uuid, ${input.enabled}, ${input.minCents}::int,
-                                            ${input.maxCents}::int, ${input.dailyCount}::int,
-                                            ${input.autoLimitCents}::int)`;
+          SELECT "withdrawal_settings_save"(${actor.id}::uuid, ${next.enabled}, ${next.minCents}::int,
+                                            ${next.maxCents}::int, ${next.dailyCount}::int,
+                                            ${next.autoLimitCents}::int, ${next.feeFixedCents}::int,
+                                            ${next.feePercentBps}::int)`;
+        // Auditoria: cada campo alterado com o valor antes e depois (limites da banca, nunca dado pessoal).
+        const changes: AuditChange[] = SETTINGS_FIELDS.filter((field) => before[field] !== next[field]).map(
+          (field) => ({ field, from: before[field], to: next[field] }),
+        );
         await recordAudit(tx, {
           tenantId: tenant.id,
           operatorId: actor.id,
           action: 'withdrawal.settings',
           targetType: 'tenant',
           targetId: tenant.id,
-          details: { fields: ['enabled', 'minCents', 'maxCents', 'dailyCount', 'autoLimitCents'] },
+          details: { fields: changes.map((change) => change.field), changes },
         });
         return this.readSettings(tx, tenant.id);
       });
@@ -672,6 +724,8 @@ export class WithdrawalsService implements OnApplicationBootstrap, OnModuleDestr
         withdrawalMaxCents: true,
         withdrawalDailyCount: true,
         withdrawalAutoLimitCents: true,
+        withdrawalFeeFixedCents: true,
+        withdrawalFeePercentBps: true,
       },
     });
     if (!row) return DEFAULT_SETTINGS;
@@ -681,6 +735,8 @@ export class WithdrawalsService implements OnApplicationBootstrap, OnModuleDestr
       maxCents: row.withdrawalMaxCents,
       dailyCount: row.withdrawalDailyCount,
       autoLimitCents: row.withdrawalAutoLimitCents,
+      feeFixedCents: row.withdrawalFeeFixedCents,
+      feePercentBps: row.withdrawalFeePercentBps,
     };
   }
 
@@ -697,6 +753,7 @@ const ADMIN_SELECT = {
   updatedAt: true,
   paidAt: true,
   amountCents: true,
+  feeCents: true,
   fromPrizesJbCents: true,
   fromPrizesGamesCents: true,
   keyType: true,
@@ -722,6 +779,7 @@ interface AdminWithdrawalRow {
   updatedAt: Date;
   paidAt: Date | null;
   amountCents: bigint;
+  feeCents: bigint;
   fromPrizesJbCents: bigint;
   fromPrizesGamesCents: bigint;
   keyType: string;
@@ -749,6 +807,9 @@ function toAdminWithdrawal(row: AdminWithdrawalRow, showBeneficiary: boolean, no
     paidAt: row.paidAt?.toISOString() ?? null,
     user: { id: row.user.id, displayId: row.user.displayId, name: row.user.name },
     amountCents: Number(row.amountCents),
+    feeCents: Number(row.feeCents),
+    costCents: Number(row.amountCents + row.feeCents),
+
     fromPrizesJbCents: Number(row.fromPrizesJbCents),
     fromPrizesGamesCents: Number(row.fromPrizesGamesCents),
     keyType: row.keyType as WithdrawalKeyType,

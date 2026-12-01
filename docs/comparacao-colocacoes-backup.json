@@ -1,0 +1,2049 @@
+{
+  "tradicional": {
+    "iguais": 94,
+    "apenasOrdem": 0,
+    "opcoesDiferentes": 52,
+    "semRegra": 1,
+    "modalidades": [
+      {
+        "modalidade": "milhar_invertida_10",
+        "codigo": "MINV10",
+        "idBackup": 65,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1",
+          "p1_5",
+          "p1_e_1_5",
+          "p2",
+          "p3",
+          "p4",
+          "p5",
+          "p6",
+          "p7",
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_6",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p2_6",
+          "p3_4",
+          "p3_5",
+          "p3_6",
+          "p4_5",
+          "p4_6",
+          "p5_6",
+          "p1_7",
+          "p2_7",
+          "p3_7",
+          "p4_7",
+          "p5_7",
+          "p6_7"
+        ],
+        "sysjb": [
+          "p1",
+          "p1_5",
+          "p1_e_1_5",
+          "p2",
+          "p3",
+          "p4",
+          "p5",
+          "p6",
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_6",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p2_6",
+          "p3_4",
+          "p3_5",
+          "p3_6",
+          "p4_5",
+          "p4_6",
+          "p5_6"
+        ]
+      },
+      {
+        "modalidade": "terno_dez_esq_4",
+        "codigo": "TDE4",
+        "idBackup": 143,
+        "status": "semRegra",
+        "backup": [],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp",
+        "codigo": "DG",
+        "idBackup": 9,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_3",
+        "codigo": "DG3",
+        "idBackup": 27,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_4",
+        "codigo": "DG4",
+        "idBackup": 28,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_5",
+        "codigo": "DG5",
+        "idBackup": 29,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_6",
+        "codigo": "DG6",
+        "idBackup": 174,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_7",
+        "codigo": "DG7",
+        "idBackup": 175,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_8",
+        "codigo": "DG8",
+        "idBackup": 176,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_9",
+        "codigo": "DG9",
+        "idBackup": 177,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_10",
+        "codigo": "DG10",
+        "idBackup": 178,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_esq",
+        "codigo": "DGE",
+        "idBackup": 116,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_esq_3",
+        "codigo": "DGE3",
+        "idBackup": 117,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_esq_4",
+        "codigo": "DGE4",
+        "idBackup": 118,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_esq_5",
+        "codigo": "DGE5",
+        "idBackup": 119,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_esq_6",
+        "codigo": "DGE6",
+        "idBackup": 120,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_esq_7",
+        "codigo": "DGE7",
+        "idBackup": 121,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_esq_8",
+        "codigo": "DGE8",
+        "idBackup": 122,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_esq_9",
+        "codigo": "DGE9",
+        "idBackup": 123,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_esq_10",
+        "codigo": "DGE10",
+        "idBackup": 124,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_meio",
+        "codigo": "DGM",
+        "idBackup": 125,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_meio_3",
+        "codigo": "DGM3",
+        "idBackup": 134,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_meio_4",
+        "codigo": "DGM4",
+        "idBackup": 135,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_meio_5",
+        "codigo": "DGM5",
+        "idBackup": 136,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_meio_6",
+        "codigo": "DGM6",
+        "idBackup": 137,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_meio_7",
+        "codigo": "DGM7",
+        "idBackup": 138,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_meio_8",
+        "codigo": "DGM8",
+        "idBackup": 139,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_meio_9",
+        "codigo": "DGM9",
+        "idBackup": 140,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_meio_10",
+        "codigo": "DGM10",
+        "idBackup": 141,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp",
+        "codigo": "TG",
+        "idBackup": 10,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_4",
+        "codigo": "TG4",
+        "idBackup": 34,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_5",
+        "codigo": "TG5",
+        "idBackup": 35,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_6",
+        "codigo": "TG6",
+        "idBackup": 36,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_7",
+        "codigo": "TG7",
+        "idBackup": 179,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_8",
+        "codigo": "TG8",
+        "idBackup": 180,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_9",
+        "codigo": "TG9",
+        "idBackup": 181,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_10",
+        "codigo": "TG10",
+        "idBackup": 182,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_esq",
+        "codigo": "TGE",
+        "idBackup": 158,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_esq_4",
+        "codigo": "TGE4",
+        "idBackup": 159,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_esq_5",
+        "codigo": "TGE5",
+        "idBackup": 160,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_esq_6",
+        "codigo": "TGE6",
+        "idBackup": 161,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_esq_7",
+        "codigo": "TGE7",
+        "idBackup": 162,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_esq_8",
+        "codigo": "TGE8",
+        "idBackup": 163,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_esq_9",
+        "codigo": "TGE9",
+        "idBackup": 164,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_esq_10",
+        "codigo": "TGE10",
+        "idBackup": 165,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_meio",
+        "codigo": "TGM",
+        "idBackup": 166,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_meio_4",
+        "codigo": "TGM4",
+        "idBackup": 167,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_meio_5",
+        "codigo": "TGM5",
+        "idBackup": 168,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_meio_6",
+        "codigo": "TGM6",
+        "idBackup": 169,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_meio_7",
+        "codigo": "TGM7",
+        "idBackup": 170,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_meio_8",
+        "codigo": "TGM8",
+        "idBackup": 171,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_meio_9",
+        "codigo": "TGM9",
+        "idBackup": 172,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_meio_10",
+        "codigo": "TGM10",
+        "idBackup": 173,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_4",
+          "p1_5",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      }
+    ]
+  },
+  "tradicional_10": {
+    "iguais": 95,
+    "apenasOrdem": 0,
+    "opcoesDiferentes": 51,
+    "semRegra": 1,
+    "modalidades": [
+      {
+        "modalidade": "terno_dez_esq_4",
+        "codigo": "TDE4",
+        "idBackup": 143,
+        "status": "semRegra",
+        "backup": [],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp",
+        "codigo": "DG",
+        "idBackup": 9,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_3",
+        "codigo": "DG3",
+        "idBackup": 27,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_4",
+        "codigo": "DG4",
+        "idBackup": 28,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_5",
+        "codigo": "DG5",
+        "idBackup": 29,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_6",
+        "codigo": "DG6",
+        "idBackup": 174,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_7",
+        "codigo": "DG7",
+        "idBackup": 175,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_8",
+        "codigo": "DG8",
+        "idBackup": 176,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_9",
+        "codigo": "DG9",
+        "idBackup": 177,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_10",
+        "codigo": "DG10",
+        "idBackup": 178,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_esq",
+        "codigo": "DGE",
+        "idBackup": 116,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_esq_3",
+        "codigo": "DGE3",
+        "idBackup": 117,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_esq_4",
+        "codigo": "DGE4",
+        "idBackup": 118,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_esq_5",
+        "codigo": "DGE5",
+        "idBackup": 119,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_esq_6",
+        "codigo": "DGE6",
+        "idBackup": 120,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_esq_7",
+        "codigo": "DGE7",
+        "idBackup": 121,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_esq_8",
+        "codigo": "DGE8",
+        "idBackup": 122,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_esq_9",
+        "codigo": "DGE9",
+        "idBackup": 123,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_esq_10",
+        "codigo": "DGE10",
+        "idBackup": 124,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_meio",
+        "codigo": "DGM",
+        "idBackup": 125,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_meio_3",
+        "codigo": "DGM3",
+        "idBackup": 134,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_meio_4",
+        "codigo": "DGM4",
+        "idBackup": 135,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_meio_5",
+        "codigo": "DGM5",
+        "idBackup": 136,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_meio_6",
+        "codigo": "DGM6",
+        "idBackup": 137,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_meio_7",
+        "codigo": "DGM7",
+        "idBackup": 138,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_meio_8",
+        "codigo": "DGM8",
+        "idBackup": 139,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_meio_9",
+        "codigo": "DGM9",
+        "idBackup": 140,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "duque_gp_meio_10",
+        "codigo": "DGM10",
+        "idBackup": 141,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_2",
+          "p1_5",
+          "p1_3",
+          "p1_4",
+          "p2_3",
+          "p2_4",
+          "p2_5",
+          "p3_4",
+          "p3_5",
+          "p4_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp",
+        "codigo": "TG",
+        "idBackup": 10,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_4",
+        "codigo": "TG4",
+        "idBackup": 34,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_5",
+        "codigo": "TG5",
+        "idBackup": 35,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_6",
+        "codigo": "TG6",
+        "idBackup": 36,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_7",
+        "codigo": "TG7",
+        "idBackup": 179,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_8",
+        "codigo": "TG8",
+        "idBackup": 180,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_9",
+        "codigo": "TG9",
+        "idBackup": 181,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_10",
+        "codigo": "TG10",
+        "idBackup": 182,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_esq",
+        "codigo": "TGE",
+        "idBackup": 158,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_esq_4",
+        "codigo": "TGE4",
+        "idBackup": 159,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_esq_5",
+        "codigo": "TGE5",
+        "idBackup": 160,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_esq_6",
+        "codigo": "TGE6",
+        "idBackup": 161,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_esq_7",
+        "codigo": "TGE7",
+        "idBackup": 162,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_esq_8",
+        "codigo": "TGE8",
+        "idBackup": 163,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_esq_9",
+        "codigo": "TGE9",
+        "idBackup": 164,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_esq_10",
+        "codigo": "TGE10",
+        "idBackup": 165,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_meio",
+        "codigo": "TGM",
+        "idBackup": 166,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_meio_4",
+        "codigo": "TGM4",
+        "idBackup": 167,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_meio_5",
+        "codigo": "TGM5",
+        "idBackup": 168,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_meio_6",
+        "codigo": "TGM6",
+        "idBackup": 169,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_meio_7",
+        "codigo": "TGM7",
+        "idBackup": 170,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_meio_8",
+        "codigo": "TGM8",
+        "idBackup": 171,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_meio_9",
+        "codigo": "TGM9",
+        "idBackup": 172,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      },
+      {
+        "modalidade": "terno_gp_meio_10",
+        "codigo": "TGM10",
+        "idBackup": 173,
+        "status": "opcoesDiferentes",
+        "backup": [
+          "p1_3",
+          "p1_5",
+          "p1_4",
+          "p2_4",
+          "p2_5",
+          "p3_5"
+        ],
+        "sysjb": [
+          "p1_5"
+        ]
+      }
+    ]
+  }
+}

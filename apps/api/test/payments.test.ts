@@ -7,9 +7,11 @@ import type {
   AdminPaymentSettings,
   LoginResponse,
   PaymentGatewayTestResult,
+  PlaceLotteryTicketsResponse,
   PublicDeposit,
   PublicDepositStatus,
 } from '@sysjb/contracts';
+import { defaultQuotes, findLotteryModality, lotteryQuoteCents } from '@sysjb/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { credentialsHint, openCredentials, sealCredentials } from '../src/payments/credentials-box.js';
 import { DepositsService, publicDomain } from '../src/payments/deposits.service.js';
@@ -25,6 +27,7 @@ import {
   migratorPool,
   resetUsers,
   runtimePool,
+  saleDayWhere,
   startApp,
   tenantId,
 } from './helpers.js';
@@ -455,6 +458,63 @@ describe('Recarga Pix', () => {
     expect(entries).toEqual([{ kind: 'DEPOSIT', balance_jb_delta: '2550' }]);
   });
 
+  it('recarga Pix pela diferença libera a compra com Valendo e debita o total do pule', async () => {
+    await configured();
+    const who = await player();
+    const tenant = await tenantId('aurora');
+    const startingBalance = 150;
+    await asTenant(migratorPool, tenant, (client) =>
+      client.query("SELECT wallet_manual_adjust($1, $2, 0, 0, 'saldo inicial de teste')", [who.id, startingBalance]),
+    );
+    const firstItem = {
+      modality: 'unidade',
+      placement: 'p1',
+      guesses: ['8'],
+      amountCents: 200,
+      split: 'total',
+      quoteCents: lotteryQuoteCents(findLotteryModality('unidade')!, defaultQuotes()),
+    };
+    const valendo = { ...firstItem, amountCents: 300, parentPosition: 1 };
+    const total = firstItem.amountCents + valendo.amountCents;
+    const payload = {
+      idempotencyKey: randomUUID(),
+      drawDate: saleDayWhere((weekday) => weekday !== 0),
+      draws: [{ name: 'LT PT RIO 14HS', hour: 14 }],
+      items: [firstItem, valendo],
+    };
+    const ticketPath = '/v1/lotteries/tickets';
+    const rejected = await who.http.post(ticketPath, payload);
+    expect(rejected.body.code).toBe('INSUFFICIENT_FUNDS');
+    expect(await walletOf('aurora', who.id)).toEqual({ jb: startingBalance, games: 0 });
+    expect(await owner('aurora', 'SELECT id FROM lottery_tickets WHERE user_id = $1', [who.id])).toHaveLength(0);
+
+    const shortfall = total - startingBalance;
+    const created = await deposit(who, shortfall);
+    expect(created).toMatchObject({ amountCents: shortfall, destination: 'LOTTERIES', status: 'PENDING' });
+    const charge = fake.charges.get(created.id)!;
+    expect(charge.amount).toBe(3.5);
+    charge.state = 'COMPLETO';
+    await notify(created, who.document);
+    const paid = await poll(who, created.id);
+    expect(paid.deposit.status).toBe('PAID');
+    expect(paid.wallet?.balanceJb).toBe(total);
+
+    const purchase = await who.http.post(ticketPath, payload);
+    expect(purchase.status, JSON.stringify(purchase.body)).toBe(201);
+    const { tickets } = purchase.body as PlaceLotteryTicketsResponse;
+    expect(tickets).toHaveLength(1);
+    expect(tickets[0]!.items).toMatchObject([
+      { modality: 'unidade', placement: 'p1', guesses: ['8'], amountCents: 200 },
+      { modality: 'unidade', placement: 'p1', guesses: ['8'], amountCents: 300, parentPosition: 1 },
+    ]);
+    expect(tickets[0]!.totalCents).toBe(total);
+    expect(await walletOf('aurora', who.id)).toEqual({ jb: 0, games: 0 });
+    expect(await owner('aurora',
+      "SELECT balance_jb_delta::int AS amount FROM wallet_entries WHERE user_id = $1 AND kind = 'LOTTERY_BET'",
+      [who.id],
+    )).toEqual([{ amount: -total }]);
+  });
+
   it('destino Games credita o saldo de games', async () => {
     await configured();
     const who = await player();
@@ -742,6 +802,7 @@ describe('Carteira > Depósitos (painel)', () => {
     const manager = await configured();
     const a = await player();
     const b = await player();
+    expect((await manager.http.patch(`/v1/admin/users/${a.id}/settings`, { region: 'Rolândia' })).status).toBe(200);
     const paid = await deposit(a, 2000);
     await deposit(a, 3000);
     await deposit(b, 4000, 'GAMES');
@@ -757,7 +818,16 @@ describe('Carteira > Depósitos (painel)', () => {
     expect(list.paidTotalCents).toBe(2000);
     expect(list.items.map((i) => i.amountCents)).toEqual([4000, 3000, 2000]);
     expect(list.items[0]).toMatchObject({ gateway: 'MISTICPAY', destination: 'GAMES', status: 'PENDING' });
-    expect(list.items[0]!.user).toEqual({ id: b.id, displayId: b.displayId, name: b.name });
+    // CPF do jogador: o mesmo dado da lista de usuários (users.read), para todo perfil.
+    expect(list.items[0]!.user).toEqual({ id: b.id, displayId: b.displayId, name: b.name, document: b.document });
+    // TxID do gateway (para conferir lá), o mesmo gravado no depósito.
+    const [stored] = await owner<{ provider_transaction_id: string }>(
+      'aurora',
+      'SELECT provider_transaction_id FROM pix_deposits WHERE id = $1',
+      [paid.id],
+    );
+    expect(stored!.provider_transaction_id).toBeTruthy();
+    expect(list.items[2]!.providerTransactionId).toBe(stored!.provider_transaction_id);
     expect(list.items[0]).toMatchObject({ payer: null, payerMatches: null, reviewReason: null });
     expect(list.items[2]).toMatchObject({
       status: 'PAID',
@@ -768,6 +838,25 @@ describe('Carteira > Depósitos (painel)', () => {
     const onlyA = (await manager.http.get(`/v1/admin/deposits?from=${today}&to=${today}&userId=${a.id}&status=PAID`))
       .body as AdminDepositList;
     expect(onlyA.items.map((i) => i.id)).toEqual([paid.id]);
+    const byRegion = await manager.http.get(`/v1/admin/deposits?from=${today}&to=${today}&region=Rol%C3%A2ndia`);
+    expect(byRegion.status).toBe(200);
+    expect(byRegion.body).toMatchObject({ total: 2, paidTotalCents: 2000 });
+
+    // Busca: TxID (exato ou começo), nome do jogador (parte, sem maiúsculas) ou ID do jogador.
+    const search = async (term: string) =>
+      (
+        (await manager.http.get(`/v1/admin/deposits?from=${today}&to=${today}&search=${encodeURIComponent(term)}`))
+          .body as AdminDepositList
+      ).items.map((i) => i.id);
+    const txid = stored!.provider_transaction_id;
+    expect(await search(txid)).toEqual([paid.id]);
+    expect(await search(txid.slice(0, Math.max(1, txid.length - 1)))).toContain(paid.id);
+    expect(await search(String(b.displayId))).toContain(list.items[0]!.id);
+    const byName = await search(a.name.toLowerCase());
+    expect(byName).toContain(paid.id);
+    expect(byName).not.toContain(list.items[0]!.id);
+    expect(await search('nada-com-isso')).toEqual([]);
+    expect(await search('   ')).toHaveLength(3);
 
     // Outra banca não vê.
     const boreal = await loginOperator(app, 'boreal');
@@ -778,10 +867,12 @@ describe('Carteira > Depósitos (painel)', () => {
     const support = await loginOperator(app, 'aurora', { role: 'SUPPORT' });
     const supportView = await support.http.get(`/v1/admin/deposits?from=${today}&to=${today}`);
     expect(supportView.status).toBe(200);
-    // Suporte (sem payments.read) não recebe nome nem CPF de quem pagou; só se foi o titular.
+    // Suporte (sem payments.read) não recebe nome nem CPF de quem pagou; só se foi o titular. O CPF do próprio
+    // jogador vem (users.read, como na lista de usuários).
     const paidForSupport = (supportView.body as AdminDepositList).items.find((i) => i.id === paid.id)!;
-    expect(paidForSupport).toMatchObject({ payer: null, payerMatches: true });
-    expect(JSON.stringify(supportView.body)).not.toContain(a.document);
+    expect(paidForSupport).toMatchObject({ payer: null, payerMatches: true, user: { document: a.document } });
+    expect(JSON.stringify(supportView.body)).not.toContain('Pagador Sintético');
+
     // Financeiro (payments.read) recebe.
     const finance = await loginOperator(app, 'aurora', { role: 'FINANCE' });
     const financeView = (await finance.http.get(`/v1/admin/deposits?from=${today}&to=${today}`))

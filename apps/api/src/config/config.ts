@@ -5,6 +5,7 @@ import { type HoroscopeConfig, loadHoroscopeConfig } from '../horoscope/horoscop
 import { type OverdueConfig, loadOverdueConfig } from '../overdue/overdue.config.js';
 import { type PrizesConfig, loadPrizesConfig } from '../prizes/prizes.config.js';
 import { type CasinoConfig, loadCasinoConfig } from '../casino/casino.config.js';
+import { type CaixaConfig, loadCaixaConfig } from '../caixa-results/caixa.config.js';
 import { type PushConfig, loadPushConfig } from '../push/push.config.js';
 import { type PaymentsConfig, loadPaymentsConfig } from '../payments/payments.config.js';
 import { parseResultsWebhookToken } from '../results/results.config.js';
@@ -47,6 +48,8 @@ export interface AppConfig {
   casino: CasinoConfig | null;
   /** Pagamentos (PAYMENTS_SECRET_KEY, MISTICPAY_API_URL); null = desligados (recarga indisponível, painel avisa). */
   payments: PaymentsConfig | null;
+  /** Quininha, Seninha e Super15 (CAIXA_*): horário do sorteio, fechamento da venda e busca dos resultados. */
+  caixa: CaixaConfig;
 }
 
 export const MIN_SERVICE_KEY_LENGTH = 32;
@@ -145,6 +148,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     prizes: loadPrizesConfig(env),
     casino: loadCasinoConfig(env),
     payments: loadPaymentsConfig(env),
+    caixa: loadCaixaConfig(env),
     maintenancePurgeMs: 24 * 60 * 60 * 1000,
   };
 }

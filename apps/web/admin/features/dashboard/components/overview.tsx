@@ -1,39 +1,37 @@
 'use client';
 
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { formatBrl } from '@/lib/currency';
+import type { DashboardProps } from '..';
 
-// Valores de exemplo fixos (o template sorteava: no Next, servidor e navegador desenhariam gráficos diferentes).
-const data = [
-  { name: 'Jan', total: 4200 },
-  { name: 'Fev', total: 3100 },
-  { name: 'Mar', total: 5600 },
-  { name: 'Abr', total: 2800 },
-  { name: 'Mai', total: 4900 },
-  { name: 'Jun', total: 3700 },
-  { name: 'Jul', total: 5200 },
-  { name: 'Ago', total: 4400 },
-  { name: 'Set', total: 3900 },
-  { name: 'Out', total: 5800 },
-  { name: 'Nov', total: 4600 },
-  { name: 'Dez', total: 5100 },
-];
+export function Overview({ rows }: { rows: DashboardProps['monthlySales'] }) {
+  if (!rows.some(({ salesCents }) => salesCents !== null)) {
+    return <p className="px-4 text-sm text-muted-foreground">Histórico de vendas indisponível.</p>;
+  }
+  if (rows.every(({ salesCents }) => salesCents === 0)) {
+    return <p className="px-4 text-sm text-muted-foreground">Nenhuma venda no período.</p>;
+  }
 
-export function Overview() {
   return (
-    <ResponsiveContainer width="100%" height={350}>
-      <BarChart data={data}>
-        <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-        <YAxis
-          direction="ltr"
-          stroke="#888888"
-          fontSize={12}
-          tickLine={false}
-          axisLine={false}
-          width={64}
-          tickFormatter={(value: number) => `R$ ${value.toLocaleString('pt-BR')}`}
-        />
-        <Bar dataKey="total" fill="currentColor" radius={[4, 4, 0, 0]} className="fill-primary" />
-      </BarChart>
-    </ResponsiveContainer>
+    <>
+      {rows.some(({ salesCents }) => salesCents === null) && (
+        <p className="px-4 pb-2 text-sm text-muted-foreground">Há meses com dados indisponíveis.</p>
+      )}
+      <ResponsiveContainer width="100%" height={350}>
+        <BarChart data={rows}>
+          <XAxis dataKey="month" stroke="currentColor" fontSize={12} tickLine={false} axisLine={false} />
+          <YAxis
+            stroke="currentColor"
+            fontSize={12}
+            tickLine={false}
+            axisLine={false}
+            width={85}
+            tickFormatter={(value: number) => formatBrl(value)}
+          />
+          <Tooltip formatter={(value) => typeof value === 'number' ? [formatBrl(value), 'Vendas'] : ['Indisponível', 'Vendas']} />
+          <Bar dataKey="salesCents" radius={[4, 4, 0, 0]} className="fill-primary" />
+        </BarChart>
+      </ResponsiveContainer>
+    </>
   );
 }

@@ -2,17 +2,21 @@
 
 import {
   LOTTERY_GAME_TYPES,
-  type LotteryGame,
   type LotteryModality,
+  type LotteryGame,
   type LotteryPlacement,
+  type LotteryTicketGame,
   type PublicQuotes,
   LOTTERY_MODALITIES,
-  isLotteryGame,
+  isLotteryTicketGame,
   lotteryQuoteCents,
 } from '@sysjb/contracts';
-import { ChevronRight, Clover, Repeat2, Search } from 'lucide-react';
+import { ChevronRight, Clover, Repeat2, Search, Star, X } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { type LotteryDay, quoteBadge } from '@/lib/lotteries';
+import { useLocalStorageItem } from '@/hooks/useLocalStorageItem';
+import { CENTENA_3X, type LotteryDay, centena3xQuote, isCentena3x, quoteBadge } from '@/lib/lotteries';
+import { filterLotteryModalities } from '@/lib/quote-codes';
+import { useTenant } from '../tenant/TenantProvider';
 import { LOTTERY_STEP_COUNT } from './LotteryBar';
 import LotteryToolsNav from './LotteryToolsNav';
 
@@ -57,13 +61,16 @@ export function SummaryCard({
   );
 }
 
-function ListButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+function ListButton({
+  onClick, children, leading,
+}: { onClick: () => void; children: ReactNode; leading?: ReactNode }) {
   return (
-    <li>
+    <li className={leading ? `${cardClass} flex items-center` : undefined}>
+      {leading}
       <button
         type="button"
         onClick={onClick}
-        className={`${cardClass} w-full flex items-center gap-3 px-3 py-3.5 text-left active:scale-[0.99] transition-transform`}
+        className={`${leading ? 'min-w-0 flex-1 pr-3' : `${cardClass} w-full px-3`} flex items-center gap-3 py-3.5 text-left active:scale-[0.99] transition-transform`}
       >
         {children}
         <ChevronRight className="w-4 h-4 text-gray-300 shrink-0" aria-hidden />
@@ -72,8 +79,8 @@ function ListButton({ onClick, children }: { onClick: () => void; children: Reac
   );
 }
 
-/** Busca fixa acima do cartão de resumo. */
-function SearchBox({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+/** Busca fixa acima do cartão de resumo (também na calculadora de prêmio). */
+export function SearchBox({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
     <label className={`${cardClass} flex items-center gap-2 h-12 px-3 border border-gray-200`}>
       <Search className="w-4 h-4 text-gray-400" aria-hidden />
@@ -89,13 +96,16 @@ function SearchBox({ label, value, onChange }: { label: string; value: string; o
   );
 }
 
-/** Etapa 1: tipo de jogo (Tradicional 1/7 e 1/10; os outros avisam "em breve") e "Repetir pule". */
+/**
+ * Etapa 1: tipo de jogo (Tradicional 1/7 e 1/10, Quininha, Seninha e Super15; os outros avisam "em breve") e "Repetir
+ * pule".
+ */
 export function TypeStep({
   onPick,
   onRepeat,
   onComingSoon,
 }: {
-  onPick: (game: LotteryGame) => void;
+  onPick: (game: LotteryTicketGame) => void;
   onRepeat: () => void;
   onComingSoon: (label: string) => void;
 }) {
@@ -108,7 +118,9 @@ export function TypeStep({
             <li key={type.id}>
               <button
                 type="button"
-                onClick={() => (type.available && isLotteryGame(type.id) ? onPick(type.id) : onComingSoon(type.label))}
+                onClick={() =>
+                  type.available && isLotteryTicketGame(type.id) ? onPick(type.id) : onComingSoon(type.label)
+                }
                 className={`${cardClass} w-full overflow-hidden text-center active:scale-[0.98] transition-transform`}
               >
                 <span className={`block ${color.header} px-2 py-1.5`}>
@@ -146,7 +158,17 @@ export function TypeStep({
 }
 
 /** Etapa 2: data (hoje e os próximos 6 dias), em cartões grandes; a etiqueta marca os dias com Federal. */
-export function DateStep({ days, onPick }: { days: LotteryDay[]; onPick: (day: LotteryDay) => void }) {
+export function DateStep({
+  days,
+  onPick,
+  selected,
+  unavailable,
+}: {
+  days: LotteryDay[];
+  onPick: (day: LotteryDay) => void;
+  selected?: string[];
+  unavailable?: ReadonlySet<string>;
+}) {
   return (
     <main className="px-3 py-3 pb-28">
       <ul aria-label="Datas" className="grid grid-cols-2 gap-3">
@@ -155,8 +177,10 @@ export function DateStep({ days, onPick }: { days: LotteryDay[]; onPick: (day: L
             <button
               type="button"
               onClick={() => onPick(day)}
+              aria-pressed={selected?.includes(day.date)}
+              disabled={unavailable?.has(day.date)}
               aria-label={`${day.title}, ${day.label}${day.hasFederal ? ', com Federal' : ''}`}
-              className="relative w-full overflow-hidden rounded-xl bg-white text-center shadow-card active:scale-[0.98] transition-transform"
+              className="relative w-full overflow-hidden rounded-xl bg-white text-center shadow-card active:scale-[0.98] transition-transform aria-pressed:ring-2 aria-pressed:ring-brand-primary aria-pressed:ring-offset-2 disabled:opacity-40"
             >
               <span className="block bg-brand-primary py-2 text-[16px] font-bold text-white">{day.title}</span>
               <span className="block py-6 text-[56px] font-extrabold leading-none text-brand-primary tabular-nums">
@@ -177,25 +201,85 @@ export function DateStep({ days, onPick }: { days: LotteryDay[]; onPick: (day: L
 
 /** Etapa 3: modalidade (as desligadas na cotação da banca não aparecem). */
 export function ModalityStep({
+  game,
   quotes,
   onPick,
   footer,
+  only,
 }: {
+  game: LotteryGame;
   quotes: PublicQuotes;
   onPick: (modality: LotteryModality) => void;
   footer: ReactNode;
+  only?: readonly string[];
 }) {
   const [query, setQuery] = useState('');
-  const q = query.trim().toUpperCase();
-  const available = LOTTERY_MODALITIES.filter((m) => lotteryQuoteCents(m, quotes) > 0 && (!q || m.label.includes(q)));
+  const tenant = useTenant();
+  const favoritesItem = useLocalStorageItem(`sysjb:lotteries:favorite-modalities:${tenant.slug}:${game}`);
+  const hintItem = useLocalStorageItem('sysjb:lotteries:favorite-modalities-hint-dismissed');
+  const [hintDismissed, setHintDismissed] = useState(false);
+  let favorites: string[] = [];
+  try {
+    const saved: unknown = JSON.parse(favoritesItem.raw ?? '[]');
+    if (Array.isArray(saved)) favorites = saved.filter((id): id is string => typeof id === 'string');
+  } catch {
+    // Um valor antigo ou inválido equivale a uma lista vazia.
+  }
+  const dismissHint = () => {
+    setHintDismissed(true);
+    hintItem.write('1');
+  };
+  const catalog = only
+    ? LOTTERY_MODALITIES
+    : [...LOTTERY_MODALITIES.slice(0, 2), CENTENA_3X, ...LOTTERY_MODALITIES.slice(2)];
+  const available = filterLotteryModalities(
+    catalog.filter(
+      (m) =>
+        (!only || only.includes(m.id)) && (isCentena3x(m) ? centena3xQuote(quotes) : lotteryQuoteCents(m, quotes)) > 0,
+    ),
+    query,
+  ).sort((a, b) => Number(favorites.includes(b.id)) - Number(favorites.includes(a.id)));
   return (
     <>
       <main className="px-3 py-3 pb-44">
+        {available.length > 1 && !hintDismissed && !hintItem.raw && (
+          <div className="mb-3 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-2 text-xs text-gray-600">
+            <Star className="h-5 w-5 shrink-0 fill-brand-primary text-brand-primary" aria-hidden />
+            <p className="flex-1">Toque na estrela para favoritar e deixar a modalidade no topo.</p>
+            <button
+              type="button"
+              aria-label="Fechar dica de favoritos"
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white"
+              onClick={dismissHint}
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+        )}
         <ul aria-label="Modalidades" className="space-y-2">
           {available.map((m) => (
-            <ListButton key={m.id} onClick={() => onPick(m)}>
+            <ListButton
+              key={m.id}
+              onClick={() => onPick(m)}
+              leading={
+                <button
+                  type="button"
+                  aria-label={favorites.includes(m.id) ? `Desfavoritar ${m.label}` : `Favoritar ${m.label}`}
+                  aria-pressed={favorites.includes(m.id)}
+                  className="grid h-11 w-10 shrink-0 place-items-center text-gray-300 aria-pressed:text-brand-gold"
+                  onClick={() => {
+                    favoritesItem.write(JSON.stringify(
+                      favorites.includes(m.id) ? favorites.filter((id) => id !== m.id) : [...favorites, m.id],
+                    ));
+                    if (!hintDismissed && !hintItem.raw) dismissHint();
+                  }}
+                >
+                  <Star className={`h-5 w-5 ${favorites.includes(m.id) ? 'fill-current' : ''}`} aria-hidden />
+                </button>
+              }
+            >
               <span className="flex-1 text-[14px] font-bold text-gray-900">{m.label}</span>
-              {m.kind !== 'inverted' && m.kind !== 'milhar_centena' && (
+              {!isCentena3x(m) && m.kind !== 'inverted' && m.kind !== 'milhar_centena' && (
                 <span className="rounded-full bg-green-50 px-2 py-0.5 text-[12px] font-semibold text-green-600 tabular-nums">
                   {quoteBadge(lotteryQuoteCents(m, quotes))}
                 </span>
@@ -208,7 +292,7 @@ export function ModalityStep({
         </ul>
       </main>
       <div className="fixed bottom-0 left-0 right-0 z-20 mx-auto max-w-[480px] space-y-2 bg-gradient-to-t from-[#F4F6F6] via-[#F4F6F6] px-3 pt-4 pb-3">
-        <SearchBox label="Buscar modalidade" value={query} onChange={setQuery} />
+        <SearchBox label="Buscar modalidade ou código" value={query} onChange={setQuery} />
         {footer}
       </div>
     </>

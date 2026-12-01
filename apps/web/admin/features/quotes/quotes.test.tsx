@@ -2,8 +2,16 @@ import { type AdminQuoteTable, type AdminQuoteTableSummary, defaultQuotes } from
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { filterQuoteRows, quoteRows, quoteValuesDiff, remapQuoteFieldErrors } from '@/lib/admin/quotes';
+import {
+  filterQuoteRows,
+  groupQuoteRows,
+  MILHAR_CENTENA_HINT,
+  quoteRows,
+  quoteValuesDiff,
+  remapQuoteFieldErrors,
+} from '@/lib/admin/quotes';
 import type { QuoteTableState } from './index';
+import paymentTable from '@/test/fixtures/payment-table.json';
 
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), prefetch: vi.fn() };
 vi.mock('next/navigation', () => ({
@@ -87,6 +95,11 @@ const rowOf = (code: string) =>
     .getAllByRole('row')
     .find((row) => within(row).queryAllByRole('cell')[0]?.textContent === code)!;
 
+/** Abre as famílias da tabela de valores (a tabela abre recolhida). */
+async function openFamilies(...names: RegExp[]) {
+  for (const name of names) await userEvent.click(within(valuesTable()).getByRole('button', { name }));
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   gate.session.operator.permissions = [];
@@ -95,29 +108,145 @@ beforeEach(() => {
 describe('Cotações: linhas da tabela (helpers)', () => {
   const rows = quoteRows(defaultQuotes());
 
+  it('confere códigos, descrições e valores das 214 linhas da planilha original, sem depender da ordem', () => {
+    const sorted = (entries: Array<{ code: string; description: string; prizeCents: number }>) =>
+      entries.map(({ code, description, prizeCents }) => ({ code, description, prizeCents }))
+        .sort((a, b) => a.code.localeCompare(b.code));
+    expect(paymentTable).toHaveLength(214);
+    expect(rows).toHaveLength(214);
+    expect(sorted(rows)).toEqual(sorted(paymentTable));
+  });
+
+  /** Base seguida dos códigos de mais números ("DD", 3, 10 -> DD, DD3 … DD10). */
+  const sized = (code: string, from: number, to: number) => [
+    code,
+    ...Array.from({ length: to - from + 1 }, (_, i) => `${code}${from + i}`),
+  ];
+
   it('Tradicional na ordem da API, depois a Fazendinha por modalidade e valor, com código e descrição', () => {
-    expect(rows.slice(0, 5).map((r) => [r.code, r.description])).toEqual([
-      ['U', 'UNIDADE'],
-      ['G', 'GRUPO'],
-      ['D', 'DEZENA'],
+    expect(rows.slice(0, 3).map((r) => [r.code, r.description])).toEqual([
       ['C', 'CENTENA'],
-      ['M', 'MILHAR'],
+      ['CINV', 'CENTENA INV'],
+      ['CINV4', 'CENTENA INV 4D'],
     ]);
+    // Códigos da tabela de pagamentos oficial (planilha da banca), na ordem dela; mais números em ordem crescente.
+    expect(rows.filter((r) => r.game === 'tradicional').map((r) => r.code)).toEqual([
+      'C',
+      ...sized('CINV', 4, 8),
+      'CE',
+      ...sized('CINVE', 4, 8),
+      'M',
+      'MC',
+      ...sized('MINV', 5, 10),
+      'U',
+      'D',
+      'DE',
+      'DM',
+      ...sized('DD', 3, 10),
+      ...sized('DDE', 3, 10),
+      ...sized('DDM', 3, 10),
+      'TDS',
+      'TDSE',
+      'TDSM',
+      ...sized('TD', 4, 10),
+      ...sized('TDE', 4, 10),
+      ...sized('TDM', 4, 10),
+      'G',
+      'GE',
+      'GM',
+      ...sized('DG', 3, 10),
+      ...sized('DGE', 3, 10),
+      ...sized('DGM', 3, 10),
+      ...sized('TG', 4, 10),
+      ...sized('TGE', 4, 10),
+      ...sized('TGM', 4, 10),
+      'QAG',
+      'QAGE',
+      'QAGM',
+      'QIG',
+      'QIGE',
+      'QIGM',
+      'SG',
+      'SGE',
+      'SGM',
+      'PP',
+      'PV',
+      'PVV',
+      'MBRINDE',
+    ]);
+    // Cada código novo com a descrição e o valor da planilha.
+    expect(rows.find((r) => r.code === 'DDE10')).toMatchObject({
+      description: 'DUQUE DEZ ESQ 10D',
+      prizeCents: 30_000,
+      key: 'tradicional:duque_dez_esq_10',
+    });
+    expect(rows.find((r) => r.code === 'QIGM')).toMatchObject({ description: 'QUINA GP 8/5 MEIO', prizeCents: 60_000 });
+    expect(rows.find((r) => r.code === 'MINV10')).toMatchObject({ description: 'MILHAR INV 10D', prizeCents: 800_000 });
+    expect(rows.find((r) => r.code === 'TDSM')).toMatchObject({
+      description: 'TERNO DEZ SECO MEIO',
+      prizeCents: 1_000_000,
+    });
+    // Derivadas com cotação própria (descrição e valor da planilha); MILHAR E CT vem desligada.
+    expect(rows.find((r) => r.code === 'CINV')).toMatchObject({
+      description: 'CENTENA INV',
+      prizeCents: 80_000,
+      key: 'tradicional:centena_invertida',
+    });
+    expect(rows.find((r) => r.code === 'MC')).toMatchObject({ description: 'MILHAR E CT', prizeCents: 0 });
+    expect(rows.find((r) => r.code === 'MBRINDE')).toMatchObject({
+      description: 'MILHAR BRINDE!',
+      prizeCents: 100_000,
+      key: 'tradicional:milhar_brinde',
+    });
     const firstFaz = rows.find((r) => r.game === 'fazendinha')!;
     expect(firstFaz).toMatchObject({
-      code: 'GP-1',
-      description: 'FAZENDINHA GRUPO R$ 1,00',
+      code: 'FZG1',
+      description: 'FAZENDINHA GP-1',
       key: 'fazendinha:grupo:100',
     });
     expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
   });
 
+  it('famílias da tela: cada base com as derivadas, na ordem da tabela; MILHAR E CT explica que só liga/desliga', () => {
+    const families = groupQuoteRows(rows);
+    expect(families.map((f) => [f.title, f.rows.length])).toEqual([
+      ['Centena', 14],
+      ['Milhar', 9],
+      ['Unidade', 1],
+      ['Dezena', 3],
+      ['Duque de dezena', 27],
+      ['Terno de dezena', 27],
+      ['Grupo', 3],
+      ['Duque de grupo', 27],
+      ['Terno de grupo', 24],
+      ['Quadra, quina e sena de grupo', 9],
+      ['Palpitão e passe', 3],
+      ['Milhar Brinde', 1],
+      ['Fazendinha grupo', 11],
+      ['Fazendinha dezena', 11],
+      ['Fazendinha centena', 11],
+      ['Quininha (concurso da Quina)', 14],
+      ['Seninha (concurso da Mega-Sena)', 12],
+      ['Super15 (concurso da Lotofácil)', 7],
+    ]);
+    expect(rows.find((r) => r.code === 'SEN13')).toMatchObject({
+      key: 'caixa:SEN13',
+      game: 'caixa',
+      description: 'SENINHA 13D',
+      prizeCents: 1_000_000,
+    });
+    expect(rows.find((r) => r.code === 'MC')?.hint).toBe(MILHAR_CENTENA_HINT);
+    expect(MILHAR_CENTENA_HINT).toMatch(/não entra no prêmio/);
+    expect(rows.filter((r) => r.hint)).toHaveLength(1);
+  });
+
   it('filtro por código ou descrição, sem acento nem maiúsculas', () => {
     expect(filterQuoteRows(rows, ' centena ').map((r) => r.code)).toEqual(
-      expect.arrayContaining(['C', 'CT-1', 'CT-100']),
+      expect.arrayContaining(['C', 'FZC1', 'FZC100']),
     );
-    expect(filterQuoteRows(rows, 'palpitão').map((r) => r.code)).toEqual(['PLP']);
-    expect(filterQuoteRows(rows, 'gp-100').map((r) => r.code)).toEqual(['GP-100']);
+    expect(filterQuoteRows(rows, 'palpitão').map((r) => r.code)).toEqual(['PP']);
+    expect(filterQuoteRows(rows, 'fzg100').map((r) => r.code)).toEqual(['FZG100']);
+    expect(filterQuoteRows(rows, 'brinde').map((r) => r.code)).toEqual(['MBRINDE']);
     expect(filterQuoteRows(rows, '')).toBe(rows);
   });
 
@@ -126,13 +255,16 @@ describe('Cotações: linhas da tabela (helpers)', () => {
       'tradicional:centena': 90_000,
       'tradicional:milhar': 800_000,
       'fazendinha:dezena:300': 0,
+      'caixa:QUI12': 900_000,
+      'caixa:SUP23': 300,
     });
     expect(diff).toEqual({
       ok: true,
-      count: 2,
+      count: 3,
       changes: {
         traditional: [{ modality: 'centena', prizeCents: 90_000 }],
         fazendinha: [{ mode: 'dezena', stakeCents: 300, prizeCents: 0 }],
+        caixa: [{ code: 'QUI12', prizeCents: 900_000 }],
       },
     });
     expect(quoteValuesDiff(rows, { 'tradicional:grupo': 100_000_001 })).toMatchObject({
@@ -149,9 +281,10 @@ describe('Cotações: linhas da tabela (helpers)', () => {
   });
 });
 
-describe('Cotações: tela', () => {
+describe('Cotações: tela', { timeout: 20_000 }, () => {
   it('seletor com a padrão marcada; valores com código, descrição e valor em reais à direita', async () => {
     renderQuotes({ canManage: false });
+    await openFamilies(/^Centena · /, /^Fazendinha centena · /, /^Milhar Brinde · /);
     const picker = screen.getByRole('combobox', { name: 'Tabela de pagamento' });
     expect(picker).toHaveTextContent('Tabela VIP');
     expect(screen.getByText('800/1/8000')).toBeInTheDocument();
@@ -165,8 +298,12 @@ describe('Cotações: tela', () => {
     expect(centena[1]).toHaveTextContent('CENTENA');
     expect(centena[2]).toHaveTextContent('800,00');
     expect(centena[2]).toHaveClass('text-right', 'tabular-nums');
-    // CT-100 vem desligado no padrão.
-    expect(within(rowOf('CT-100')).getByText('Desligada')).toBeInTheDocument();
+    // FZC100 (Fazendinha CT-100) vem desligado no padrão.
+    expect(within(rowOf('FZC100')).getByText('Desligada')).toBeInTheDocument();
+    // Milhar Brinde: cotação própria, R$ 1.000,00 no padrão.
+    const brinde = within(rowOf('MBRINDE')).getAllByRole('cell');
+    expect(brinde[1]).toHaveTextContent('MILHAR BRINDE');
+    expect(brinde[2]).toHaveTextContent('1.000,00');
 
     await userEvent.click(picker);
     const options = screen.getAllByRole('option');
@@ -184,10 +321,63 @@ describe('Cotações: tela', () => {
         .getAllByRole('cell')
         .filter((c) => c.textContent === 'M'),
     ).toHaveLength(1);
-    expect(screen.queryByText('FAZENDINHA GRUPO R$ 1,00')).not.toBeInTheDocument();
+    expect(screen.queryByText('FAZENDINHA GP-1')).not.toBeInTheDocument();
     await userEvent.clear(filter);
     await userEvent.type(filter, 'xyz');
     expect(screen.getByText('Nenhuma modalidade encontrada para esse filtro.')).toBeInTheDocument();
+  });
+
+  it('famílias recolhíveis: abre recolhida, abre uma família, expande todas; o filtro abre as que têm resultado', async () => {
+    renderQuotes({ canManage: false });
+    const familyButton = (name: RegExp) => within(valuesTable()).getByRole('button', { name });
+    // Recolhida: só os cabeçalhos das famílias, com a quantidade de códigos.
+    expect(rowOf('C')).toBeUndefined();
+    expect(familyButton(/^Duque de dezena · 27 códigos$/)).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(familyButton(/^Duque de dezena/));
+    expect(familyButton(/^Duque de dezena/)).toHaveAttribute('aria-expanded', 'true');
+    expect(within(rowOf('DDM10')).getAllByRole('cell')[1]).toHaveTextContent('DUQUE DEZ MEIO 10D');
+    expect(rowOf('C')).toBeUndefined();
+    await userEvent.click(familyButton(/^Duque de dezena/));
+    expect(rowOf('DDM10')).toBeUndefined();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Expandir todas' }));
+    expect(rowOf('C')).toBeDefined();
+    expect(rowOf('FZC100')).toBeDefined();
+    // MILHAR E CT: a dica explica que o valor só liga/desliga.
+    // Dica na linha de baixo, na largura toda da tabela.
+    expect(rowOf('MC').nextElementSibling).toHaveTextContent(MILHAR_CENTENA_HINT);
+    expect(within(rowOf('MC').nextElementSibling as HTMLElement).getByRole('cell')).toHaveAttribute('colspan', '3');
+    await userEvent.click(screen.getByRole('button', { name: 'Recolher todas' }));
+    expect(rowOf('C')).toBeUndefined();
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Filtrar por código ou descrição' }), 'tgm1');
+    expect(within(rowOf('TGM10')).getAllByRole('cell')[1]).toHaveTextContent('TERNO GP MEIO 10D');
+    expect(familyButton(/^Terno de grupo · 1 código$/)).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Expandir todas|Recolher todas/ })).not.toBeInTheDocument();
+  });
+
+  it('edição: a família mostra quantos valores mudaram; erro em família recolhida abre a família', async () => {
+    renderQuotes();
+    await userEvent.click(screen.getByRole('button', { name: /Editar valores/ }));
+    const family = () => within(valuesTable()).getByRole('button', { name: /^Milhar · / });
+    await userEvent.click(family());
+    const mc = within(rowOf('MC')).getByRole('textbox', { name: 'Valor do pagamento MC (MILHAR E CT)' });
+    expect(mc).toHaveAccessibleDescription(MILHAR_CENTENA_HINT);
+    await userEvent.type(mc, '1');
+    expect(family()).toHaveTextContent('1 alterado');
+    await userEvent.click(family());
+    expect(rowOf('MC')).toBeUndefined();
+
+    actions.saveQuoteValuesAction.mockResolvedValue({
+      ok: false,
+      code: 'VALIDATION_ERROR',
+      message: 'Corrija os campos destacados.',
+      fieldErrors: { 'tradicional:milhar_centena': 'Valor inválido.' },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar valores' }));
+    await waitFor(() => expect(within(rowOf('MC')).getByRole('alert')).toHaveTextContent('Valor inválido.'));
+    expect(family()).toHaveAttribute('aria-expanded', 'true');
+    expect(family()).toHaveTextContent('Com erro');
   });
 
   it('só quotes.read: somente consulta (sem criar, renomear, excluir nem editar valores)', () => {
@@ -207,6 +397,8 @@ describe('Cotações: tela', () => {
     });
     actions.saveQuoteValuesAction.mockResolvedValue({ ok: true, data: saved });
     renderQuotes();
+    // Só as famílias editadas (abrir todas deixa ~180 campos na tela).
+    await openFamilies(/^Centena · /, /^Fazendinha grupo · /, /^Milhar Brinde · /);
     await userEvent.click(screen.getByRole('button', { name: /Editar valores/ }));
     expect(screen.getByRole('combobox', { name: 'Tabela de pagamento' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Salvar valores' })).toBeDisabled();
@@ -215,17 +407,26 @@ describe('Cotações: tela', () => {
     await userEvent.clear(centena);
     await userEvent.type(centena, '90000');
     expect(centena).toHaveValue('900,00');
-    const gp1 = within(rowOf('GP-1')).getByRole('textbox');
+    const gp1 = within(rowOf('FZG1')).getByRole('textbox');
     await userEvent.clear(gp1);
     expect(gp1).toHaveValue('0,00');
-    expect(screen.getByText('2 valores alterados.')).toBeInTheDocument();
+    const brinde = within(rowOf('MBRINDE')).getByRole('textbox', {
+      name: 'Valor do pagamento MBRINDE (MILHAR BRINDE!)',
+    });
+    await userEvent.clear(brinde);
+    await userEvent.type(brinde, '150000');
+    expect(screen.getByText('3 valores alterados.')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Salvar valores' }));
     expect(actions.saveQuoteValuesAction).toHaveBeenCalledExactlyOnceWith(VIP_ID, {
-      traditional: [{ modality: 'centena', prizeCents: 90_000 }],
+      traditional: [
+        { modality: 'centena', prizeCents: 90_000 },
+        { modality: 'milhar_brinde', prizeCents: 150_000 },
+      ],
       fazendinha: [{ mode: 'grupo', stakeCents: 100, prizeCents: 0 }],
+      caixa: [],
     });
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('2 valores salvos.'));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('3 valores salvos.'));
     expect(router.refresh).toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Salvar valores' })).not.toBeInTheDocument();
     expect(within(rowOf('C')).getAllByRole('cell')[2]).toHaveTextContent('900,00');
@@ -240,6 +441,7 @@ describe('Cotações: tela', () => {
       fieldErrors: { 'tradicional:grupo': 'O prêmio máximo é R$ 1.000.000,00.' },
     });
     renderQuotes();
+    await openFamilies(/^Grupo · /);
     await userEvent.click(screen.getByRole('button', { name: /Editar valores/ }));
     const grupo = within(rowOf('G')).getByRole('textbox');
     await userEvent.type(grupo, '5');
@@ -258,6 +460,7 @@ describe('Cotações: tela', () => {
   it('sessão encerrada ao salvar leva ao login', async () => {
     actions.saveQuoteValuesAction.mockResolvedValue({ ok: false, code: 'SESSION_INVALID', message: 'x' });
     renderQuotes();
+    await openFamilies(/^Unidade · /);
     await userEvent.click(screen.getByRole('button', { name: /Editar valores/ }));
     await userEvent.type(within(rowOf('U')).getByRole('textbox'), '1');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar valores' }));

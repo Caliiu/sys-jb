@@ -35,6 +35,7 @@ export function PrizesTable({ items, pdfHref, status }: PrizesTableProps) {
         onSearchChange={setSearch}
         placeholder="Pesquisar pule, apostador, loteria ou número..."
         pdfHref={pdfHref}
+        counts={{ shown: rows.length, onPage: items.length }}
       />
       <ReportTable
         label="Pules premiadas"

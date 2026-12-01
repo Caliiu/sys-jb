@@ -136,6 +136,7 @@ const lottery: Extract<PuleDetail, { game: 'lotteries' }> = {
   ticket: {
     puleNumber: 562361031,
     game: 'tradicional',
+    contest: null,
     drawDate: '2026-09-29',
     lottery: 'LT PT RIO 14HS',
     hour: 14,
