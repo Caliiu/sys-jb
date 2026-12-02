@@ -248,6 +248,9 @@ export class LotteriesService {
       if (hasSqlState(error, DAILY_LIMIT_SQLSTATE)) throw await dailyLimitExceeded(this.db, tenant.id, session.userId);
       // O banco confere o fechamento de novo (a extração pode fechar entre a validação e o INSERT).
       if (hasSqlState(error, 'SJ002')) throw drawClosed();
+      if (hasSqlState(error, 'SJ028')) {
+        throw new AppError(403, 'FORBIDDEN', 'Uma das extrações foi desabilitada para esta unidade.');
+      }
       if (isUniqueViolation(error) && JSON.stringify(error.meta ?? {}).includes('purchase_key')) {
         const raced = await this.findByKey(tenant.id, session.userId, input.idempotencyKey);
         if (raced.length > 0) return this.replay(tenant.id, raced, input);

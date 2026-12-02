@@ -59,7 +59,7 @@ function CloseButton() {
     <button
       type="button"
       onClick={close}
-      className="mt-4 flex h-12 w-full items-center justify-center rounded-xl bg-brand-orange text-[16px] font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-brand-orangeDark focus-visible:ring-offset-2"
+      className="mt-4 flex h-12 w-full items-center justify-center rounded-xl bg-brand-buttonOrange text-[16px] font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-brand-orangeDark focus-visible:ring-offset-2"
     >
       Fechar
     </button>

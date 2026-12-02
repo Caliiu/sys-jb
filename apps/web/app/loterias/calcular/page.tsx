@@ -9,7 +9,7 @@ import { resolveRequest } from '@/lib/request-context';
 
 export const dynamic = 'force-dynamic';
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ origem?: string | string[] }> }) {
   const ctx = await resolveRequest();
   if (!ctx.ok) return <TenantUnavailable hostname={ctx.hostname} message={ctx.message} />;
   if (!ctx.me) unauthorized();
@@ -26,7 +26,7 @@ export default async function Page() {
     <TenantProvider tenant={ctx.tenant}>
       <div style={brandStyle(ctx.tenant)} className="app-shell bg-[#F4F6F6] font-body">
         <InviteProvider inviteCode={ctx.me.inviteCode}>
-          <PrizeCalculator quotes={quotes} />
+          <PrizeCalculator quotes={quotes} fromHome={(await searchParams).origem === 'inicio'} />
         </InviteProvider>
       </div>
     </TenantProvider>

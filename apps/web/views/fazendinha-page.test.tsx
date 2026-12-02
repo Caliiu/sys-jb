@@ -147,7 +147,7 @@ describe('FazendinhaPage', () => {
         createdAt: '2026-09-28T12:01:14.000Z',
         sellerId: user.displayId,
       },
-      wallet: { ...user.wallet, balanceJb: 123256 },
+      wallet: { ...user.wallet, balanceGames: 800 },
     };
     vi.mocked(actions.placeFazendinhaBetAction).mockResolvedValue({ ok: true, data: response });
     renderPage();
@@ -177,7 +177,7 @@ describe('FazendinhaPage', () => {
     expect(within(receipt).getByLabelText('Palpites')).toHaveTextContent(/04\s+05/);
     expect(receipt).toHaveTextContent('R$ 1,00 / CADA');
     expect(receipt).toHaveTextContent('TOTAL JOGO: R$ 2,00');
-    expect(screen.getByRole('button', { name: 'Ocultar saldo' })).toHaveTextContent('1.233,00');
+    expect(screen.getByRole('button', { name: 'Ocultar saldo' })).toHaveTextContent('8,00');
 
     await userEvent.click(screen.getByRole('button', { name: 'Nova aposta' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Fazendinha' })).toBeInTheDocument();

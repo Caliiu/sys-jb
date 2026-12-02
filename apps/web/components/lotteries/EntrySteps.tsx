@@ -8,7 +8,7 @@ import { useToast } from '../ui/Toast';
 import GuessInput, { mergeGuesses, parseGuesses, pasteMismatchMessage } from './GuessInput';
 
 const primaryButton =
-  'w-full h-14 rounded-xl bg-gradient-to-r from-brand-primary to-brand-primaryLight text-white text-[17px] font-bold active:scale-[0.99] transition-transform disabled:opacity-40';
+  'w-full h-14 rounded-xl bg-gradient-to-r from-brand-button to-brand-buttonLight text-white text-[17px] font-bold active:scale-[0.99] transition-transform disabled:opacity-40';
 
 /** Botão fixo no rodapé ("Avançar"). */
 export function FooterButton({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {

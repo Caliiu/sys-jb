@@ -1,5 +1,6 @@
 import {
   AUDIT_ACTIONS,
+  findLotteryModality,
   findLotteryPlacement,
   PAYMENT_GATEWAY_INFO,
   type AdminAuditEntry,
@@ -165,6 +166,10 @@ const FIELD_LABELS: Record<string, string> = {
   email: 'E-mail',
   phone: 'Telefone',
   document: 'CPF',
+  unitNotes: 'Observações',
+  unitType: 'Tipo da unidade',
+  webAccessEnabled: 'Acesso Web',
+  password: 'Senha',
   promoterCommissionBps: 'Comissão',
   balanceJb: 'Saldo',
   bonusJb: 'Bônus',
@@ -182,11 +187,27 @@ const commission = (bps: number | null | undefined) => (typeof bps === 'number' 
 const UNIT_FIELDS: Record<string, { label: string; format: (value: AuditChange['from']) => string }> = {
   region: { label: 'Região', format: (v) => (typeof v === 'string' ? v : '—') },
   unitCommissionBps: { label: 'Comissão da unidade', format: (v) => commission(typeof v === 'number' ? v : null) },
+  collectorId: { label: 'Cobrador', format: (v) => (typeof v === 'string' ? v : 'Sem cobrador') },
+  collectorCommissionBps: {
+    label: 'Comissão do cobrador',
+    format: (v) => (typeof v === 'number' ? commission(v) : 'Padrão do promotor'),
+  },
+  collectorCommissionBase: { label: 'Comissão sobre', format: (v) => (v === 'net' ? 'Líquido' : 'Bruto') },
+  fazendinhaCollectorCommissionBps: {
+    label: 'Comissão do cobrador na Fazendinha',
+    format: (v) => (typeof v === 'number' ? commission(v) : 'Padrão do cobrador'),
+  },
+  fazendinhaEnabled: { label: 'Fazendinha', format: (v) => (v === true ? 'Liberada' : 'Bloqueada') },
+  casinoEnabled: { label: 'Cassino', format: (v) => (v === true ? 'Liberado' : 'Bloqueado') },
   quoteTableId: { label: 'Tabela de cotação', format: (v) => (typeof v === 'string' ? v : 'Padrão da banca') },
   giftMilharEnabled: { label: 'Milhar brinde', format: (v) => (v === true ? 'Sim' : 'Não') },
   retainPrizes: { label: 'Reter prêmios', format: (v) => (v === true ? 'Sim' : 'Não') },
   dailyLimitEnabled: { label: 'Limite diário', format: (v) => (v === true ? 'Ligado' : 'Desligado') },
   dailyLimitCents: { label: 'Valor do limite diário', format: (v) => (typeof v === 'number' ? formatBrl(v) : '—') },
+  disabledDrawIds: {
+    label: 'Extrações desabilitadas',
+    format: (value) => String(typeof value === 'string' && value ? value.split(',').length : 0),
+  },
   // Milhar Brinde da banca (gift.milhar.settings).
   enabled: { label: 'Milhar Brinde', format: (v) => (v === true ? 'Ligado' : 'Desligado') },
   minPuleCents: { label: 'Pule mínimo do brinde', format: (v) => (typeof v === 'number' ? formatBrl(v) : '—') },
@@ -203,6 +224,11 @@ export function describeUnitChanges(changes: AuditChange[]): string {
   return changes
     .map((change) => {
       const field = UNIT_FIELDS[change.field];
+      if (change.field.startsWith('unitModalityCommissionBps.')) {
+        const id = change.field.slice('unitModalityCommissionBps.'.length);
+        const rate = (value: AuditChange['from']) => (typeof value === 'number' ? commission(value) : 'Comissão geral');
+        return `Comissão de ${findLotteryModality(id)?.label ?? id}: ${rate(change.from)} → ${rate(change.to)}`;
+      }
       return field ? `${field.label}: ${field.format(change.from)} → ${field.format(change.to)}` : change.field;
     })
     .join('; ');

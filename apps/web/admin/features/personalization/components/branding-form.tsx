@@ -31,6 +31,7 @@ export type BrandingForm = {
   name: string;
   primaryColor: string;
   secondaryColor: string;
+  buttonColor?: string;
   inviteBarText: string;
   inviteBarEnabled: boolean;
   supportPhone: string;
@@ -40,6 +41,7 @@ const toForm = (branding: AdminBranding): BrandingForm => ({
   name: branding.name,
   primaryColor: branding.primaryColor,
   secondaryColor: branding.secondaryColor,
+  buttonColor: branding.buttonColor ?? '',
   inviteBarText: branding.inviteBarText,
   inviteBarEnabled: branding.inviteBarEnabled,
   supportPhone: maskPhoneInput(branding.supportPhone ?? ''),
@@ -49,6 +51,7 @@ const sameForm = (a: BrandingForm, b: BrandingForm) =>
   a.name === b.name &&
   a.primaryColor.toUpperCase() === b.primaryColor.toUpperCase() &&
   a.secondaryColor.toUpperCase() === b.secondaryColor.toUpperCase() &&
+  (a.buttonColor ?? '').toUpperCase() === (b.buttonColor ?? '').toUpperCase() &&
   a.inviteBarText === b.inviteBarText &&
   a.inviteBarEnabled === b.inviteBarEnabled &&
   digitsOnly(a.supportPhone) === digitsOnly(b.supportPhone);
@@ -61,6 +64,7 @@ export function validateBrandingForm(form: BrandingForm): Record<string, string>
   else if (name.length > BRANDING_LIMITS.nameMax) errors.name = `No máximo ${BRANDING_LIMITS.nameMax} caracteres.`;
   if (!HEX_COLOR.test(form.primaryColor)) errors.primaryColor = 'Cor principal: use o formato #RRGGBB.';
   if (!HEX_COLOR.test(form.secondaryColor)) errors.secondaryColor = 'Cor secundária: use o formato #RRGGBB.';
+  if (form.buttonColor && !HEX_COLOR.test(form.buttonColor)) errors.buttonColor = 'Cor dos botões: use o formato #RRGGBB.';
   const invite = form.inviteBarText.trim();
   if (!invite) errors.inviteBarText = 'Informe o texto da barra.';
   else if (invite.length > BRANDING_LIMITS.inviteBarMax) {
@@ -231,6 +235,9 @@ export function BrandingFormCard({ branding, canManage }: BrandingFormProps) {
     const data = new FormData();
     data.set('name', form.name.trim());
     data.set('primaryColor', form.primaryColor.toUpperCase());
+    if ((form.buttonColor ?? '') !== (saved.buttonColor ?? '')) {
+      data.set('buttonColor', (form.buttonColor ?? '').toUpperCase());
+    }
     data.set('secondaryColor', form.secondaryColor.toUpperCase());
     data.set('inviteBarText', form.inviteBarText.trim());
     data.set('inviteBarEnabled', form.inviteBarEnabled ? '1' : '0');
@@ -378,7 +385,7 @@ export function BrandingFormCard({ branding, canManage }: BrandingFormProps) {
             <ColorField
               id="branding-primary"
               label="Cor principal"
-              hint="Fundo do login, topo do app, botões e destaques."
+              hint="Fundo do login, topo do app e destaques."
               value={form.primaryColor}
               error={errors.primaryColor}
               disabled={readOnly}
@@ -392,6 +399,15 @@ export function BrandingFormCard({ branding, canManage }: BrandingFormProps) {
               error={errors.secondaryColor}
               disabled={readOnly}
               onChange={(value) => update('secondaryColor', value)}
+            />
+            <ColorField
+              id="branding-button"
+              label="Cor dos botões"
+              hint="Usada nos botões principais do app. Apague o código para voltar às cores padrão."
+              value={form.buttonColor ?? ''}
+              error={errors.buttonColor}
+              disabled={readOnly}
+              onChange={(value) => update('buttonColor', value)}
             />
           </div>
 
@@ -481,6 +497,7 @@ export function BrandingFormCard({ branding, canManage }: BrandingFormProps) {
           <BrandingPreview
             name={form.name}
             primaryColor={primaryValid ? form.primaryColor : saved.primaryColor}
+            buttonColor={form.buttonColor && HEX_COLOR.test(form.buttonColor) ? form.buttonColor : null}
             secondaryColor={secondaryValid ? form.secondaryColor : saved.secondaryColor}
             inviteBarText={form.inviteBarText.trim() || saved.inviteBarText}
             inviteBarEnabled={form.inviteBarEnabled}

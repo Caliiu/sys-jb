@@ -1,5 +1,5 @@
 import { unauthorized } from 'next/navigation';
-import { TenantUnavailable } from '@/components/ui/Notice';
+import Notice, { TenantUnavailable } from '@/components/ui/Notice';
 import { TenantProvider } from '@/components/tenant/TenantProvider';
 import { fazendinhaSoldAction } from '@/app/fazendinha-actions';
 import { loadDraws } from '@/lib/draws';
@@ -14,13 +14,20 @@ export default async function Page() {
   const ctx = await resolveRequest();
   if (!ctx.ok) return <TenantUnavailable hostname={ctx.hostname} message={ctx.message} />;
   if (!ctx.me) unauthorized();
+  if (ctx.me.fazendinhaEnabled === false) {
+    return (
+      <Notice title="Fazendinha desabilitada">
+        <p>Esta unidade está sem acesso à Fazendinha.</p>
+      </Notice>
+    );
+  }
 
   const nowIso = new Date().toISOString();
   // Falha na consulta: a página abre sem marcar vendidos (a API recusa número vendido na compra).
   const [sold, quotes, schedule] = await Promise.all([
     fazendinhaSoldAction(drawDateOf(nowIso, 0)),
     loadQuotes(ctx.hostname),
-    loadDraws(ctx.hostname),
+    loadDraws(ctx.hostname, 'sales'),
   ]);
   if (!quotes || !schedule) {
     return (

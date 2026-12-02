@@ -33,6 +33,7 @@ import {
   HOME_BLOCK_IDS,
   type HomeLayout,
   LOGO_IMAGE_TYPES,
+  LOTTERY_MODALITIES,
   MAX_COMMISSION_BPS,
   MAX_DAILY_LIMIT_CENTS,
   MAX_QUOTE_PRIZE_CENTS,
@@ -47,6 +48,7 @@ import {
   QUOTE_TABLE_NAME_MAX,
   TRADITIONAL_QUOTE_MODALITIES,
   type TraditionalQuoteModality,
+  UNIT_TYPES,
   WALLET_CREDIT_BUCKETS,
   WALLET_DEBIT_BUCKETS,
   WITHDRAWAL_LIMITS,
@@ -176,6 +178,17 @@ const unitSettingsSchema = z
     retainPrizes: z.boolean().optional(),
     dailyLimitEnabled: z.boolean().optional(),
     dailyLimitCents: z.number().int().min(1).max(MAX_DAILY_LIMIT_CENTS).nullable().optional(),
+    disabledDrawIds: z.array(z.uuid()).max(1000).optional(),
+    fazendinhaEnabled: z.boolean().optional(),
+    casinoEnabled: z.boolean().optional(),
+    collectorId: z.uuid().nullable().optional(),
+    collectorCommissionBps: z.number().int().min(0).max(MAX_COMMISSION_BPS).nullable().optional(),
+    collectorCommissionBase: z.enum(['gross', 'net']).optional(),
+    fazendinhaCollectorCommissionBps: z.number().int().min(0).max(MAX_COMMISSION_BPS).nullable().optional(),
+    unitModalityCommissionBps: z.record(
+      z.string().refine((id) => LOTTERY_MODALITIES.some((modality) => modality.id === id)),
+      z.number().int().min(0).max(MAX_COMMISSION_BPS),
+    ).optional(),
   })
   .refine((body) => Object.keys(body).length > 0);
 
@@ -195,6 +208,34 @@ export async function updateUnitSettingsAction(
 }
 
 const walletNoteSchema = z.string().trim().min(3).max(200);
+
+const unitProfileSchema = z.strictObject({
+  name: z.string().trim().min(1).max(150).optional(),
+  phone: z.string().trim().min(1).max(30).optional(),
+  unitNotes: z.string().trim().max(1000).nullable().optional(),
+  unitType: z.enum(UNIT_TYPES).optional(),
+  webAccessEnabled: z.boolean().optional(),
+  password: z.string().min(1).max(256).optional(),
+}).refine((body) => Object.keys(body).length > 0);
+
+export async function updateUnitProfileAction(id: unknown, input: unknown): Promise<AdminActionResult<AdminUserDetail>> {
+  const unitId = unitIdSchema.safeParse(id);
+  const body = unitProfileSchema.safeParse(input);
+  if (!unitId.success || !body.success) return invalidInput;
+  const caller = await operatorCaller();
+  if (isFailure(caller)) return caller;
+  const res = await adminApi.updateUser(caller, unitId.data, body.data);
+  return res.ok ? { ok: true, data: res.data } : toAdminFailure(res.status, res.error);
+}
+
+export async function setUnitStatusAction(id: unknown, status: unknown): Promise<AdminActionResult<AdminUserDetail>> {
+  const unitId = unitIdSchema.safeParse(id);
+  if (!unitId.success || (status !== 'ACTIVE' && status !== 'BLOCKED')) return invalidInput;
+  const caller = await operatorCaller();
+  if (isFailure(caller)) return caller;
+  const res = await adminApi.setUserStatus(caller, unitId.data, status);
+  return res.ok ? { ok: true, data: res.data } : toAdminFailure(res.status, res.error);
+}
 
 export async function createRegionAction(input: unknown): Promise<AdminActionResult<{ name: string }>> {
   const name = typeof input === 'string' ? parseAdminRegion(input) : null;
@@ -543,6 +584,7 @@ const saveBrandingSchema = z.strictObject({
     .min(BRANDING_LIMITS.nameMin, `No mínimo ${BRANDING_LIMITS.nameMin} caracteres.`)
     .max(BRANDING_LIMITS.nameMax, `No máximo ${BRANDING_LIMITS.nameMax} caracteres.`),
   primaryColor: hexColorSchema('Cor principal'),
+  buttonColor: z.union([z.literal('').transform(() => null), hexColorSchema('Cor dos botões')]).optional(),
   secondaryColor: hexColorSchema('Cor secundária'),
   inviteBarText: z
     .string()
@@ -559,7 +601,7 @@ const saveBrandingSchema = z.strictObject({
     .refine((value) => value === null || isValidBrPhone(value), 'Informe DDD + número (10 ou 11 dígitos).'),
 });
 
-const BRANDING_TEXT_FIELDS = ['name', 'primaryColor', 'secondaryColor', 'inviteBarText', 'supportPhone'];
+const BRANDING_TEXT_FIELDS = ['name', 'primaryColor', 'secondaryColor', 'buttonColor', 'inviteBarText', 'supportPhone'];
 
 const brandingFieldFailure = (fieldErrors: Record<string, string>): AdminFailure => ({
   ok: false,
@@ -581,6 +623,7 @@ export async function saveBrandingAction(form: unknown): Promise<AdminActionResu
   const parsed = saveBrandingSchema.safeParse({
     name: text('name'),
     primaryColor: text('primaryColor'),
+    buttonColor: text('buttonColor'),
     secondaryColor: text('secondaryColor'),
     inviteBarText: text('inviteBarText'),
     inviteBarEnabled: text('inviteBarEnabled'),

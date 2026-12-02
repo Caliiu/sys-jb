@@ -178,7 +178,7 @@ function OptionsSheet<T>({
  * códigos da Quininha, Seninha e Super15 (ex.: QUININHA 12D) entram na lista: posição única (o concurso) e prêmio =
  * valor × cotação, quando todas as dezenas sorteadas estão entre as marcadas.
  */
-export default function PrizeCalculator({ quotes }: { quotes: PublicQuotes }) {
+export default function PrizeCalculator({ quotes, fromHome = false }: { quotes: PublicQuotes; fromHome?: boolean }) {
   const options = useMemo<ModalityOption[]>(
     () => [
       ...LOTTERY_MODALITIES.filter((m) => lotteryQuoteCents(m, quotes) > 0).map((m) => ({
@@ -218,7 +218,7 @@ export default function PrizeCalculator({ quotes }: { quotes: PublicQuotes }) {
 
   return (
     <>
-      <SectionBar title="Calcular prêmio" back={{ href: ROUTES.lotteries, label: 'Fechar' }} />
+      <SectionBar title="Calcular prêmio" back={{ href: fromHome ? ROUTES.home : ROUTES.lotteries, label: 'Fechar' }} />
       <main className="px-3 py-3 pb-28 space-y-3">
         <section className={`${cardClass} flex items-center gap-3 px-4 py-4`}>
           <span className="flex w-12 h-12 shrink-0 items-center justify-center rounded-full bg-brand-primary shadow-card">

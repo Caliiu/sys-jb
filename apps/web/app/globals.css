@@ -18,6 +18,9 @@
   --color-brand-primary: var(--brand-primary);
   --color-brand-primaryDark: var(--brand-primary-dark);
   --color-brand-primaryLight: var(--brand-primary-light);
+  --color-brand-button: var(--brand-button, var(--brand-primary));
+  --color-brand-buttonLight: var(--brand-button-light, var(--brand-primary-light));
+  --color-brand-buttonOrange: var(--brand-button, #f5a623);
   --color-brand-green: #5fb92c;
   --color-brand-greenDark: #3d7d1b;
   --color-brand-purple: #8b3fa8;

@@ -3,7 +3,7 @@
 import { type FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { User, Phone, FileText, Calendar, Eye, EyeOff, ArrowLeft } from 'lucide-react';
+import { User, Phone, FileText, Calendar, Eye, EyeOff, ArrowLeft, Lock } from 'lucide-react';
 import AuthLayout from '@/components/auth/AuthLayout';
 import AuthInput from '@/components/auth/AuthInput';
 import FormError from '@/components/auth/FormError';
@@ -58,10 +58,15 @@ export default function RegisterPage({ inviteCode }: { inviteCode?: string }) {
   }
 
   return (
-    <AuthLayout>
-      <h1 className="text-white font-display text-[22px] leading-none">Cadastre-se</h1>
-      <p className="text-white/85 text-[13.5px] mt-2 mb-5">Preencha seus dados de cadastro</p>
-
+    <AuthLayout banner={
+      <header>
+        <Link href="/login" className="mb-4 inline-flex size-10 items-center justify-center rounded-full bg-white/10" aria-label="Voltar">
+          <ArrowLeft className="size-5" aria-hidden />
+        </Link>
+        <h1 className="text-3xl font-bold leading-tight tracking-tight">Cadastre-se</h1>
+        <p className="mt-2 text-sm text-white/90">Preencha seus dados de cadastro</p>
+      </header>
+    }>
       <form onSubmit={handleSubmit} noValidate>
         <div className="flex flex-col gap-3">
           <AuthInput
@@ -104,11 +109,12 @@ export default function RegisterPage({ inviteCode }: { inviteCode?: string }) {
             autoComplete="new-password"
             value={senha}
             onChange={(e) => setSenha(e.target.value)}
-            icon={
+            icon={<Lock className="size-4" aria-hidden />}
+            trailing={
               <button
                 type="button"
                 onClick={() => setShowSenha((v) => !v)}
-                className="text-brand-orange"
+                className="grid size-9 place-items-center rounded-lg"
                 aria-label={showSenha ? 'Ocultar senha' : 'Mostrar senha'}
                 aria-pressed={showSenha}
               >
@@ -123,18 +129,11 @@ export default function RegisterPage({ inviteCode }: { inviteCode?: string }) {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="w-full py-3.5 mt-6 rounded-2xl font-bold text-[15px] transition-all bg-brand-orange text-white shadow-card active:scale-[0.98] disabled:opacity-60"
+          className="mt-8 min-h-13 w-full rounded-2xl bg-brand-button py-3.5 text-[15px] font-bold text-white transition-transform active:scale-[0.98] disabled:opacity-60"
         >
           {isSubmitting ? 'Enviando...' : 'Avançar'}
         </button>
 
-        <Link
-          href="/login"
-          className="w-full flex items-center justify-center gap-2 text-white font-semibold text-[14px] mt-5"
-        >
-          <ArrowLeft className="w-4 h-4" aria-hidden />
-          Voltar
-        </Link>
       </form>
     </AuthLayout>
   );

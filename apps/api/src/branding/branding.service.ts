@@ -16,6 +16,7 @@ const noLogo = () => new AppError(404, 'NOT_FOUND', 'Logo não encontrada.');
 const FIELD_LABELS = {
   name: 'Nome',
   primaryColor: 'Cor principal',
+  buttonColor: 'Cor dos botões',
   secondaryColor: 'Cor secundária',
   inviteBarText: 'Texto da barra de convite',
   inviteBarEnabled: 'Barra de convite ligada',
@@ -48,6 +49,9 @@ export class BrandingService {
       const changed: string[] = [];
       if (current.name !== input.name) changed.push(FIELD_LABELS.name);
       if (current.primaryColor.toUpperCase() !== input.primaryColor) changed.push(FIELD_LABELS.primaryColor);
+      if (input.buttonColor !== undefined && (current.buttonColor?.toUpperCase() ?? null) !== input.buttonColor) {
+        changed.push(FIELD_LABELS.buttonColor);
+      }
       if (current.secondaryColor.toUpperCase() !== input.secondaryColor) changed.push(FIELD_LABELS.secondaryColor);
       if (current.inviteBarText !== input.inviteBarText) changed.push(FIELD_LABELS.inviteBarText);
       if (current.inviteBarEnabled !== input.inviteBarEnabled) changed.push(FIELD_LABELS.inviteBarEnabled);
@@ -71,6 +75,7 @@ export class BrandingService {
         data: {
           name: input.name,
           primaryColor: input.primaryColor,
+          ...(input.buttonColor === undefined ? {} : { buttonColor: input.buttonColor }),
           secondaryColor: input.secondaryColor,
           inviteBarText: input.inviteBarText,
           inviteBarEnabled: input.inviteBarEnabled,
@@ -108,6 +113,7 @@ export class BrandingService {
     return {
       name: resolved.name,
       primaryColor: resolved.primaryColor.toUpperCase(),
+      ...(resolved.buttonColor ? { buttonColor: resolved.buttonColor.toUpperCase() } : {}),
       secondaryColor: resolved.secondaryColor.toUpperCase(),
       inviteBarText: resolved.inviteBarText,
       inviteBarEnabled: resolved.inviteBarEnabled,

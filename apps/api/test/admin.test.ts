@@ -503,6 +503,10 @@ describe('detalhe do usuário', () => {
       displayId: user.displayId,
       name: user.name,
       email: null,
+      unitNotes: null,
+      webAccessEnabled: true,
+      webAccessDomain: 'aurora.test',
+      unitType: 'UNIT',
       phone: user.phone,
       document: user.document,
       birthDate: '1990-05-17',
@@ -516,6 +520,15 @@ describe('detalhe do usuário', () => {
       referredBy: null,
       ...UNIT_DEFAULTS,
       todaySpentCents: 0,
+      disabledDrawIds: [],
+      fazendinhaEnabled: true,
+      casinoEnabled: true,
+      collectorId: null,
+      collectorName: null,
+      collectorCommissionBps: null,
+      collectorCommissionBase: 'gross',
+      fazendinhaCollectorCommissionBps: null,
+      unitModalityCommissionBps: {},
     });
 
     await api(app, 'aurora').post('/v1/auth/login', { document: user.document, password: SYNTHETIC_PASSWORD });
@@ -580,7 +593,9 @@ describe('edição de cadastro', () => {
       { document: '11111111111' },
       { phone: '123' },
       { email: 'sem-arroba' },
-      { password: 'nova senha forte 123' },
+      { password: 'curta' },
+      { unitNotes: 'a'.repeat(1001) },
+      { webAccessEnabled: 'false' },
       { avatar: 'https://example.test/a.png' },
       { status: 'BLOCKED' },
       { tenantId: borealId },
@@ -604,6 +619,35 @@ describe('edição de cadastro', () => {
 describe('bloqueio de usuário', () => {
   const clientLogin = (document: string, password = SYNTHETIC_PASSWORD) =>
     api(app, 'aurora').post('/v1/auth/login', { document, password });
+
+  it('atualiza observações e acesso Web, encerra a sessão e permite definir uma nova senha', async () => {
+    const manager = await loginOperator(app, 'aurora');
+    const support = await loginOperator(app, 'aurora', { role: 'SUPPORT' });
+    const user = await createUser(app, 'aurora');
+    const path = `/v1/admin/users/${user.id}`;
+    const originalSession = await clientLogin(user.document);
+    expect(originalSession.status).toBe(200);
+    expect((await support.http.patch(path, { webAccessEnabled: false })).status).toBe(403);
+
+    const disabled = await manager.http.patch(path, { unitNotes: '  Unidade revisada  ', webAccessEnabled: false });
+    expect(disabled.status).toBe(200);
+    expect(disabled.body).toMatchObject({ unitNotes: 'Unidade revisada', webAccessEnabled: false, status: 'ACTIVE' });
+    expect((await api(app, 'aurora').get('/v1/me').set('X-Session-Token', originalSession.body.token)).status).toBe(
+      401,
+    );
+    expect((await clientLogin(user.document)).status).toBe(403);
+
+    const newPassword = 'Nova senha de unidade!84';
+    expect((await support.http.patch(path, { password: newPassword })).status).toBe(403);
+    expect((await manager.http.patch(path, { webAccessEnabled: true, password: newPassword })).status).toBe(200);
+    expect((await clientLogin(user.document)).status).toBe(401);
+    expect((await clientLogin(user.document, newPassword)).status).toBe(200);
+    expect((await manager.http.get(path)).body).toMatchObject({
+      unitNotes: 'Unidade revisada',
+      webAccessEnabled: true,
+    });
+    expect(JSON.stringify(await auditRows(auroraId, user.id))).not.toContain(newPassword);
+  });
 
   it('bloquear encerra as sessões abertas e impede novo login', async () => {
     const session = await loginOperator(app, 'aurora');

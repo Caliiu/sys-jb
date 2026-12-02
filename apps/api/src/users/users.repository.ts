@@ -61,10 +61,10 @@ export class UsersRepository {
     tx: TenantTx,
     tenantId: string,
     document: string,
-  ): Promise<{ id: string; passwordHash: string; status: UserStatus } | null> {
+  ): Promise<{ id: string; passwordHash: string; status: UserStatus; webAccessEnabled: boolean } | null> {
     return tx.user.findFirst({
       where: { tenantId, document },
-      select: { id: true, passwordHash: true, status: true },
+      select: { id: true, passwordHash: true, status: true, webAccessEnabled: true },
     });
   }
 
@@ -82,12 +82,12 @@ export class UsersRepository {
    * Atualiza apenas os campos presentes no patch (painel: dados de cadastro; perfil: e-mail e telefone). Retorna false
    * se o usuário não existe nesta banca.
    */
-  async update(tx: TenantTx, tenantId: string, id: string, patch: AdminUpdateUserInput): Promise<boolean> {
-    const data: AdminUpdateUserInput = {};
-    if (patch.name !== undefined) data.name = patch.name;
-    if (patch.email !== undefined) data.email = patch.email;
-    if (patch.phone !== undefined) data.phone = patch.phone;
-    if (patch.document !== undefined) data.document = patch.document;
+  async update(
+    tx: TenantTx,
+    tenantId: string,
+    id: string,
+    data: Omit<AdminUpdateUserInput, 'password'> & { passwordHash?: string },
+  ): Promise<boolean> {
     const { count } = await tx.user.updateMany({ where: { id, tenantId }, data });
     return count === 1;
   }

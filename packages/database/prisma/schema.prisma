@@ -35,6 +35,7 @@ model Tenant {
   domain           String    @unique
   logoUrl          String?   @map("logo_url")
   primaryColor     String    @map("primary_color")
+  buttonColor      String?   @map("button_color")
   secondaryColor   String    @map("secondary_color")
   // Texto da barra "Indique um amigo" do app do jogador (editável pelo painel).
   inviteBarText    String    @default("Indique um amigo e ganhe bônus") @map("invite_bar_text")
@@ -110,6 +111,9 @@ model User {
   birthDate             DateTime   @map("birth_date") @db.Date
   // Hash argon2id (formato PHC). Nunca sai da API.
   passwordHash          String     @map("password_hash")
+  unitNotes             String?    @map("unit_notes")
+  unitType              String?    @map("unit_type")
+  webAccessEnabled      Boolean    @default(dbgenerated("true")) @map("web_access_enabled")
   displayId             Int        @unique @default(autoincrement()) @map("display_id")
   // Código do link de convite (?convite=): 5 caracteres sem ambíguos (sem O/0/I/1), gerado pelo banco,
   // único no sistema todo e fixo (a API não altera). Ver migration invite_codes.
@@ -136,6 +140,14 @@ model User {
   // Limite diário de apostas: ligado exige o valor (centavos).
   dailyLimitEnabled     Boolean    @default(dbgenerated("false")) @map("daily_limit_enabled")
   dailyLimitCents       Int?       @map("daily_limit_cents")
+  disabledDrawIds       String[]   @default(dbgenerated("ARRAY[]::uuid[]")) @map("disabled_draw_ids") @db.Uuid
+  fazendinhaEnabled     Boolean    @default(dbgenerated("true")) @map("fazendinha_enabled")
+  casinoEnabled         Boolean    @default(dbgenerated("true")) @map("casino_enabled")
+  collectorId           String?    @map("collector_id") @db.Uuid
+  collectorCommissionBps Int?      @map("collector_commission_bps")
+  collectorCommissionBase String  @default(dbgenerated("'gross'")) @map("collector_commission_base")
+  unitModalityCommissionBps Json   @default(dbgenerated("'{}'::jsonb")) @map("unit_modality_commission_bps")
+  fazendinhaCollectorCommissionBps Int? @map("fazendinha_collector_commission_bps")
   createdAt             DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -144,6 +156,8 @@ model User {
   sessions           Session[]
   referredBy         User?                    @relation("Referrals", fields: [tenantId, referredByUserId], references: [tenantId, id], onDelete: Restrict)
   referrals          User[]                   @relation("Referrals")
+  collector          User?                    @relation("UnitCollector", fields: [tenantId, collectorId], references: [tenantId, id], onDelete: Restrict)
+  collectedUnits     User[]                   @relation("UnitCollector")
   quoteTable         QuoteTable?              @relation(fields: [tenantId, quoteTableId], references: [tenantId, id], onDelete: Restrict)
   fazendinhaBets     FazendinhaBet[]
   lotteryTickets     LotteryTicket[]
@@ -167,6 +181,7 @@ model User {
   @@unique([tenantId, email])
   @@index([tenantId, createdAt(sort: Desc), id])
   @@index([tenantId, referredByUserId, createdAt(sort: Desc), id])
+  @@index([tenantId, collectorId])
   @@index([tenantId, promoterCommissionBps])
   @@index([tenantId, quoteTableId])
   @@map("users")
@@ -563,6 +578,7 @@ model BetCommission {
   // Parte "Indique e ganhe" e parte de promotor (REFERRER) ou parte de unidade (UNIT); o crédito é a soma.
   referralCents   BigInt    @map("referral_cents")
   promoterCents   BigInt    @map("promoter_cents")
+  collectorNet    Boolean   @default(false) @map("collector_net")
   // REFERRER (quem indicou) ou UNIT (a própria unidade). No máximo uma de cada por aposta. Ver migration unit_rules.
   beneficiary     String    @default("REFERRER")
   unitRateBps     Int       @default(0) @map("unit_rate_bps")

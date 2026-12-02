@@ -1,6 +1,6 @@
 'use client';
 
-import type { AdminPromoterOption, AdminQuoteTableSummary, AdminUserListItem, Page } from '@sysjb/contracts';
+import type { AdminDraw, AdminPromoterOption, AdminQuoteTableSummary, AdminUserListItem, Page } from '@sysjb/contracts';
 import { useRouter } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
 import { Main } from '@/admin/components/layout/main';
@@ -24,10 +24,17 @@ export type UnitsProps = {
   quoteTables: AdminQuoteTableSummary[] | null;
   /** Milhar Brinde da banca; null = o perfil não vê (sem `quotes.read` nem `quotes.manage`). */
   /** `adjustWallet` (`wallet.adjust`): crédito e débito manual na carteira da unidade. */
-  permissions: { manageUnits: boolean; manageQuotes: boolean; adjustWallet?: boolean };
+  permissions: {
+    manageUnits: boolean;
+    manageQuotes: boolean;
+    adjustWallet?: boolean;
+    updateProfile?: boolean;
+    changeStatus?: boolean;
+  };
   /** Promotores para o filtro; null/ausente = não deu para carregar (o filtro some). */
   promoters?: AdminPromoterOption[] | null;
   regions?: string[];
+  draws?: AdminDraw[] | null;
   player?: PlayerOption | null;
   /** Agora (ISO), do servidor: o "Gerado em" da impressão. */
   nowIso?: string;
@@ -61,6 +68,7 @@ export function Units({
   permissions,
   promoters = null,
   regions,
+  draws,
   player,
   nowIso,
 }: UnitsProps) {
@@ -111,7 +119,12 @@ export function Units({
         openId={openId}
         detail={detail && detail.id === openId ? detail : null}
         quoteTables={quoteTables}
+        draws={draws}
+        promoters={promoters}
+        regions={regions}
         canManage={permissions.manageUnits}
+        canUpdateProfile={permissions.updateProfile}
+        canChangeStatus={permissions.changeStatus}
         canAdjustWallet={permissions.adjustWallet ?? false}
         onClose={() => {
           setOpenId(null);

@@ -401,6 +401,23 @@ describe('abrir jogo', () => {
 });
 
 describe('webhook do provedor', () => {
+  it('o bloqueio do cassino impede novas apostas, preservando reenvios e prêmios', async () => {
+    const me = await player();
+    const operator = await creditGames(me.id, 1000);
+    const txn = { txn_id: `t-${randomUUID()}`, bet: 2 };
+    expect((await round(me.code, txn)).status).toBe(200);
+
+    const settings = await operator.http.patch(`/v1/admin/users/${me.id}/settings`, { casinoEnabled: false });
+    expect(settings.status, JSON.stringify(settings.body)).toBe(200);
+    expect((await me.http.get('/v1/me')).body.casinoEnabled).toBe(false);
+    expect((await me.http.post(`/v1/casino/games/${await gameId('100')}/launch`, {})).status).toBe(403);
+    expect(launches).toEqual([]);
+    expect((await round(me.code, { bet: 1 })).body.msg).toBe('INVALID_USER');
+    expect((await round(me.code, txn)).body).toEqual({ msg: '', balance: 8 });
+    expect((await round(me.code, { txn_type: 'credit', win: 2.5 })).body).toEqual({ msg: '', balance: 10.5 });
+    expect(await wallet(me.id)).toMatchObject({ balance_games: '800', prizes_games: '250' });
+  });
+
   it('sem token, token errado ou segredo do agente errado = recusado', async () => {
     const me = await player();
     expect((await webhook({ type: 'BALANCE', user_code: me.code }, null)).status).toBe(401);

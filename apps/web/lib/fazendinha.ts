@@ -50,13 +50,12 @@ export function dayLabel(nowIso: string, offset: number): string {
 
 /**
  * Extrações da data (YYYY-MM-DD) que ainda vendem em `nowIso` (hoje, só as antes do horário máximo de venda;
- * data que já passou, nenhuma), por horário e depois por nome. Busca ignora caixa e espaços nas pontas.
+ * data que já passou, nenhuma), na ordem do cadastro. Busca ignora caixa e espaços nas pontas.
  */
 export function openLotteries(schedule: DrawSchedule, nowIso: string, date: string, query = ''): FazendinhaLottery[] {
   const q = query.trim().toUpperCase();
   return drawsOn(schedule, date, 'fazendinha')
-    .filter((draw) => isDrawOpenOn(nowIso, date, draw.closesAt) && (!q || lotteryLabel(draw).includes(q)))
-    .sort((a, b) => a.drawTime.localeCompare(b.drawTime) || a.name.localeCompare(b.name));
+    .filter((draw) => isDrawOpenOn(nowIso, date, draw.closesAt) && (!q || lotteryLabel(draw).includes(q)));
 }
 
 /** Os 25 grupos do jogo do bicho, na ordem (grupo 1 = Avestruz … grupo 25 = Vaca). */

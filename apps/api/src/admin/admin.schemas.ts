@@ -19,6 +19,7 @@ import {
   GIFT_MILHAR_LIMITS,
   GIFT_MILHAR_PLACEMENTS,
   MAX_QUOTE_PRIZE_CENTS,
+  LOTTERY_MODALITIES,
   QUOTE_TABLE_NAME_MAX,
   TRADITIONAL_QUOTE_MODALITIES,
   type TraditionalQuoteModality,
@@ -132,6 +133,17 @@ export const updateUnitSettingsSchema = z
     giftMilharEnabled: z.boolean({ error: 'Valor inválido.' }).optional(),
     retainPrizes: z.boolean({ error: 'Valor inválido.' }).optional(),
     dailyLimitEnabled: z.boolean({ error: 'Valor inválido.' }).optional(),
+    disabledDrawIds: z.array(z.uuid({ error: 'Extração inválida.' })).max(1000).optional(),
+    fazendinhaEnabled: z.boolean().optional(),
+    casinoEnabled: z.boolean().optional(),
+    collectorId: z.uuid().nullable().optional(),
+    collectorCommissionBps: z.number().int().min(0).max(MAX_COMMISSION_BPS).nullable().optional(),
+    collectorCommissionBase: z.enum(['gross', 'net']).optional(),
+    fazendinhaCollectorCommissionBps: z.number().int().min(0).max(MAX_COMMISSION_BPS).nullable().optional(),
+    unitModalityCommissionBps: z.record(
+      z.string().refine((id) => LOTTERY_MODALITIES.some((modality) => modality.id === id), 'Modalidade inválida.'),
+      z.number().int().min(0).max(MAX_COMMISSION_BPS),
+    ).optional(),
     dailyLimitCents: z
       .number({ error: 'Informe o limite diário.' })
       .int('O limite deve ser em centavos.')

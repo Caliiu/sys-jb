@@ -292,6 +292,7 @@ function LotteryItem({ lottery, mode, sold, open, onToggle, stakes, onSelect }: 
         >
           {stakes.map(({ stakeCents: stake, prizeCents: prize }) => {
             const soldCount = sold[soldKey(lottery, mode.id, stake)]?.length ?? 0;
+            if (soldCount >= mode.numbers) return null;
             // Vendidos / total; com pelo menos 1 vendido a barra aparece (1 de 1000 seria invisível).
             const progress = soldCount === 0 ? 0 : Math.max(2, (soldCount / mode.numbers) * 100);
             return (

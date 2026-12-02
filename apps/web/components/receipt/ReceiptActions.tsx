@@ -43,7 +43,7 @@ export default function ReceiptActions({ onShare, children, exit = HOME }: Recei
       {children}
       <Link
         href={exit.href}
-        className="w-full h-14 flex items-center justify-center rounded-xl bg-brand-orange text-white text-[17px] font-bold active:scale-[0.99] transition-transform"
+        className="w-full h-14 flex items-center justify-center rounded-xl bg-brand-buttonOrange text-white text-[17px] font-bold active:scale-[0.99] transition-transform"
       >
         {exit.label}
       </Link>

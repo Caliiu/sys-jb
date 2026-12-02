@@ -78,7 +78,10 @@ const toPublicDraw = ({
   code: _code,
   hasBets: _hasBets,
   ...draw
-}: AdminDraw): PublicDraw => draw;
+}: AdminDraw): PublicDraw => ({
+  ...draw,
+  games: _code === 'LTI' ? draw.games.filter((game) => game !== 'fazendinha') : draw.games,
+});
 
 const toPublicException = (row: DrawException): PublicDrawException => ({
   date: fromDate(row.date),
@@ -98,10 +101,10 @@ export class DrawsService {
   constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
 
   /** Sorteios ativos e exceções da janela de apostas (hoje + 6 dias). */
-  schedule(tenant: ResolvedTenant): Promise<DrawSchedule> {
+  schedule(tenant: ResolvedTenant, userId?: string): Promise<DrawSchedule> {
     const now = new Date().toISOString();
     return this.db.withTenant(tenant.id, async (tx) => {
-      const [draws, exceptions] = await Promise.all([
+      const [draws, exceptions, unit] = await Promise.all([
         tx.draw.findMany({ where: { tenantId: tenant.id, active: true }, orderBy: ORDER }),
         tx.drawException.findMany({
           where: {
@@ -110,8 +113,26 @@ export class DrawsService {
           },
           orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
         }),
+        userId
+          ? tx.user.findFirst({
+              where: { tenantId: tenant.id, id: userId },
+              select: { disabledDrawIds: true, fazendinhaEnabled: true },
+            })
+          : null,
       ]);
-      return { draws: draws.map((d) => toPublicDraw(toAdminDraw(d))), exceptions: exceptions.map(toPublicException) };
+      const disabled = new Set(unit?.disabledDrawIds);
+      return {
+        draws: draws
+          .filter((draw) => !disabled.has(draw.id))
+          .map((draw) => {
+            const publicDraw = toPublicDraw(toAdminDraw(draw));
+            if (unit?.fazendinhaEnabled === false) {
+              publicDraw.games = publicDraw.games.filter((game) => game !== 'fazendinha');
+            }
+            return publicDraw;
+          }),
+        exceptions: exceptions.map(toPublicException),
+      };
     });
   }
 
@@ -134,9 +155,9 @@ export class DrawsService {
     const exceptions = exceptionRows.map(toPublicException);
     return requests.map(({ name, hour }) => {
       const row = rows.find((r) => r.name === name);
-      if (!row?.active || !row[game] || Math.floor(row.drawMinutes / 60) !== hour) return null;
+      if (!row?.active || Math.floor(row.drawMinutes / 60) !== hour) return null;
       const draw = toPublicDraw(toAdminDraw(row));
-      return drawRunsOn(draw, date, exceptions) ? draw : null;
+      return draw.games.includes(game) && drawRunsOn(draw, date, exceptions) ? draw : null;
     });
   }
 

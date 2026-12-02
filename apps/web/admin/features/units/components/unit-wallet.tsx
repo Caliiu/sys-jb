@@ -10,6 +10,7 @@ import {
   type WalletDebitBucket,
 } from '@sysjb/contracts';
 import { useRouter } from 'next/navigation';
+import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { creditWalletAction, debitWalletAction } from '@/app/admin/actions';
@@ -72,9 +73,9 @@ export function walletFormErrors(
 
 function Balance({ label, cents }: { label: string; cents: number }) {
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex flex-col gap-1 rounded-lg border bg-muted/30 px-3 py-2.5">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium tabular-nums">{formatBrl(cents)}</dd>
+      <dd className="text-base font-semibold tabular-nums">{formatBrl(cents)}</dd>
     </div>
   );
 }
@@ -163,9 +164,9 @@ export function UnitWallet({ unit, canAdjust }: UnitWalletProps) {
   }
 
   return (
-    <section aria-labelledby="unit-wallet-title" className="flex flex-col gap-3 rounded-md border p-3">
-      <h3 id="unit-wallet-title" className="text-sm font-semibold">
-        Carteira
+    <div className="flex flex-col gap-3">
+      <h3 className="text-sm font-semibold">
+        Saldos da carteira
       </h3>
       <dl aria-label="Saldos da carteira" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Balance label="Saldo" cents={wallet.balanceJb} />
@@ -175,24 +176,33 @@ export function UnitWallet({ unit, canAdjust }: UnitWalletProps) {
       </dl>
 
       {canAdjust && (
-        <form aria-label="Lançamento manual" onSubmit={review} noValidate className="flex flex-col gap-3 border-t pt-3">
-          <div role="group" aria-label="Operação" className="inline-flex w-fit rounded-md border p-0.5">
-            {(['credit', 'debit'] as const).map((op) => (
-              <Button
-                key={op}
-                type="button"
-                size="sm"
-                variant={operation === op ? (op === 'debit' ? 'destructive' : 'default') : 'ghost'}
-                aria-pressed={operation === op}
-                onClick={() => chooseOperation(op)}
-              >
-                {op === 'debit' ? 'Debitar' : 'Creditar'}
-              </Button>
-            ))}
+        <form
+          aria-label="Lançamento manual"
+          onSubmit={review}
+          noValidate
+          className="flex flex-col gap-4 rounded-lg border p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold">Lançamento manual</h3>
+            <div role="group" aria-label="Operação" className="inline-flex rounded-md bg-muted p-0.5">
+              {(['credit', 'debit'] as const).map((op) => (
+                <Button
+                  key={op}
+                  type="button"
+                  size="sm"
+                  variant={operation === op ? (op === 'debit' ? 'destructive' : 'default') : 'ghost'}
+                  aria-pressed={operation === op}
+                  onClick={() => chooseOperation(op)}
+                >
+                  {op === 'debit' ? <ArrowUpRight aria-hidden /> : <ArrowDownLeft aria-hidden />}
+                  {op === 'debit' ? 'Debitar' : 'Creditar'}
+                </Button>
+              ))}
+            </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="wallet-bucket">Bolsa</Label>
+              <Label htmlFor="wallet-bucket">{isDebit ? 'Debitar de' : 'Creditar em'}</Label>
               <Select
                 value={bucket}
                 onValueChange={(value) => {
@@ -248,13 +258,13 @@ export function UnitWallet({ unit, canAdjust }: UnitWalletProps) {
             />
             <FieldError id="wallet-note-error" message={errors.note} />
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" variant={isDebit ? 'destructive' : 'default'}>
-              {isDebit ? 'Debitar' : 'Creditar'}
-            </Button>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
             <p className="text-xs text-muted-foreground">
               Até {formatBrl(MAX_WALLET_CREDIT_CENTS)} por lançamento. O motivo fica no histórico da carteira.
             </p>
+            <Button type="submit" variant={isDebit ? 'destructive' : 'default'}>
+              {isDebit ? 'Revisar débito' : 'Revisar crédito'}
+            </Button>
           </div>
         </form>
       )}
@@ -283,6 +293,6 @@ export function UnitWallet({ unit, canAdjust }: UnitWalletProps) {
           </Alert>
         )}
       </ConfirmDialog>
-    </section>
+    </div>
   );
 }

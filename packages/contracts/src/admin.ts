@@ -6,6 +6,13 @@ import { drawDateOf } from './fazendinha.js';
 import type { PublicTenant, PublicWallet } from './index.js';
 
 export const USER_STATUSES = ['ACTIVE', 'BLOCKED'] as const;
+export const UNIT_TYPES = ['UNIT', 'PROMOTER', 'REGION_MANAGER'] as const;
+export type UnitType = (typeof UNIT_TYPES)[number];
+export const UNIT_TYPE_LABELS: Record<UnitType, string> = {
+  UNIT: 'Unidade',
+  PROMOTER: 'Promotor',
+  REGION_MANAGER: 'Gerente de Região',
+};
 export type UserStatus = (typeof USER_STATUSES)[number];
 
 export const OPERATOR_ROLES = ['MANAGER', 'FINANCE', 'SUPPORT'] as const;
@@ -184,6 +191,14 @@ export interface UpdateUnitSettingsRequest {
   retainPrizes?: boolean;
   dailyLimitEnabled?: boolean;
   dailyLimitCents?: number | null;
+  disabledDrawIds?: string[];
+  fazendinhaEnabled?: boolean;
+  casinoEnabled?: boolean;
+  collectorId?: string | null;
+  collectorCommissionBps?: number | null;
+  collectorCommissionBase?: 'gross' | 'net';
+  fazendinhaCollectorCommissionBps?: number | null;
+  unitModalityCommissionBps?: Record<string, number>;
 }
 
 /** Linha da lista de usuários. CPF e telefone: só dígitos (a tela formata). */
@@ -199,19 +214,34 @@ export interface AdminUserListItem extends AdminUnitSettings {
   /** Quem indicou o usuário no cadastro (jogador ou promotor); null = veio sem convite. */
   referredBy: { id: string; displayId: number; name: string } | null;
   /**
-   * O mesmo "indicado por", só quando essa pessoa é promotor (ganha a % de promotor além da de indicação).
-   * `commissionBps`: comissão do promotor em centésimos de %.
+   * Cobrador configurado ou, na configuração legada, o indicador quando é promotor.
+   * `commissionBps`: comissão aplicável em centésimos de %.
    */
   promoter: { id: string; displayId: number; name: string; commissionBps: number } | null;
 }
 
 export interface AdminUserDetail extends AdminUnitSettings {
+  /** Domínio do app do jogador, disponível ao abrir o perfil no painel. */
+  webAccessDomain?: string;
+  /** Extrações desabilitadas para venda nesta unidade. */
+  disabledDrawIds?: string[];
+  fazendinhaEnabled?: boolean;
+  casinoEnabled?: boolean;
+  collectorId?: string | null;
+  collectorCommissionBps?: number | null;
+  collectorCommissionBase?: 'gross' | 'net';
+  fazendinhaCollectorCommissionBps?: number | null;
+  collectorName?: string | null;
+  unitModalityCommissionBps?: Record<string, number>;
   /** Apostado hoje (Brasília, Loterias + Fazendinha, sem cancelados): o que conta no limite diário. */
   todaySpentCents: number;
   id: string;
   displayId: number;
   name: string;
   email: string | null;
+  unitNotes?: string | null;
+  unitType?: UnitType;
+  webAccessEnabled?: boolean;
   phone: string;
   document: string;
   /** YYYY-MM-DD. */

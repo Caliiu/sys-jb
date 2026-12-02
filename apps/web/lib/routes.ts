@@ -47,7 +47,8 @@ export function parseResultDrawIds(raw: string | string[] | undefined): string[]
 }
 
 /** Atrasados de um sorteio da banca (id). */
-export const overdueOf = (drawId: string) => `${ROUTES.overdue}?sorteio=${encodeURIComponent(drawId)}`;
+export const overdueOf = (drawId: string, fromHome = false) =>
+  `${ROUTES.overdue}?sorteio=${encodeURIComponent(drawId)}${fromHome ? '&origem=inicio' : ''}`;
 
 /** Id de `?sorteio=` (a URL é digitável): só um UUID; o resto vira null. */
 export function parseOverdueDrawId(raw: string | string[] | undefined): string | null {

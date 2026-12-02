@@ -26,7 +26,7 @@ export default function SorteioBanner({ schedule, nowIso }: SorteioBannerProps) 
     clock === null ? null : formatCountdown(Date.parse(draw.startsAt) - clock * 1000).replaceAll(':', ' : ');
 
   return (
-    <div className="mx-4 mt-1 flex items-center justify-between bg-brand-primary rounded-xl2 px-4 py-2.5 shadow-card">
+    <div className="mx-4 flex items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-brand-primary to-brand-primaryDark px-4 py-3 shadow-sm">
       <div className="flex items-center gap-2">
         <span className="w-2 h-2 rounded-full bg-brand-gold motion-safe:animate-blink" aria-hidden />
         <div className="leading-tight">
@@ -34,7 +34,7 @@ export default function SorteioBanner({ schedule, nowIso }: SorteioBannerProps) 
           <p className="text-[13px] text-white font-bold">{draw.label}</p>
         </div>
       </div>
-      <div className="flex items-center gap-1.5 bg-black/25 rounded-md px-2.5 py-1">
+      <div className="flex shrink-0 items-center gap-1.5 rounded-xl bg-black/25 px-2.5 py-1.5">
         <Clock className="w-3.5 h-3.5 text-white" aria-hidden />
         <time dateTime={draw.startsAt} className="text-white text-[13px] font-bold tabular-nums">
           {countdown ?? '-- : -- : --'}

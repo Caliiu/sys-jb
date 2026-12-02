@@ -18,6 +18,7 @@ export const saveBrandingSchema = z.strictObject({
     .min(BRANDING_LIMITS.nameMin, `No mínimo ${BRANDING_LIMITS.nameMin} caracteres.`)
     .max(BRANDING_LIMITS.nameMax, `No máximo ${BRANDING_LIMITS.nameMax} caracteres.`),
   primaryColor: color('Cor principal'),
+  buttonColor: color('Cor dos botões').nullable().optional(),
   secondaryColor: color('Cor secundária'),
   inviteBarText: z
     .string()

@@ -212,13 +212,19 @@ export class CasinoService implements OnApplicationBootstrap, OnModuleDestroy {
       this.db.withTenant(tenant.id, (tx) =>
         tx.user.findFirst({
           where: { tenantId: tenant.id, id: session.userId },
-          select: { displayId: true, name: true, wallet: { select: { balanceGames: true, prizesGames: true } } },
+          select: {
+            displayId: true,
+            name: true,
+            casinoEnabled: true,
+            wallet: { select: { balanceGames: true, prizesGames: true } },
+          },
         }),
       ),
     ]);
     if (!game) throw gameNotFound();
     const wallet = player?.wallet;
     if (!player || !wallet) throw Errors.sessionInvalid();
+    if (!player.casinoEnabled) throw new AppError(403, 'FORBIDDEN', 'O Cassino foi desabilitado para esta unidade.');
 
     try {
       const launchUrl = await launchCasinoGame(casino, {

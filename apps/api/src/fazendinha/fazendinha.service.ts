@@ -120,6 +120,12 @@ export class FazendinhaService {
       if (hasSqlState(error, DAILY_LIMIT_SQLSTATE)) throw await dailyLimitExceeded(this.db, tenant.id, session.userId);
       // O banco confere o fechamento de novo (a extração pode fechar entre a validação e o INSERT).
       if (hasSqlState(error, DRAW_CLOSED_SQLSTATE)) throw drawClosed();
+      if (hasSqlState(error, 'SJ028')) {
+        throw new AppError(403, 'FORBIDDEN', 'Esta extração foi desabilitada para a unidade.');
+      }
+      if (hasSqlState(error, 'SJ029')) {
+        throw new AppError(403, 'FORBIDDEN', 'A Fazendinha foi desabilitada para esta unidade.');
+      }
       if (isUniqueViolation(error)) {
         if (JSON.stringify(error.meta ?? {}).includes('idempotency_key')) {
           const raced = await this.findByKey(tenant.id, session.userId, input.idempotencyKey);

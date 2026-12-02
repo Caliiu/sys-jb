@@ -3,7 +3,7 @@
 import { type FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Lock, FileText, ArrowRight } from 'lucide-react';
+import { Lock, User } from 'lucide-react';
 import AuthLayout from '@/components/auth/AuthLayout';
 import AuthInput from '@/components/auth/AuthInput';
 import FormError from '@/components/auth/FormError';
@@ -53,11 +53,8 @@ export default function LoginPage({ pushPublicKey = null }: { pushPublicKey?: st
   return (
     <AuthLayout>
       <header className="mb-6">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-white/70">Bem-vindo(a)</p>
-        <h1 className="mt-1.5 font-display text-[26px] leading-tight text-white">
-          Faça seu <span className="text-brand-gold">login</span>
-        </h1>
-        <p className="mt-2 text-[13.5px] leading-snug text-white/80">
+        <h1 className="text-3xl font-bold leading-tight tracking-tight">Faça seu login</h1>
+        <p className="mt-2 text-sm leading-relaxed text-slate-600">
           Acesse sua conta e aproveite todos os nossos recursos.
         </p>
       </header>
@@ -70,7 +67,7 @@ export default function LoginPage({ pushPublicKey = null }: { pushPublicKey?: st
             autoComplete="username"
             value={cpf}
             onChange={(e) => setCpf(maskCpfInput(e.target.value))}
-            icon={<FileText className="w-4 h-4" aria-hidden />}
+            icon={<User className="size-5" aria-hidden />}
           />
           <AuthInput
             type="password"
@@ -88,7 +85,7 @@ export default function LoginPage({ pushPublicKey = null }: { pushPublicKey?: st
           <button
             type="button"
             onClick={() => toast.comingSoon('Recuperação de senha')}
-            className="text-white text-[13px] font-medium"
+            className="text-brand-primary text-[13px] font-semibold"
           >
             Esqueceu sua senha?
           </button>
@@ -97,23 +94,22 @@ export default function LoginPage({ pushPublicKey = null }: { pushPublicKey?: st
         <button
           type="submit"
           disabled={isSubmitting}
-          className="w-full h-13 py-3.5 mt-6 rounded-2xl bg-gradient-to-r from-brand-orange to-brand-orangeDark text-white font-bold text-[15px] shadow-card active:scale-[0.98] transition-transform disabled:opacity-60"
+          className="mt-8 min-h-13 w-full rounded-2xl bg-brand-button py-3.5 text-[15px] font-bold text-white transition-transform active:scale-[0.98] disabled:opacity-60"
         >
           {isSubmitting ? 'Entrando...' : 'Entrar'}
         </button>
 
         <div className="flex items-center gap-3 my-5" aria-hidden>
-          <span className="flex-1 h-px bg-white/30" />
-          <span className="text-white/80 text-[12px] font-medium">ou</span>
-          <span className="flex-1 h-px bg-white/30" />
+          <span className="flex-1 h-px bg-slate-200" />
+          <span className="text-slate-600 text-[12px] font-medium">ou</span>
+          <span className="flex-1 h-px bg-slate-200" />
         </div>
 
         <Link
           href="/cadastro"
-          className="w-full py-3.5 rounded-2xl bg-white/15 text-white font-bold text-[15px] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+          className="flex min-h-13 w-full items-center justify-center rounded-2xl bg-slate-200/70 py-3.5 text-[15px] font-bold text-brand-primary transition-transform active:scale-[0.98]"
         >
           Cadastre-se
-          <ArrowRight className="w-4 h-4" aria-hidden />
         </Link>
       </form>
     </AuthLayout>

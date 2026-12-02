@@ -268,7 +268,7 @@ export default function CaixaFlow({ game, contest: initial, quotes, wallet, onWa
               startTransition(finalize);
             }}
             disabled={pending || items.length === 0 || !sale || items.some((item) => item.quoteCents <= 0)}
-            className="h-14 w-full rounded-xl bg-brand-primary text-[16px] font-bold text-white disabled:opacity-60"
+            className="h-14 w-full rounded-xl bg-brand-button text-[16px] font-bold text-white disabled:opacity-60"
           >
             {pending ? 'Aguarde…' : 'Finalizar'}
           </button>
@@ -395,7 +395,7 @@ export default function CaixaFlow({ game, contest: initial, quotes, wallet, onWa
             <button
               type="button"
               onClick={() => go('cart')}
-              className="h-12 w-full rounded-xl bg-brand-orange text-[15px] font-bold text-white"
+              className="h-12 w-full rounded-xl bg-brand-buttonOrange text-[15px] font-bold text-white"
             >
               Ver carrinho ({items.length}) · {formatBrl(total)}
             </button>

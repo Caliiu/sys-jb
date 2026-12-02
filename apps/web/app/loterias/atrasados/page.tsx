@@ -25,9 +25,11 @@ export default async function Page({
   if (!ctx.ok) return <TenantUnavailable hostname={ctx.hostname} message={ctx.message} />;
   if (!ctx.me) unauthorized();
 
-  const raw = (await searchParams).sorteio;
+  const { sorteio: raw, origem } = await searchParams;
+  const fromHome = origem === 'inicio';
+  const baseHref = fromHome ? `${ROUTES.overdue}?origem=inicio` : ROUTES.overdue;
   const drawId = parseOverdueDrawId(raw);
-  if (raw !== undefined && !drawId) redirect(ROUTES.overdue);
+  if (raw !== undefined && !drawId) redirect(baseHref);
 
   const schedule = await loadDraws(ctx.hostname);
   if (!schedule) {
@@ -37,7 +39,7 @@ export default async function Page({
   }
   // Sem resultado ligado não há histórico para contar.
   const draws = schedule.draws.filter((draw) => draw.result !== null);
-  if (drawId && !draws.some((draw) => draw.id === drawId)) redirect(ROUTES.overdue);
+  if (drawId && !draws.some((draw) => draw.id === drawId)) redirect(baseHref);
 
   const overdue = drawId ? await loadOverdue(ctx.hostname, drawId) : null;
 
@@ -48,6 +50,7 @@ export default async function Page({
           <OverdueScreen
             key={drawId ?? 'none'}
             draws={draws}
+            fromHome={fromHome}
             selectedId={drawId}
             overdue={overdue}
             failed={drawId !== null && overdue === null}

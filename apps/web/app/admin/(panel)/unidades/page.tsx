@@ -39,13 +39,14 @@ export default async function Page({
   const readQuotes = can(session.operator, 'quotes.read');
   const manageQuotes = can(session.operator, 'quotes.manage');
 
-  const [regions, listed, opened, tables, promoters, player] = await Promise.all([
+  const [regions, listed, opened, tables, promoters, player, drawCatalog] = await Promise.all([
     adminApi.listRegionOptions?.(session) ?? null,
     adminApi.listUsers(session, unitsApiQuery(query)),
     unitId ? adminApi.getUser(session, unitId) : null,
     readQuotes ? adminApi.listQuoteTables(session) : null,
     adminApi.listPromoterOptions(session),
     query.userId ? adminApi.getUser(session, query.userId) : null,
+    unitId && can(session.operator, 'draws.read') ? adminApi.listDraws(session) : null,
   ]);
 
   if (!listed.ok) {
@@ -87,10 +88,13 @@ export default async function Page({
       // Sem as opções (falha pontual), o filtro de promotor some; o da URL continua valendo.
       promoters={promoters.ok ? promoters.data : null}
       regions={regions?.ok ? regions.data : []}
+      draws={drawCatalog?.ok ? drawCatalog.data.draws : null}
       player={player?.ok ? { id: player.data.id, displayId: player.data.displayId, name: player.data.name } : null}
       nowIso={new Date().toISOString()}
       permissions={{
         manageUnits: can(session.operator, 'units.manage'),
+        updateProfile: can(session.operator, 'users.update'),
+        changeStatus: can(session.operator, 'users.status'),
         manageQuotes,
         adjustWallet: can(session.operator, 'wallet.adjust'),
       }}

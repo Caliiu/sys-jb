@@ -6,6 +6,7 @@ type BrandingPreviewProps = {
   name: string;
   primaryColor: string;
   secondaryColor: string;
+  buttonColor?: string | null;
   inviteBarText: string;
   inviteBarEnabled: boolean;
   /** Logo escolhida (blob:), a salva ou a padrão; null = só a inicial do nome. */
@@ -36,13 +37,14 @@ export function BrandingPreview({
   name,
   primaryColor,
   secondaryColor,
+  buttonColor,
   inviteBarText,
   inviteBarEnabled,
   logoUrl,
 }: BrandingPreviewProps) {
   const displayName = name.trim() || 'Nome da banca';
   return (
-    <figure data-testid="branding-preview" style={brandStyle({ primaryColor, secondaryColor })} className="w-full">
+    <figure data-testid="branding-preview" style={brandStyle({ primaryColor, secondaryColor, buttonColor })} className="w-full">
       <div aria-hidden className="flex flex-col items-center gap-3">
         {/* Aba do navegador */}
         <div className="flex w-full max-w-[316px] items-center gap-2 rounded-t-lg border border-b-0 bg-muted/40 px-3 py-2">
@@ -60,7 +62,7 @@ export function BrandingPreview({
             )}
             <div className="h-6 w-full rounded bg-white/90" />
             <div className="h-6 w-full rounded bg-white/90" />
-            <div className="h-6 w-full rounded bg-brand-orange" />
+            <div className="h-6 w-full rounded bg-brand-button" />
           </div>
 
           {/* Topo do início */}

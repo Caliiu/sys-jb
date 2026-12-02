@@ -570,7 +570,7 @@ export default function LotteriesScreen({
           <button
             type="button"
             onClick={() => go('cart')}
-            className="h-14 w-full rounded-xl bg-brand-orange text-[16px] font-bold text-white"
+            className="h-14 w-full rounded-xl bg-brand-buttonOrange text-[16px] font-bold text-white"
           >
             Voltar as apostas
           </button>

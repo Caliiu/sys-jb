@@ -55,6 +55,14 @@ async function player(funds = 10_000) {
   await asTenant(migratorPool, auroraId, (c) =>
     c.query('SELECT wallet_manual_adjust($1, $2, 0, 0, $3)', [person.id, funds, 'crédito de teste']),
   );
+  const manager = await loginOperator(app, 'aurora');
+  const credit = await manager.http.post(`/v1/admin/users/${person.id}/wallet/credits`, {
+    idempotencyKey: randomUUID(),
+    bucket: 'games',
+    amountCents: funds,
+    note: 'Crédito Games para o teste',
+  });
+  expect(credit.status, JSON.stringify(credit.body)).toBe(201);
   return api(app, 'aurora', KEYS.aurora, { 'X-Session-Token': (login.body as LoginResponse).token });
 }
 
@@ -140,6 +148,53 @@ describe('GET /v1/draws (jogador)', () => {
 
   it('exige sessão', async () => {
     expect((await api(app, 'aurora').get('/v1/draws')).status).toBe(401);
+  });
+
+  it('aplica as extrações desabilitadas da unidade no catálogo de venda e na compra', async () => {
+    const person = await createUser(app, 'aurora');
+    const login = await api(app, 'aurora').post('/v1/auth/login', {
+      document: person.document,
+      password: 'correct horse battery staple',
+    });
+    const http = api(app, 'aurora', KEYS.aurora, { 'X-Session-Token': (login.body as LoginResponse).token });
+    const manager = await loginOperator(app, 'aurora');
+    const name = 'LT PT RIO 09HS';
+    const catalog = (await http.get('/v1/draws')).body as DrawSchedule;
+    const draw = catalog.draws.find((item) => item.name === name)!;
+    const settingsPath = `/v1/admin/users/${person.id}/settings`;
+
+    const wrong = await manager.http.patch(settingsPath, { disabledDrawIds: [randomUUID()] });
+    expect(wrong.status).toBe(400);
+    const blocked = await manager.http.patch(settingsPath, { disabledDrawIds: [draw.id] });
+    expect(blocked.status, JSON.stringify(blocked.body)).toBe(200);
+    expect(blocked.body.disabledDrawIds).toEqual([draw.id]);
+
+    const onSale = async () => ((await http.get('/v1/draws/sales')).body as DrawSchedule).draws;
+    expect((await onSale()).some((item) => item.id === draw.id)).toBe(false);
+    expect(((await http.get('/v1/draws')).body as DrawSchedule).draws).toEqual(catalog.draws);
+
+    const farm = await http.post('/v1/fazendinha/bets', fazendinhaBet(name, 9));
+    expect(farm.status, JSON.stringify(farm.body)).toBe(403);
+    const ticket = await http.post('/v1/lotteries/tickets', {
+      idempotencyKey: randomUUID(),
+      drawDate: TOMORROW,
+      draws: [{ name, hour: 9 }],
+      items: [
+        { modality: 'milhar', placement: 'p1', guesses: ['3452'], amountCents: 100, split: 'total', quoteCents: 800_000 },
+      ],
+    });
+    expect(ticket.status, JSON.stringify(ticket.body)).toBe(403);
+
+    expect((await manager.http.patch(settingsPath, { disabledDrawIds: [] })).status).toBe(200);
+    expect((await onSale()).some((item) => item.id === draw.id)).toBe(true);
+
+    const withoutFarm = await manager.http.patch(settingsPath, { fazendinhaEnabled: false });
+    expect(withoutFarm.status, JSON.stringify(withoutFarm.body)).toBe(200);
+    expect((await http.get('/v1/me')).body.fazendinhaEnabled).toBe(false);
+    expect((await onSale()).find((item) => item.id === draw.id)?.games).toEqual(['lotteries']);
+    const forbiddenFarm = await http.post('/v1/fazendinha/bets', fazendinhaBet(name, 9));
+    expect(forbiddenFarm.status, JSON.stringify(forbiddenFarm.body)).toBe(403);
+    expect(forbiddenFarm.body.message).toMatch(/Fazendinha/);
   });
 });
 
@@ -278,7 +333,7 @@ describe('painel: /v1/admin/draws', () => {
 
     // Nada foi auditado nas tentativas recusadas.
     const audit = await session.http.get('/v1/admin/audit');
-    expect(audit.body.items.map((e: { action: string }) => e.action)).toEqual(['draw.update']);
+    expect(audit.body.items.map((e: { action: string }) => e.action)).toEqual(['draw.update', 'wallet.credit']);
   });
 
   it('desativado some da tela e não vende', async () => {
@@ -347,6 +402,7 @@ describe('concorrência entre compra e cadastro', () => {
       expect(await deactivate).toBe('SJ005');
       await admin.query('ROLLBACK');
     } finally {
+      await Promise.allSettled([buyer.query('ROLLBACK'), admin.query('ROLLBACK')]);
       buyer.release();
       admin.release();
     }
@@ -375,6 +431,7 @@ describe('concorrência entre compra e cadastro', () => {
       await admin.query('COMMIT');
       expect(await purchase).toBe('SJ002');
     } finally {
+      await admin.query('ROLLBACK').catch(() => {});
       admin.release();
     }
   });

@@ -13,7 +13,7 @@ interface CassinoBannerProps {
 }
 
 const baseClass =
-  'relative w-[calc(100%-2rem)] mx-4 mt-1 h-28 rounded-xl2 overflow-hidden shadow-card text-left block active:scale-[0.98] transition-transform';
+  'relative mx-4 block h-28 w-[calc(100%-2rem)] overflow-hidden rounded-2xl text-left shadow-sm transition-transform active:scale-[0.98]';
 
 export default function CassinoBanner({ modalities, isLoading }: CassinoBannerProps) {
   const modality = findModality(modalities, 'cassino');

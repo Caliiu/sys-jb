@@ -2,15 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { digitsOnly, INVITE_CODE_PATTERN } from '@sysjb/contracts';
 import type { Prisma, User, UserStatus, Wallet } from '@sysjb/database';
 import type { TenantTx } from '../database/database.service.js';
-import { ADMIN_LIST_SELECT, type UnitSource } from './admin-user.mapper.js';
+import { ADMIN_LIST_SELECT, type AdminUserListSource } from './admin-user.mapper.js';
 import type { ListUsersQuery } from './admin.schemas.js';
 
-type ListRow = Pick<User, 'id' | 'displayId' | 'name' | 'document' | 'phone' | 'status' | 'createdAt'> &
-  UnitSource & {
-    referredBy: Pick<User, 'id' | 'displayId' | 'name' | 'promoterCommissionBps'> | null;
-  };
 type DetailRow = Omit<User, 'passwordHash'> & {
   wallet: Wallet | null;
+  collector: Pick<User, 'name'> | null;
   sessions: Array<{ createdAt: Date }>;
   referredBy: Pick<User, 'id' | 'displayId' | 'name' | 'promoterCommissionBps'> | null;
 };
@@ -40,16 +37,31 @@ export function searchFilter(search: string): Prisma.UserWhereInput {
 /** Consultas do painel sobre users. Toda operação filtra por tenantId, além do RLS da transação. */
 @Injectable()
 export class AdminUsersRepository {
-  async list(tx: TenantTx, tenantId: string, query: ListUsersQuery): Promise<{ rows: ListRow[]; total: number }> {
+  async list(
+    tx: TenantTx,
+    tenantId: string,
+    query: ListUsersQuery,
+  ): Promise<{ rows: AdminUserListSource[]; total: number }> {
     const where: Prisma.UserWhereInput = {
       tenantId,
       ...(query.status ? { status: query.status } : {}),
       ...(query.userId ? { id: query.userId } : {}),
       ...(query.region !== undefined ? { region: query.region === 'none' ? null : query.region } : {}),
       ...(query.search ? searchFilter(query.search) : {}),
-      // Indicados do promotor: quem indicou tem de ser promotor (id de jogador comum não lista nada).
       ...(query.promoterId
-        ? { referredByUserId: query.promoterId, referredBy: { promoterCommissionBps: { not: null } } }
+        ? {
+            AND: {
+              OR: [
+                { collectorId: query.promoterId, collector: { promoterCommissionBps: { not: null } } },
+                {
+                  collectorId: null,
+                  collectorCommissionBps: null,
+                  referredByUserId: query.promoterId,
+                  referredBy: { promoterCommissionBps: { not: null } },
+                },
+              ],
+            },
+          }
         : {}),
     };
     const rows = await tx.user.findMany({
@@ -70,6 +82,7 @@ export class AdminUsersRepository {
       omit: { passwordHash: true },
       include: {
         wallet: true,
+        collector: { select: { name: true } },
         sessions: { orderBy: { createdAt: 'desc' }, take: 1, select: { createdAt: true } },
         referredBy: { select: { id: true, displayId: true, name: true, promoterCommissionBps: true } },
       },

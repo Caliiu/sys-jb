@@ -8,6 +8,7 @@ import {
   PASSWORD_MAX,
   PASSWORD_MIN,
   passwordProblem,
+  UNIT_TYPES,
 } from '@sysjb/contracts';
 
 const name = z
@@ -104,7 +105,7 @@ export const createUserSchema = z
   });
 
 /**
- * PATCH do painel: só dados de cadastro (sem avatar). Campo ausente mantém o valor; null só limpa o email.
+ * PATCH do painel: dados de cadastro, observações e acesso Web. Campos ausentes mantêm os valores.
  */
 export const adminUpdateUserSchema = z
   .strictObject({
@@ -112,6 +113,16 @@ export const adminUpdateUserSchema = z
     phone: phone.optional(),
     document: document.optional(),
     email: email.nullable().optional(),
+    unitNotes: z
+      .string()
+      .trim()
+      .max(1000, 'Use até 1000 caracteres.')
+      .transform((value) => value || null)
+      .nullable()
+      .optional(),
+    webAccessEnabled: z.boolean().optional(),
+    unitType: z.enum(UNIT_TYPES).optional(),
+    password: password.optional(),
   })
   .refine((patch) => Object.values(patch).some((v) => v !== undefined), 'Informe ao menos um campo para atualizar.');
 

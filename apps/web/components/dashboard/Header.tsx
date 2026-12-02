@@ -13,12 +13,12 @@ interface HeaderProps {
 
 export default function Header({ userName, unitId, menuOpen, menuId, onMenuClick }: HeaderProps) {
   return (
-    <header className="flex items-center gap-3 bg-brand-primary px-4 py-3">
-      <TenantLogo size={36} className="w-9 h-9 shrink-0" />
+    <header className="flex items-center gap-3 rounded-b-3xl bg-gradient-to-br from-brand-primary to-brand-primaryDark px-4 pt-5 pb-10 shadow-sm">
+      <TenantLogo size={48} className="size-12 shrink-0" />
 
       <div className="flex-1 min-w-0">
-        <p className="text-white text-[13px] font-bold leading-tight truncate">Olá, {userName}</p>
-        <p className="text-white/75 text-[11px] leading-tight">{unitId}</p>
+        <p className="truncate text-base font-bold leading-tight text-white sm:text-lg">Olá, {userName}</p>
+        <p className="mt-1 text-xs leading-tight text-white/85">ID: {unitId}</p>
       </div>
 
       <MenuButton open={menuOpen} controlsId={menuId} onClick={onMenuClick} />

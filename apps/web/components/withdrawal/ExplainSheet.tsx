@@ -43,7 +43,7 @@ export default function ExplainSheet({ open, onClose }: ExplainSheetProps) {
       <button
         type="button"
         onClick={onClose}
-        className="mt-6 flex h-11 w-full items-center justify-center rounded-xl bg-brand-orange text-[14px] font-bold text-white"
+        className="mt-6 flex h-11 w-full items-center justify-center rounded-xl bg-brand-buttonOrange text-[14px] font-bold text-white"
       >
         Entendi
       </button>

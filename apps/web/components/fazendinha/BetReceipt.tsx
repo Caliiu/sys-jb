@@ -112,7 +112,7 @@ export default function BetReceipt({ bet, onNewBet }: BetReceiptProps) {
         <button
           type="button"
           onClick={onNewBet}
-          className="w-full h-14 rounded-xl bg-brand-orange text-white text-[17px] font-bold active:scale-[0.99] transition-transform"
+          className="w-full h-14 rounded-xl bg-brand-buttonOrange text-white text-[17px] font-bold active:scale-[0.99] transition-transform"
         >
           Nova aposta
         </button>

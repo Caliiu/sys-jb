@@ -62,18 +62,20 @@ export default function DashboardPage({
   };
 
   return (
-    <div style={brandStyle(tenant)} className="app-shell bg-[#EDEDED] font-body">
+    <div style={brandStyle(tenant)} className="app-shell bg-slate-100 font-body">
       <InviteProvider inviteCode={user.inviteCode}>
         <TopBar userName={user.name} unitId={code} />
 
         <main>
           <h1 className="sr-only">Início</h1>
           <BalanceCard initialWallet={user.wallet} />
-          {homeLayout.blocks
-            .filter((block) => block.visible)
-            .map((block) => (
-              <Fragment key={block.id}>{blocks[block.id]}</Fragment>
-            ))}
+          <div className="space-y-2">
+            {homeLayout.blocks
+              .filter((block) => block.visible)
+              .map((block) => (
+                <Fragment key={block.id}>{blocks[block.id]}</Fragment>
+              ))}
+          </div>
         </main>
         <Footer version={APP_VERSION} />
 

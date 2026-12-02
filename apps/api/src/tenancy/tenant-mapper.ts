@@ -10,6 +10,7 @@ export const TENANT_SELECT = {
   logoUrl: true,
   logoUpdatedAt: true,
   primaryColor: true,
+  buttonColor: true,
   secondaryColor: true,
   inviteBarText: true,
   inviteBarEnabled: true,
@@ -25,6 +26,7 @@ interface TenantRow {
   logoUrl: string | null;
   logoUpdatedAt: Date | null;
   primaryColor: string;
+  buttonColor: string | null;
   secondaryColor: string;
   inviteBarText: string;
   inviteBarEnabled: boolean;
@@ -46,6 +48,7 @@ export function toResolvedTenant(row: TenantRow): ResolvedTenant {
     domain: row.domain,
     logoUrl: row.logoUpdatedAt ? uploadedLogoUrl(row.logoUpdatedAt) : row.logoUrl,
     primaryColor: row.primaryColor,
+    ...(row.buttonColor ? { buttonColor: row.buttonColor } : {}),
     secondaryColor: row.secondaryColor,
     inviteBarText: row.inviteBarText,
     inviteBarEnabled: row.inviteBarEnabled,
@@ -60,6 +63,7 @@ export function toPublicTenant(tenant: ResolvedTenant): PublicTenant {
     slug: tenant.slug,
     logoUrl: tenant.logoUrl,
     primaryColor: tenant.primaryColor,
+    ...(tenant.buttonColor ? { buttonColor: tenant.buttonColor } : {}),
     secondaryColor: tenant.secondaryColor,
     inviteBarText: tenant.inviteBarText,
     inviteBarEnabled: tenant.inviteBarEnabled,

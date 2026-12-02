@@ -44,7 +44,7 @@ type PublicUserSource = Pick<
   User,
   'id' | 'name' | 'email' | 'phone' | 'document' | 'avatar' | 'displayId' | 'inviteCode'
 > &
-  Partial<Pick<User, 'retainPrizes'>>;
+  Partial<Pick<User, 'retainPrizes' | 'fazendinhaEnabled' | 'casinoEnabled'>>;
 
 /**
  * Mapeamento explícito entidade -> contrato público. Nunca expõe tenantId, timestamps,
@@ -60,6 +60,8 @@ export function toPublicUser(user: PublicUserSource, wallet: Wallet): PublicUser
     avatar: user.avatar ?? null,
     displayId: user.displayId,
     inviteCode: user.inviteCode,
+    ...(user.fazendinhaEnabled === false && { fazendinhaEnabled: false }),
+    ...(user.casinoEnabled === false && { casinoEnabled: false }),
     wallet: toPublicWallet(wallet, user.retainPrizes ?? false),
     ...promoterFields(),
   };

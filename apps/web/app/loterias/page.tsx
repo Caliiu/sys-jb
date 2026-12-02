@@ -21,7 +21,7 @@ export default async function Page() {
   // Concursos da Caixa: sem eles, só Quininha, Seninha e Super15 avisam (a Tradicional continua).
   const [quotes, schedule, caixaContests, rechargeBonus] = await Promise.all([
     loadQuotes(ctx.hostname),
-    loadDraws(ctx.hostname),
+    loadDraws(ctx.hostname, 'sales'),
     loadCaixaContests(ctx.hostname),
     loadDepositBonusOffers(ctx.hostname),
   ]);

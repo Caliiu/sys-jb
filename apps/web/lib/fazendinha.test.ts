@@ -37,17 +37,17 @@ describe('fazendinha', () => {
     expect(dayLabel('2026-09-29T02:00:00.000Z', 0)).toBe('Hoje - 28/09');
   });
 
-  it('hoje só mostra as que ainda vendem; outros dias, todas as da Fazendinha que correm no dia, por horário', () => {
+  it('mostra as extrações abertas na ordem do cadastro', () => {
     const names = (offset: number) => openLotteries(TEST_SCHEDULE, NOW, drawDateOf(NOW, offset)).map(lotteryLabel);
     expect(names(0)).toEqual([
       'LT PT RIO 11HS',
-      'LT NACIONAL 12HS',
-      'LT BAHIA 12HS',
       'LT PT RIO 14HS',
-      'LT BAHIA 15HS',
       'LT PT RIO 16HS',
       'LT PT RIO 21HS',
+      'LT NACIONAL 12HS',
       'LT NACIONAL 23HS',
+      'LT BAHIA 12HS',
+      'LT BAHIA 15HS',
     ]);
     // Terça: sem Federal; Capital é só Loterias.
     expect(names(1)).toHaveLength(10);

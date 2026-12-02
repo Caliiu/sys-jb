@@ -1,6 +1,6 @@
 import { notFound, unauthorized } from 'next/navigation';
 import CasinoGameScreen from '@/components/casino/CasinoGameScreen';
-import { TenantUnavailable } from '@/components/ui/Notice';
+import Notice, { TenantUnavailable } from '@/components/ui/Notice';
 import { launchCasinoGame, parseCasinoGameId } from '@/lib/casino';
 import { resolveRequest } from '@/lib/request-context';
 
@@ -14,6 +14,13 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const ctx = await resolveRequest();
   if (!ctx.ok) return <TenantUnavailable hostname={ctx.hostname} message={ctx.message} />;
   if (!ctx.me) unauthorized();
+  if (ctx.me.casinoEnabled === false) {
+    return (
+      <Notice title="Cassino desabilitado">
+        <p>Esta unidade está sem acesso ao Cassino.</p>
+      </Notice>
+    );
+  }
 
   const id = parseCasinoGameId((await params).id);
   if (id === null) notFound();

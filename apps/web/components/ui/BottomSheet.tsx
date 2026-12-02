@@ -13,6 +13,7 @@ interface BottomSheetProps {
   /** 'panel': foca a folha em vez do primeiro botão (sem contorno de foco num botão ao abrir). */
   initialFocus?: 'first' | 'panel';
   children: ReactNode;
+  backdropClassName?: string;
 }
 
 /** Fecha a folha com a animação de saída (para botões dentro dela, ex.: "Fechar"). */
@@ -38,6 +39,7 @@ export default function BottomSheet({
   dismissible = true,
   initialFocus = 'first',
   children,
+  backdropClassName,
 }: BottomSheetProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ startY: number; startTime: number } | null>(null);
@@ -105,7 +107,7 @@ export default function BottomSheet({
   return (
     <div
       onClick={close}
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/50 transition-opacity motion-safe:animate-backdrop-in"
+      className={`fixed inset-0 z-[80] flex items-end justify-center bg-black/50 transition-opacity motion-safe:animate-backdrop-in ${backdropClassName ?? ''}`}
       style={{ opacity: closing ? 0 : 1, transitionDuration: `${ANIMATION_MS}ms` }}
     >
       <div

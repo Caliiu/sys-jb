@@ -1,6 +1,6 @@
 'use client';
 
-import { type AdminQuoteTable, MAX_QUOTE_PRIZE_CENTS } from '@sysjb/contracts';
+import { type AdminQuoteTable, MAX_QUOTE_PRIZE_CENTS, type TraditionalQuoteModality } from '@sysjb/contracts';
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Pencil } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Fragment, useMemo, useState, useTransition } from 'react';
@@ -37,6 +37,19 @@ const GAMES: ReadonlyArray<{ id: QuoteGameId; title: string; hint: string }> = [
 ];
 
 const FILTER_MAX = 60;
+const QUOTE_VIEWS = {
+  traditional10: 'Tradicional 1/10',
+  uruguaia: 'Lot. Uruguaia',
+  quininha: 'Quininha',
+  seninha: 'Seninha',
+  super15: 'Super15',
+} as const;
+type QuoteView = keyof typeof QUOTE_VIEWS;
+const TRADITIONAL_10_REFERENCE = new Set<TraditionalQuoteModality>([
+  'unidade', 'grupo', 'dezena', 'centena', 'milhar', 'duque_gp', 'terno_gp', 'quadra_gp',
+  'quina_gp_8_5', 'sena_gp_10_6', 'duque_dez', 'terno_dez_seco', 'terno_dez', 'palpitao',
+  'passe_vai', 'passe_vai_vem',
+]);
 
 type QuoteValuesTableProps = {
   table: AdminQuoteTable;
@@ -63,7 +76,22 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
 
   const rows = useMemo(() => quoteRows(current), [current]);
   const [filter, setFilter] = useState('');
-  const visible = useMemo(() => filterQuoteRows(rows, filter), [rows, filter]);
+  const [reference, setReference] = useState<QuoteView | null>(null);
+  const visible = filterQuoteRows(
+    reference
+      ? rows.filter((row) => {
+          if (reference !== 'traditional10' && reference !== 'uruguaia') {
+            return row.family === `caixa-${reference}`;
+          }
+          return (
+            row.game === 'tradicional' &&
+            TRADITIONAL_10_REFERENCE.has(row.modality) &&
+            (reference !== 'uruguaia' || row.modality !== 'milhar')
+          );
+        })
+      : rows,
+    filter,
+  );
 
   const [editing, setEditingState] = useState(false);
   const [draft, setDraft] = useState<Record<string, number>>({});
@@ -72,7 +100,7 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
   const [pending, startTransition] = useTransition();
   // Famílias abertas (a tabela abre recolhida). Com filtro, as famílias com resultado aparecem abertas.
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
-  const filtering = filter.trim() !== '';
+  const filtering = reference !== null || filter.trim() !== '';
   const allFamilies = useMemo(() => [...new Set(rows.map((row) => row.family))], [rows]);
   const allExpanded = allFamilies.every((family) => expanded.has(family));
 
@@ -164,6 +192,7 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
 
   const groups = GAMES.map((game) => ({
     ...game,
+    title: reference ? QUOTE_VIEWS[reference] : game.title,
     families: groupQuoteRows(visible.filter((row) => row.game === game.id)),
   })).filter((group) => group.families.length > 0);
 
@@ -180,6 +209,17 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
           className="h-9 w-full sm:w-72"
         />
         <div className="flex flex-wrap gap-2">
+          {(Object.keys(QUOTE_VIEWS) as QuoteView[]).map((view) => (
+            <Button
+              key={view}
+              type="button"
+              variant={reference === view ? 'secondary' : 'outline'}
+              aria-pressed={reference === view}
+              onClick={() => setReference((current) => (current === view ? null : view))}
+            >
+              {QUOTE_VIEWS[view]}
+            </Button>
+          ))}
           {!filtering && (
             <Button
               type="button"
@@ -197,6 +237,17 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
           )}
         </div>
       </div>
+
+      {reference === 'traditional10' && (
+        <p className="text-sm text-muted-foreground">
+          As cotações destas modalidades são compartilhadas com a Tradicional 1/7.
+        </p>
+      )}
+      {reference === 'uruguaia' && (
+        <p className="text-sm text-muted-foreground">
+          Em Duque GP e Terno GP, o valor vale para aposta seca. Esta visão usa as cotações da tabela Tradicional.
+        </p>
+      )}
 
       {editing && (
         <p className="text-sm text-muted-foreground">

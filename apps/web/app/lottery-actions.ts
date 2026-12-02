@@ -123,7 +123,7 @@ async function send(
       MESSAGES[code] ??
       // Conflitos e limite diário têm mensagem própria da API (com o quanto ainda dá para apostar hoje), pronta para a
       // tela e sem dados pessoais.
-      (code === 'CONFLICT' || code === 'DAILY_LIMIT_EXCEEDED' ? res.error.message : undefined) ??
+      (code === 'CONFLICT' || code === 'DAILY_LIMIT_EXCEEDED' || code === 'FORBIDDEN' ? res.error.message : undefined) ??
       (res.status >= 500 ? 'Serviço indisponível. Tente novamente.' : 'Não foi possível concluir a aposta.'),
   };
 }

@@ -28,7 +28,7 @@ export default function SuccessDialog({ open, onClose }: { open: boolean; onClos
         <button
           type="button"
           onClick={onClose}
-          className="mt-5 h-12 w-full rounded-xl bg-brand-orange text-[16px] font-bold text-white"
+          className="mt-5 h-12 w-full rounded-xl bg-brand-buttonOrange text-[16px] font-bold text-white"
         >
           Fechar
         </button>

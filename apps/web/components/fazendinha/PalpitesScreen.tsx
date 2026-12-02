@@ -233,7 +233,7 @@ export default function PalpitesScreen({ ticket, sold, onPurchased, onSoldOut, o
           type="button"
           disabled={selected.length === 0}
           onClick={() => setConfirming(true)}
-          className="w-full h-12 mt-4 rounded-lg bg-brand-orange text-white text-[16px] font-bold active:scale-[0.99] transition-transform disabled:opacity-50"
+          className="w-full h-12 mt-4 rounded-lg bg-brand-buttonOrange text-white text-[16px] font-bold active:scale-[0.99] transition-transform disabled:opacity-50"
         >
           Finalizar
         </button>

@@ -3,6 +3,8 @@ import {
   type AdminUnitSettings,
   type AdminUserDetail,
   type AdminUserListItem,
+  UNIT_TYPES,
+  type UnitType,
   defaultQuotes,
 } from '@sysjb/contracts';
 import type { User, Wallet } from '@sysjb/database';
@@ -72,16 +74,23 @@ export const ADMIN_LIST_SELECT = {
   status: true,
   createdAt: true,
   ...UNIT_SELECT,
+  collectorCommissionBps: true,
+  collector: { select: { id: true, displayId: true, name: true, promoterCommissionBps: true } },
   referredBy: { select: { id: true, displayId: true, name: true, promoterCommissionBps: true } },
 } as const;
 
-type ListSource = Pick<User, 'id' | 'displayId' | 'name' | 'document' | 'phone' | 'status' | 'createdAt'> &
+export type AdminUserListSource = Pick<
+  User,
+  'id' | 'displayId' | 'name' | 'document' | 'phone' | 'status' | 'createdAt' | 'collectorCommissionBps'
+> &
   UnitSource & {
+    collector: Pick<User, 'id' | 'displayId' | 'name' | 'promoterCommissionBps'> | null;
     referredBy: Pick<User, 'id' | 'displayId' | 'name' | 'promoterCommissionBps'> | null;
   };
 
 /** Lista: CPF e telefone completos (só dígitos), para o operador identificar o usuário. */
-export function toAdminListItem(user: ListSource, tables: Map<string, QuoteTableRef>): AdminUserListItem {
+export function toAdminListItem(user: AdminUserListSource, tables: Map<string, QuoteTableRef>): AdminUserListItem {
+  const collector = user.collector ?? (user.collectorCommissionBps === null ? user.referredBy : null);
   return {
     ...toUnitSettings(user, tables),
     id: user.id,
@@ -92,16 +101,16 @@ export function toAdminListItem(user: ListSource, tables: Map<string, QuoteTable
     status: user.status,
     createdAt: user.createdAt.toISOString(),
     referredBy: user.referredBy ? toRef(user.referredBy) : null,
-    // O mesmo "indicado por", só quando é promotor (os percentuais se somam no fechamento).
     promoter:
-      user.referredBy?.promoterCommissionBps != null
-        ? { ...toRef(user.referredBy), commissionBps: user.referredBy.promoterCommissionBps }
+      collector?.promoterCommissionBps != null
+        ? { ...toRef(collector), commissionBps: user.collectorCommissionBps ?? collector.promoterCommissionBps }
         : null,
   };
 }
 
 type DetailSource = Omit<User, 'passwordHash'> & {
   referredBy: Pick<User, 'id' | 'displayId' | 'name' | 'promoterCommissionBps'> | null;
+  collector: Pick<User, 'name'> | null;
 };
 
 /** Detalhe: dados completos para o operador conferir e corrigir. Nunca inclui o hash da senha. */
@@ -114,10 +123,24 @@ export function toAdminDetail(
   return {
     ...toUnitSettings(user, unit.tables),
     todaySpentCents: unit.todaySpentCents,
+    disabledDrawIds: user.disabledDrawIds,
+    fazendinhaEnabled: user.fazendinhaEnabled,
+    casinoEnabled: user.casinoEnabled,
+    collectorId: user.collectorId,
+    collectorName: user.collector?.name ?? null,
+    unitModalityCommissionBps: user.unitModalityCommissionBps as Record<string, number>,
+    collectorCommissionBps: user.collectorCommissionBps,
+    collectorCommissionBase: user.collectorCommissionBase === 'net' ? 'net' : 'gross',
+    fazendinhaCollectorCommissionBps: user.fazendinhaCollectorCommissionBps,
     id: user.id,
     displayId: user.displayId,
     name: user.name,
     email: user.email ?? null,
+    unitNotes: user.unitNotes,
+    unitType: UNIT_TYPES.includes(user.unitType as UnitType)
+      ? (user.unitType as UnitType)
+      : user.promoterCommissionBps === null ? 'UNIT' : 'PROMOTER',
+    webAccessEnabled: user.webAccessEnabled,
     phone: user.phone,
     document: user.document,
     birthDate: user.birthDate.toISOString().slice(0, 10),

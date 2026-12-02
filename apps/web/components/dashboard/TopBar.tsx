@@ -15,7 +15,7 @@ export default function TopBar({ userName, unitId }: { userName: string; unitId:
 
   return (
     <>
-      <div ref={barRef} className="sticky top-0 z-30">
+      <div ref={barRef} className="relative">
         <TopBanner />
         <Header
           userName={userName}
@@ -25,7 +25,7 @@ export default function TopBar({ userName, unitId }: { userName: string; unitId:
           onMenuClick={() => setMenuOpen((v) => !v)}
         />
       </div>
-      <SideMenu id={SIDE_MENU_ID} open={menuOpen} onClose={closeMenu} />
+      <SideMenu id={SIDE_MENU_ID} open={menuOpen} onClose={closeMenu} backdropOverlap="1.25rem" />
     </>
   );
 }

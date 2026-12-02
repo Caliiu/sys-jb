@@ -51,10 +51,10 @@ export default function PrimaryTiles({ modalities, isLoading, cards }: PrimaryTi
   if (visible.length === 0) return null;
 
   return (
-    <div className="grid grid-cols-2 gap-1 px-4 mt-1">
+    <div className="grid grid-cols-2 gap-2 px-4">
       {visible.map((tile) => {
         const banner = findModality(modalities, tile.slug)?.bannerUrl;
-        const className = `relative block h-28 rounded-xl2 overflow-hidden shadow-card text-left active:scale-[0.98] transition-transform ${
+        const className = `relative block h-[clamp(7.25rem,33vw,9rem)] overflow-hidden rounded-2xl text-left shadow-sm transition-transform active:scale-[0.98] ${
           banner ? '' : `bg-gradient-to-br ${tile.gradient}`
         } ${visible.length === 1 ? 'col-span-2' : ''}`;
         // Banner da modalidade (cadastrado) substitui o card desenhado.
@@ -68,7 +68,7 @@ export default function PrimaryTiles({ modalities, isLoading, cards }: PrimaryTi
                 height={tile.image.height}
                 sizes="180px"
                 priority
-                className="absolute bottom-0 left-1/2 h-full w-auto max-w-full -translate-x-1/2 object-contain object-bottom"
+                className="absolute bottom-0 right-1 h-full w-auto max-w-full object-contain object-bottom"
               />
             )}
             {/* Sombra de baixo para cima: o nome (embaixo) fica legível sobre a imagem. */}

@@ -101,7 +101,7 @@ export default function RechargeForm({
       <button
         type="submit"
         disabled={submitting}
-        className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-primary to-[color-mix(in_srgb,var(--brand-primary)_80%,white)] text-[16px] font-bold text-white shadow-[0_8px_20px_-6px_var(--brand-primary)] active:scale-[0.98] transition-transform disabled:opacity-70"
+        className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-button to-brand-buttonLight text-[16px] font-bold text-white shadow-[0_8px_20px_-6px_var(--brand-primary)] active:scale-[0.98] transition-transform disabled:opacity-70"
       >
         {submitting ? 'Gerando Pix…' : 'Avançar'}
         <ArrowRight className="h-4.5 w-4.5" size={18} aria-hidden />

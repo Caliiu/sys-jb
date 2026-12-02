@@ -23,6 +23,8 @@ export const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
 export interface AdminBranding {
   name: string;
   primaryColor: string;
+  /** Cor de ação personalizada; ausente ou null mantém a cor padrão. */
+  buttonColor?: string | null;
   secondaryColor: string;
   inviteBarText: string;
   /** Barra ligada: aparece no topo de todas as telas do jogador. */
@@ -41,6 +43,8 @@ export interface AdminBranding {
 export interface SaveBrandingRequest {
   name: string;
   primaryColor: string;
+  /** null restaura a cor padrão; ausente mantém a configuração atual. */
+  buttonColor?: string | null;
   secondaryColor: string;
   inviteBarText: string;
   inviteBarEnabled: boolean;

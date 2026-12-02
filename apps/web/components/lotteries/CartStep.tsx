@@ -231,7 +231,7 @@ export default function CartStep({
           type="button"
           onClick={onNext}
           disabled={items.length === 0}
-          className="h-14 w-full rounded-xl bg-gradient-to-r from-brand-primary to-brand-primaryLight text-[17px] font-bold text-white disabled:opacity-40"
+          className="h-14 w-full rounded-xl bg-gradient-to-r from-brand-button to-brand-buttonLight text-[17px] font-bold text-white disabled:opacity-40"
         >
           Avançar
         </button>
@@ -322,7 +322,7 @@ function EditItemSheet({
         type="button"
         disabled={invalid}
         onClick={() => onSave({ ...item, guesses, amountCents: amount })}
-        className="mt-5 h-14 w-full rounded-xl bg-gradient-to-r from-brand-primary to-brand-primaryLight text-[17px] font-bold text-white disabled:opacity-40"
+        className="mt-5 h-14 w-full rounded-xl bg-gradient-to-r from-brand-button to-brand-buttonLight text-[17px] font-bold text-white disabled:opacity-40"
       >
         Concluir
       </button>

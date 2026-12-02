@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { DrawSchedule } from '@sysjb/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -197,8 +197,21 @@ describe('InviteModal', () => {
     const onClose = vi.fn();
     renderWithProviders(<InviteModal open onClose={onClose} inviteCode="CDYGE" />);
     await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     await userEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('fecha o QR de convite ao arrastar a barrinha para baixo', async () => {
+    const onClose = vi.fn();
+    renderWithProviders(<InviteModal open onClose={onClose} inviteCode="CDYGE" />);
+    const panel = screen.getByRole('dialog', { name: 'Escaneie o QR de convite' });
+    const handle = panel.querySelector('[data-sheet-handle]')!;
+    fireEvent.pointerDown(handle, { pointerId: 1, clientY: 100 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 250 });
+    expect(panel).toHaveStyle({ transform: 'translateY(150px)' });
+    fireEvent.pointerUp(handle, { pointerId: 1, clientY: 250 });
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   });
 });
 

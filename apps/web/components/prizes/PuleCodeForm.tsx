@@ -43,7 +43,7 @@ export default function PuleCodeForm({ action, defaultValue = '', error }: PuleC
       </div>
       <button
         type="submit"
-        className="h-12 w-full rounded-xl bg-brand-orange text-[16px] font-bold text-white active:scale-[0.99] transition-transform"
+        className="h-12 w-full rounded-xl bg-brand-buttonOrange text-[16px] font-bold text-white active:scale-[0.99] transition-transform"
       >
         Avançar
       </button>

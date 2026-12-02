@@ -91,7 +91,7 @@ export default function LotteryReceipt({ receipt, wallet, exitLabel, onExit, onQ
             <button
               type="button"
               onClick={onQuickBet}
-              className="h-14 flex-1 rounded-xl border-2 border-brand-orange bg-white text-[17px] font-bold text-brand-orange"
+              className="h-14 flex-1 rounded-xl border-2 border-brand-buttonOrange bg-white text-[17px] font-bold text-brand-buttonOrange"
             >
               + PULE
             </button>
@@ -99,7 +99,7 @@ export default function LotteryReceipt({ receipt, wallet, exitLabel, onExit, onQ
           <button
             type="button"
             onClick={onExit}
-            className="h-14 flex-1 rounded-xl bg-brand-orange text-[17px] font-bold text-white"
+            className="h-14 flex-1 rounded-xl bg-brand-buttonOrange text-[17px] font-bold text-white"
           >
             {exitLabel}
           </button>

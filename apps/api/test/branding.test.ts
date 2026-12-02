@@ -32,7 +32,7 @@ afterEach(async () => {
   await migratorPool.query('DELETE FROM tenant_logos');
   for (const t of Object.values(TEST_TENANTS)) {
     await migratorPool.query(
-      `UPDATE tenants SET name = $1, primary_color = '#112233', secondary_color = '#FFEEDD',
+      `UPDATE tenants SET name = $1, primary_color = '#112233', secondary_color = '#FFEEDD', button_color = NULL,
          invite_bar_text = DEFAULT, invite_bar_enabled = true, support_phone = NULL, logo_updated_at = NULL WHERE slug = $2`,
       [t.name, t.slug],
     );
@@ -142,12 +142,31 @@ describe('Identidade visual no painel', () => {
     expect(audit.body.items[0].details).toEqual({ fields: ['Barra de convite ligada'] });
   });
 
+  it('salva a cor dos botões por banca e permite restaurar o padrão', async () => {
+    const session = await loginOperator(app, 'aurora');
+    const endpoint = '/v1/admin/branding';
+    const saved = await session.http.put(endpoint, { ...BRANDING, buttonColor: '#f5a623' });
+    expect(saved.status).toBe(200);
+    expect(saved.body.buttonColor).toBe('#F5A623');
+    expect((await session.http.get(endpoint)).body.buttonColor).toBe('#F5A623');
+    expect((await api(app, 'aurora').get('/v1/tenant')).body.buttonColor).toBe('#F5A623');
+    expect((await api(app, 'boreal').get('/v1/tenant')).body).not.toHaveProperty('buttonColor');
+
+    const preserved = await session.http.put(endpoint, BRANDING);
+    expect(preserved.body.buttonColor).toBe('#F5A623');
+    const restored = await session.http.put(endpoint, { ...BRANDING, buttonColor: null });
+    expect(restored.status).toBe(200);
+    expect(restored.body).not.toHaveProperty('buttonColor');
+    expect((await api(app, 'aurora').get('/v1/tenant')).body).not.toHaveProperty('buttonColor');
+  });
+
   it('valida os campos', async () => {
     const session = await loginOperator(app, 'aurora');
     const cases: Array<[Record<string, unknown>, string]> = [
       [{ ...BRANDING, name: ' x ' }, 'name'],
       [{ ...BRANDING, name: 'x'.repeat(BRANDING_LIMITS.nameMax + 1) }, 'name'],
       [{ ...BRANDING, primaryColor: 'red' }, 'primaryColor'],
+      [{ ...BRANDING, buttonColor: '#FFF' }, 'buttonColor'],
       [{ ...BRANDING, secondaryColor: '#FFF' }, 'secondaryColor'],
       [{ ...BRANDING, inviteBarText: '   ' }, 'inviteBarText'],
       [{ ...BRANDING, inviteBarText: 'x'.repeat(BRANDING_LIMITS.inviteBarMax + 1) }, 'inviteBarText'],

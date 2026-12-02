@@ -1,4 +1,5 @@
 import type {
+  AdminDraw,
   AdminGiftMilharSettings,
   AdminPromoterOption,
   AdminQuoteTableSummary,
@@ -27,11 +28,15 @@ vi.mock('next/navigation', () => ({
 }));
 
 const updateUnitSettingsAction = vi.fn();
+const updateUnitProfileAction = vi.fn();
+const setUnitStatusAction = vi.fn();
 const saveGiftMilharSettingsAction = vi.fn();
 const creditWalletAction = vi.fn();
 const debitWalletAction = vi.fn();
 vi.mock('@/app/admin/actions', () => ({
   updateUnitSettingsAction: (...args: unknown[]) => updateUnitSettingsAction(...args),
+  updateUnitProfileAction: (...args: unknown[]) => updateUnitProfileAction(...args),
+  setUnitStatusAction: (...args: unknown[]) => setUnitStatusAction(...args),
   saveGiftMilharSettingsAction: (...args: unknown[]) => saveGiftMilharSettingsAction(...args),
   creditWalletAction: (...args: unknown[]) => creditWalletAction(...args),
   debitWalletAction: (...args: unknown[]) => debitWalletAction(...args),
@@ -148,6 +153,9 @@ function renderUnits({
   raw = {},
   detail = null,
   manageUnits = true,
+  updateProfile = false,
+  changeStatus = false,
+  draws = null,
   manageQuotes = true,
   quoteTables = TABLES,
   adjustWallet = false,
@@ -157,6 +165,9 @@ function renderUnits({
   raw?: Record<string, string>;
   detail?: UnitDetailState | null;
   manageUnits?: boolean;
+  updateProfile?: boolean;
+  changeStatus?: boolean;
+  draws?: AdminDraw[] | null;
   manageQuotes?: boolean;
   quoteTables?: AdminQuoteTableSummary[] | null;
   adjustWallet?: boolean;
@@ -170,7 +181,8 @@ function renderUnits({
       promoters={promoters}
       detail={detail}
       quoteTables={quoteTables}
-      permissions={{ manageUnits, manageQuotes, adjustWallet }}
+      draws={draws}
+      permissions={{ manageUnits, manageQuotes, adjustWallet, updateProfile, changeStatus }}
     />,
   );
 }
@@ -304,7 +316,140 @@ describe('Unidades: filtros', () => {
   });
 });
 
+const openSettingsTab = (name: string) => userEvent.click(within(screen.getByRole('dialog')).getByRole('tab', { name }));
+
 describe('Unidades: configurações da unidade', () => {
+  it('salva cobrador, base líquida e taxa específica da Fazendinha', async () => {
+    const saved = {
+      collectorId: PROMOTER_ID,
+      collectorCommissionBps: 750,
+      collectorCommissionBase: 'net',
+      fazendinhaCollectorCommissionBps: 275,
+    } as const;
+    updateUnitSettingsAction.mockResolvedValueOnce({ ok: true, data: detailUnit(saved) });
+    renderUnits({ detail: opened(detailUnit()) });
+    const sheet = within(screen.getByRole('dialog'));
+    await openSettingsTab('Cobrador');
+    await userEvent.click(sheet.getByRole('combobox', { name: 'Cobrador' }));
+    await userEvent.click(screen.getByRole('option', { name: /Promotor Balthazar/ }));
+    await userEvent.type(sheet.getByLabelText('Comissão do cobrador (%)'), '7,5');
+    await userEvent.click(sheet.getByRole('combobox', { name: 'Comissão sobre' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Líquido' }));
+    await openSettingsTab('Fazendinha');
+    await userEvent.type(sheet.getByLabelText('Comissão do cobrador na Fazendinha (%)'), '2,75');
+    await userEvent.click(sheet.getByRole('button', { name: 'Salvar Unidade' }));
+    expect(updateUnitSettingsAction).toHaveBeenCalledExactlyOnceWith(UNIT_ID, saved);
+  });
+
+  it('salva comissão por modalidade e permissões de Cassino e Fazendinha', async () => {
+    const saved = { unitModalityCommissionBps: { centena: 400 }, casinoEnabled: false, fazendinhaEnabled: false };
+    updateUnitSettingsAction.mockResolvedValueOnce({ ok: true, data: detailUnit(saved) });
+    renderUnits({ detail: opened(detailUnit()) });
+    const sheet = within(screen.getByRole('dialog'));
+    await openSettingsTab('Cotação');
+    await userEvent.selectOptions(sheet.getByLabelText('Modalidade'), 'centena');
+    await userEvent.type(sheet.getByLabelText('Comissão (%)'), '4');
+    await userEvent.click(sheet.getByRole('button', { name: 'Adicionar comissão' }));
+    await openSettingsTab('Loterias');
+    await userEvent.click(sheet.getByRole('switch', { name: 'Cassino' }));
+    await openSettingsTab('Fazendinha');
+    await userEvent.click(sheet.getByRole('switch', { name: 'Fazendinha' }));
+    await userEvent.click(sheet.getByRole('button', { name: 'Salvar Unidade' }));
+    expect(updateUnitSettingsAction).toHaveBeenCalledExactlyOnceWith(UNIT_ID, saved);
+  });
+
+  it('só bloqueia após confirmação e oferece desbloqueio ao concluir', async () => {
+    setUnitStatusAction.mockResolvedValueOnce({ ok: true, data: detailUnit({ status: 'BLOCKED' }) });
+    renderUnits({ detail: opened(detailUnit()), changeStatus: true });
+    const sheet = within(screen.getByRole('dialog'));
+    await userEvent.click(sheet.getByRole('button', { name: 'Bloquear' }));
+    expect(setUnitStatusAction).not.toHaveBeenCalled();
+    const confirmation = within(screen.getByRole('alertdialog'));
+    await userEvent.click(confirmation.getByRole('button', { name: 'Confirmar bloqueio' }));
+    expect(setUnitStatusAction).toHaveBeenCalledExactlyOnceWith(UNIT_ID, 'BLOCKED');
+    expect(await sheet.findByRole('button', { name: 'Desbloquear' })).toBeInTheDocument();
+  });
+
+  it('salva apenas os dados editados no Perfil', async () => {
+    const unit = detailUnit();
+    updateUnitProfileAction.mockResolvedValueOnce({
+      ok: true,
+      data: { ...unit, name: 'José Martins', unitNotes: 'Revisar cadastro', unitType: 'REGION_MANAGER' },
+    });
+    renderUnits({ detail: opened(unit), updateProfile: true });
+    const sheet = within(screen.getByRole('dialog'));
+    expect(sheet.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Perfil', 'Carteira', 'Cobrador', 'Cotação', 'Loterias', 'Fazendinha', 'Web',
+    ]);
+    const input = sheet.getByLabelText('Nome da unidade');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'José Martins');
+    await userEvent.type(sheet.getByLabelText('Observações'), 'Revisar cadastro');
+    await userEvent.click(sheet.getByRole('combobox', { name: 'Tipo' }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Unidade', 'Promotor', 'Gerente de Região',
+    ]);
+    await userEvent.click(screen.getByRole('option', { name: 'Gerente de Região' }));
+    await userEvent.click(sheet.getByRole('button', { name: 'Salvar Unidade' }));
+    expect(updateUnitProfileAction).toHaveBeenCalledExactlyOnceWith(UNIT_ID, {
+      name: 'José Martins',
+      unitNotes: 'Revisar cadastro',
+      unitType: 'REGION_MANAGER',
+    });
+  });
+
+  it('salva o acesso Web e limpa o campo de senha após a alteração', async () => {
+    const unit = detailUnit();
+    updateUnitProfileAction.mockResolvedValueOnce({ ok: true, data: { ...unit, webAccessEnabled: false } });
+    renderUnits({ detail: opened(unit), updateProfile: true, changeStatus: true });
+    await openSettingsTab('Web');
+    const sheet = within(screen.getByRole('dialog'));
+    const access = sheet.getByRole('switch', { name: 'Ativar acesso Web' });
+    const password = sheet.getByLabelText('Nova senha');
+    await userEvent.click(access);
+    await userEvent.type(password, 'Senha-nova-123');
+    await userEvent.click(sheet.getByRole('button', { name: 'Salvar acesso Web' }));
+    expect(updateUnitProfileAction).toHaveBeenCalledExactlyOnceWith(UNIT_ID, {
+      webAccessEnabled: false,
+      password: 'Senha-nova-123',
+    });
+    expect(access).not.toBeChecked();
+    expect(password).toHaveValue('');
+  });
+
+  it('exibe as extrações apenas em Loterias e salva a restrição', async () => {
+    const draw: AdminDraw = {
+      id: '99999999-9999-4999-8999-999999999999',
+      code: 'LT01',
+      name: 'Extração de teste',
+      group: 'Grupo',
+      hour: 10,
+      drawTime: '10:00',
+      closesAt: '09:45',
+      weekdays: [1],
+      games: ['lotteries', 'fazendinha'],
+      result: null,
+      active: true,
+      sortOrder: 1,
+      hasBets: false,
+    };
+    const unit = detailUnit();
+    updateUnitSettingsAction.mockResolvedValueOnce({ ok: true, data: { ...unit, disabledDrawIds: [draw.id] } });
+    renderUnits({ detail: opened(unit), draws: [draw] });
+    const sheet = within(screen.getByRole('dialog'));
+    const checkbox = () => sheet.getByRole('checkbox', { name: /Extração de teste/ });
+    await openSettingsTab('Loterias');
+    expect(checkbox()).toBeChecked();
+    await userEvent.click(checkbox());
+    await openSettingsTab('Fazendinha');
+    expect(sheet.queryByRole('group', { name: 'Extrações permitidas' })).not.toBeInTheDocument();
+    await userEvent.click(sheet.getByRole('button', { name: 'Salvar Unidade' }));
+    expect(updateUnitSettingsAction).toHaveBeenCalledExactlyOnceWith(UNIT_ID, { disabledDrawIds: [draw.id] });
+    await openSettingsTab('Loterias');
+    expect(checkbox()).not.toBeChecked();
+    expect(sheet.getByRole('button', { name: 'Salvar Unidade' })).toBeDisabled();
+  });
+
   it('mostra o apostado hoje e o limite; salva só o que mudou', async () => {
     updateUnitSettingsAction.mockResolvedValue({
       ok: true,
@@ -313,16 +458,19 @@ describe('Unidades: configurações da unidade', () => {
     renderUnits({ detail: opened(detailUnit()) });
     const sheet = screen.getByRole('dialog');
     expect(within(sheet).getByRole('heading', { name: '1020 | JOSÉ ÁVILA' })).toBeInTheDocument();
+    await openSettingsTab('Carteira');
     expect(sheet).toHaveTextContent('Apostado hojeR$ 123,45');
     expect(sheet).toHaveTextContent('Limite diárioR$ 500,00');
 
-    const save = within(sheet).getByRole('button', { name: 'Salvar alterações' });
+    const save = within(sheet).getByRole('button', { name: 'Salvar Unidade' });
     expect(save).toBeDisabled();
 
+    await openSettingsTab('Cotação');
     const commission = within(sheet).getByLabelText('Comissão da unidade (%)');
     expect(commission).toHaveValue('12,5');
     await userEvent.clear(commission);
     await userEvent.type(commission, '10');
+    await openSettingsTab('Perfil');
     await userEvent.click(within(sheet).getByRole('switch', { name: 'Milhar Brinde' }));
     await userEvent.click(save);
 
@@ -332,24 +480,26 @@ describe('Unidades: configurações da unidade', () => {
     });
     expect(router.refresh).toHaveBeenCalled();
     expect(within(sheet).getByRole('switch', { name: 'Milhar Brinde' })).not.toBeChecked();
-    expect(await within(sheet).findByRole('button', { name: 'Salvar alterações' })).toBeDisabled();
+    expect(await within(sheet).findByRole('button', { name: 'Salvar Unidade' })).toBeDisabled();
   });
 
   it('limite diário: ligar exige valor; o valor vai em centavos', async () => {
     updateUnitSettingsAction.mockResolvedValue({ ok: true, data: detailUnit() });
     renderUnits({ detail: opened(detailUnit({ dailyLimitEnabled: false, dailyLimitCents: null })) });
     const sheet = screen.getByRole('dialog');
+    await openSettingsTab('Carteira');
     expect(sheet).toHaveTextContent('Limite diárioSem limite');
+    await openSettingsTab('Loterias');
     expect(within(sheet).queryByLabelText('Valor do limite diário')).not.toBeInTheDocument();
 
     await userEvent.click(within(sheet).getByRole('switch', { name: 'Limite diário de apostas' }));
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Salvar alterações' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Salvar Unidade' }));
     expect(within(sheet).getByRole('alert')).toHaveTextContent('Informe o limite diário para ligá-lo.');
     expect(updateUnitSettingsAction).not.toHaveBeenCalled();
 
     await userEvent.type(within(sheet).getByLabelText('Valor do limite diário'), '25000');
     expect(within(sheet).getByLabelText('Valor do limite diário')).toHaveValue('250,00');
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Salvar alterações' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Salvar Unidade' }));
     expect(updateUnitSettingsAction).toHaveBeenCalledExactlyOnceWith(UNIT_ID, {
       dailyLimitEnabled: true,
       dailyLimitCents: 25000,
@@ -365,32 +515,36 @@ describe('Unidades: configurações da unidade', () => {
     });
     renderUnits({ detail: opened(detailUnit()) });
     const sheet = screen.getByRole('dialog');
+    await openSettingsTab('Cotação');
     const commission = within(sheet).getByLabelText('Comissão da unidade (%)');
     await userEvent.clear(commission);
     await userEvent.type(commission, '150');
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Salvar alterações' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Salvar Unidade' }));
     expect(within(sheet).getByRole('alert')).toHaveTextContent('Entre 0% e 100%');
     expect(commission).toHaveAttribute('aria-invalid', 'true');
     expect(updateUnitSettingsAction).not.toHaveBeenCalled();
 
     await userEvent.clear(commission);
     await userEvent.type(commission, '12,5');
+    await openSettingsTab('Perfil');
     await userEvent.click(within(sheet).getByRole('switch', { name: 'Reter prêmios' }));
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Salvar alterações' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Salvar Unidade' }));
     expect(updateUnitSettingsAction).toHaveBeenCalledExactlyOnceWith(UNIT_ID, { retainPrizes: true });
     expect(sheet).toHaveTextContent('Não dá para reter agora.');
     expect(sheet).toHaveTextContent('Corrija os campos destacados.');
   });
 
-  it('sem units.manage: somente consulta (campos desabilitados, sem salvar)', () => {
+  it('sem units.manage: somente consulta (campos desabilitados, sem salvar)', async () => {
     renderUnits({ detail: opened(detailUnit()), manageUnits: false });
     const sheet = screen.getByRole('dialog');
     expect(sheet).toHaveTextContent('Somente consulta');
-    expect(within(sheet).getByLabelText('Comissão da unidade (%)')).toBeDisabled();
     expect(within(sheet).getByRole('switch', { name: 'Milhar Brinde' })).toBeDisabled();
-    expect(within(sheet).getByRole('textbox', { name: 'Região' })).toBeDisabled();
+    await openSettingsTab('Cobrador');
+    expect(within(sheet).getByRole('combobox', { name: 'Região' })).toBeDisabled();
+    await openSettingsTab('Cotação');
+    expect(within(sheet).getByLabelText('Comissão da unidade (%)')).toBeDisabled();
     expect(within(sheet).getByRole('combobox', { name: 'Tabela de cotação' })).toHaveTextContent('Tabela VIP');
-    expect(within(sheet).queryByRole('button', { name: 'Salvar alterações' })).not.toBeInTheDocument();
+    expect(within(sheet).queryByRole('button', { name: 'Salvar Unidade' })).not.toBeInTheDocument();
   });
 
   it('a tabela padrão aparece uma vez só ("Padrão da banca"); presa nela, a unidade ainda vê a opção fixa', async () => {
@@ -399,16 +553,18 @@ describe('Unidades: configurações da unidade', () => {
     const quoteSelect = () => within(screen.getByRole('dialog')).getByRole('combobox', { name: 'Tabela de cotação' });
 
     const { unmount } = renderUnits({ detail: opened(detailUnit({ quoteTable: { ...defaultTable, own: false } })) });
+    await openSettingsTab('Cotação');
     await userEvent.click(quoteSelect());
     expect(options()).toEqual(['Padrão da banca (Padrão)', 'Tabela VIP']);
     unmount();
 
     renderUnits({ detail: opened(detailUnit({ quoteTable: { ...defaultTable, own: true } })) });
+    await openSettingsTab('Cotação');
     await userEvent.click(quoteSelect());
     expect(options()).toEqual(['Padrão da banca (Padrão)', 'Padrão (fixa nesta unidade)', 'Tabela VIP']);
   });
 
-  it('unidade sem tabela própria mostra a padrão da banca; não encontrada e erro avisam', () => {
+  it('unidade sem tabela própria mostra a padrão da banca; não encontrada e erro avisam', async () => {
     const { unmount } = renderUnits({
       detail: opened(
         detailUnit({
@@ -416,6 +572,7 @@ describe('Unidades: configurações da unidade', () => {
         }),
       ),
     });
+    await openSettingsTab('Cotação');
     expect(within(screen.getByRole('dialog')).getByRole('combobox', { name: 'Tabela de cotação' })).toHaveTextContent(
       'Padrão da banca (Padrão)',
     );
@@ -439,19 +596,20 @@ describe('Unidades: carteira (crédito e débito manual)', () => {
   const sheet = () => screen.getByRole('dialog');
   const balances = () => within(sheet()).getByLabelText('Saldos da carteira');
   const walletForm = () => within(sheet()).getByRole('form', { name: 'Lançamento manual' });
-  const submitButton = (name: string) => within(walletForm()).getAllByRole('button', { name }).at(-1)!;
+  const submitButton = (name: string) => within(walletForm()).getByRole('button', { name: name === 'Debitar' ? 'Revisar débito' : 'Revisar crédito' });
   const keyOf = (call: unknown[]) => (call[1] as { idempotencyKey: string }).idempotencyKey;
 
   async function fillDebit(amountDigits: string, note: string) {
     await userEvent.click(within(walletForm()).getByRole('button', { name: 'Debitar' }));
-    await userEvent.click(within(walletForm()).getByRole('combobox', { name: 'Bolsa' }));
+    await userEvent.click(within(walletForm()).getByRole('combobox', { name: /Debitar de|Creditar em/ }));
     await userEvent.click(screen.getByRole('option', { name: 'Prêmios (saque)' }));
     await userEvent.type(within(walletForm()).getByLabelText('Valor'), amountDigits);
     await userEvent.type(within(walletForm()).getByLabelText('Motivo'), note);
   }
 
-  it('sem wallet.adjust: só os saldos, sem Creditar nem Debitar', () => {
+  it('sem wallet.adjust: só os saldos, sem Creditar nem Debitar', async () => {
     renderUnits({ detail: opened(detailUnit()) });
+    await openSettingsTab('Carteira');
     expect(balances()).toHaveTextContent('SaldoR$ 50,00');
     expect(balances()).toHaveTextContent('BônusR$ 7,00');
     expect(balances()).toHaveTextContent('Prêmios (saque)R$ 120,00');
@@ -462,20 +620,22 @@ describe('Unidades: carteira (crédito e débito manual)', () => {
 
   it('bolsas: crédito em Saldo/Bônus/Games; débito em Saldo/Prêmios (saque)/Games', async () => {
     renderUnits({ detail: opened(detailUnit()), adjustWallet: true });
-    await userEvent.click(within(walletForm()).getByRole('combobox', { name: 'Bolsa' }));
+    await openSettingsTab('Carteira');
+    await userEvent.click(within(walletForm()).getByRole('combobox', { name: /Debitar de|Creditar em/ }));
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Saldo', 'Bônus', 'Games']);
     await userEvent.click(screen.getByRole('option', { name: 'Bônus' }));
     await userEvent.click(within(walletForm()).getByRole('button', { name: 'Debitar' }));
     expect(within(walletForm()).getByRole('button', { name: 'Debitar', pressed: true })).toBeInTheDocument();
     // Bônus não é debitável: volta para Saldo.
-    expect(within(walletForm()).getByRole('combobox', { name: 'Bolsa' })).toHaveTextContent('Saldo');
+    expect(within(walletForm()).getByRole('combobox', { name: /Debitar de|Creditar em/ })).toHaveTextContent('Saldo');
     expect(walletForm()).toHaveTextContent('Disponível: R$ 50,00');
-    await userEvent.click(within(walletForm()).getByRole('combobox', { name: 'Bolsa' }));
+    await userEvent.click(within(walletForm()).getByRole('combobox', { name: /Debitar de|Creditar em/ }));
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Saldo', 'Prêmios (saque)', 'Games']);
   });
 
   it('valor e motivo obrigatórios: avisa nos campos, sem confirmar nem chamar a ação', async () => {
     renderUnits({ detail: opened(detailUnit()), adjustWallet: true });
+    await openSettingsTab('Carteira');
     await userEvent.click(within(walletForm()).getByRole('button', { name: 'Debitar' }));
     await userEvent.type(within(walletForm()).getByLabelText('Motivo'), 'ab');
     await userEvent.click(submitButton('Debitar'));
@@ -487,6 +647,7 @@ describe('Unidades: carteira (crédito e débito manual)', () => {
 
   it('débito acima do disponível da bolsa (última leitura): avisa no campo, sem confirmar', async () => {
     renderUnits({ detail: opened(detailUnit()), adjustWallet: true });
+    await openSettingsTab('Carteira');
     await fillDebit('12001', 'ajuste');
     expect(walletForm()).toHaveTextContent('Disponível: R$ 120,00');
     await userEvent.click(submitButton('Debitar'));
@@ -505,6 +666,7 @@ describe('Unidades: carteira (crédito e débito manual)', () => {
       data: detailUnit({ wallet: { ...detailUnit().wallet, prizesJb: 10500 } }),
     });
     renderUnits({ detail: opened(detailUnit()), adjustWallet: true });
+    await openSettingsTab('Carteira');
     await fillDebit('1500', '  estorno de prêmio ');
     await userEvent.click(submitButton('Debitar'));
     const confirm = screen.getByRole('alertdialog');
@@ -534,6 +696,7 @@ describe('Unidades: carteira (crédito e débito manual)', () => {
     });
     debitWalletAction.mockRejectedValueOnce(new Error('rede'));
     renderUnits({ detail: opened(detailUnit()), adjustWallet: true });
+    await openSettingsTab('Carteira');
     await fillDebit('10000', 'ajuste');
     await userEvent.click(submitButton('Debitar'));
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Debitar' }));
@@ -560,7 +723,8 @@ describe('Unidades: carteira (crédito e débito manual)', () => {
   it('crédito: confirmação sem destaque destrutivo; sessão encerrada vai ao login', async () => {
     creditWalletAction.mockResolvedValue({ ok: false, code: 'SESSION_INVALID', message: 'x' });
     renderUnits({ detail: opened(detailUnit()), adjustWallet: true });
-    await userEvent.click(within(walletForm()).getByRole('combobox', { name: 'Bolsa' }));
+    await openSettingsTab('Carteira');
+    await userEvent.click(within(walletForm()).getByRole('combobox', { name: /Debitar de|Creditar em/ }));
     await userEvent.click(screen.getByRole('option', { name: 'Bônus' }));
     await userEvent.type(within(walletForm()).getByLabelText('Valor'), '500');
     await userEvent.type(within(walletForm()).getByLabelText('Motivo'), 'cortesia');
@@ -661,7 +825,8 @@ describe('Unidades: página (servidor)', () => {
     expect(api.getUser).toHaveBeenCalledWith(gate.session, UNIT_ID);
     expect(screen.queryByText('Milhar Brinde da banca')).not.toBeInTheDocument();
     expect(api.getGiftMilharSettings).not.toHaveBeenCalled();
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Salvar alterações' })).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Salvar Unidade' })).toBeInTheDocument();
+    await openSettingsTab('Carteira');
     expect(within(screen.getByRole('dialog')).getByRole('form', { name: 'Lançamento manual' })).toBeInTheDocument();
   });
 

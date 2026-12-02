@@ -19,6 +19,7 @@ interface HoroscopeScreenProps {
   userSign: ZodiacSign | null;
   /** Previsões de hoje da API do provedor (cache da nossa API); vazio = usa a leitura local. */
   official: readonly PublicHoroscopeReading[];
+  fromHome?: boolean;
 }
 
 const numberClass =
@@ -28,7 +29,7 @@ const numberClass =
  * Loterias > Horóscopo: leitura do dia do signo do jogador (pela data de nascimento) e palpites (grupo, dezenas,
  * centenas e milhares) que o jogador toca para copiar. Só sem o signo do jogador aparece a faixa para escolher um.
  */
-export default function HoroscopeScreen({ date, userSign, official }: HoroscopeScreenProps) {
+export default function HoroscopeScreen({ date, userSign, official, fromHome = false }: HoroscopeScreenProps) {
   const toast = useToast();
   const [picked, setPicked] = useState<ZodiacSign>('aries');
   const sign = userSign ?? picked;
@@ -61,7 +62,7 @@ export default function HoroscopeScreen({ date, userSign, official }: HoroscopeS
 
   return (
     <>
-      <SectionBar title="Horóscopo do dia" back={{ href: ROUTES.lotteries, label: 'Fechar' }} />
+      <SectionBar title="Horóscopo do dia" back={{ href: fromHome ? ROUTES.home : ROUTES.lotteries, label: 'Fechar' }} />
       <main className={`px-3 pt-3 ${userSign ? 'pb-28' : 'pb-52'}`}>
         <article aria-labelledby="horoscope-sign" className="rounded-xl bg-white p-4 shadow-card">
           <header className="flex items-center gap-3">

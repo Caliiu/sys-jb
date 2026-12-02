@@ -169,7 +169,7 @@ export default function ProfileForm({ profile }: { profile: PublicProfile }) {
           type="button"
           onClick={togglePhoneEdit}
           disabled={busy}
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md bg-brand-orange px-3 py-1 text-[12px] font-bold text-white disabled:opacity-60"
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md bg-brand-buttonOrange px-3 py-1 text-[12px] font-bold text-white disabled:opacity-60"
         >
           {phoneEditing ? 'Cancelar' : 'Alterar'}
         </button>
@@ -276,7 +276,7 @@ export default function ProfileForm({ profile }: { profile: PublicProfile }) {
       <button
         type="submit"
         disabled={!dirty || busy}
-        className="mt-2 flex h-[52px] w-full items-center justify-center rounded-2xl bg-brand-orange text-[16px] font-bold text-white transition-transform active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
+        className="mt-2 flex h-[52px] w-full items-center justify-center rounded-2xl bg-brand-buttonOrange text-[16px] font-bold text-white transition-transform active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
       >
         {busy ? 'Salvando…' : 'Salvar alterações'}
       </button>

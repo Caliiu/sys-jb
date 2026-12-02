@@ -51,7 +51,7 @@ export default function ConfirmPurchaseDialog({
           type="button"
           onClick={onConfirm}
           disabled={pending}
-          className="w-full h-12 mt-5 rounded-lg bg-brand-orange text-white text-[16px] font-bold active:scale-[0.99] transition-transform disabled:opacity-70"
+          className="w-full h-12 mt-5 rounded-lg bg-brand-buttonOrange text-white text-[16px] font-bold active:scale-[0.99] transition-transform disabled:opacity-70"
         >
           {pending ? 'Aguarde…' : 'Confirmar'}
         </button>

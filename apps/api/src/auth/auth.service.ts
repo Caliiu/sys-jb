@@ -48,11 +48,19 @@ export class AuthService {
       await this.throttle.recordFailure(tenant.id, identifierHash);
       throw Errors.invalidCredentials();
     }
-    if (account.status === 'BLOCKED') throw Errors.accountBlocked();
+    if (account.status === 'BLOCKED' || !account.webAccessEnabled) throw Errors.accountBlocked();
 
     const { token, tokenHash } = newSessionToken();
     const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
     const user = await this.db.withTenant(tenant.id, async (tx) => {
+      // Serialize session creation with operator changes, without holding a lock during Argon2.
+      const [current] = await tx.$queryRaw<Array<{ passwordHash: string; status: string; webAccessEnabled: boolean }>>`
+        SELECT "password_hash" AS "passwordHash", "status", "web_access_enabled" AS "webAccessEnabled"
+        FROM "users"
+        WHERE "tenant_id" = ${tenant.id}::uuid AND "id" = ${account.id}::uuid AND "document" = ${input.document}
+        FOR UPDATE`;
+      if (!current || current.passwordHash !== account.passwordHash) throw Errors.invalidCredentials();
+      if (current.status === 'BLOCKED' || !current.webAccessEnabled) throw Errors.accountBlocked();
       await this.throttle.clear(tx, tenant.id, identifierHash);
       await tx.session.create({ data: { tenantId: tenant.id, userId: account.id, tokenHash, expiresAt } });
       return this.users.findWithWallet(tx, tenant.id, account.id);
@@ -67,7 +75,7 @@ export class AuthService {
   async me(tenant: ResolvedTenant, userId: string): Promise<PublicUser> {
     const user = await this.db.withTenant(tenant.id, (tx) =>
       tx.user.findFirst({
-        where: { tenantId: tenant.id, id: userId, status: 'ACTIVE' },
+        where: { tenantId: tenant.id, id: userId, status: 'ACTIVE', webAccessEnabled: true },
         omit: { passwordHash: true },
         include: { wallet: true },
       }),
@@ -87,7 +95,7 @@ export class AuthService {
           tokenHash,
           revokedAt: null,
           expiresAt: { gt: new Date() },
-          user: { status: 'ACTIVE' },
+          user: { status: 'ACTIVE', webAccessEnabled: true },
         },
         select: { id: true, userId: true },
       }),

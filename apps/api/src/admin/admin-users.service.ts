@@ -1,6 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AdminUserDetail, AdminUserListItem, AuditChange, Page, UserStatus } from '@sysjb/contracts';
+import {
+  type AdminUserDetail,
+  type AdminUserListItem,
+  type AuditChange,
+  hasPermission,
+  type Page,
+  passwordProblem,
+  type UserStatus,
+} from '@sysjb/contracts';
 import { Prisma } from '@sysjb/database';
+import { PasswordService } from '../auth/password.service.js';
 import { AppError, Errors } from '../common/app-error.js';
 import { DatabaseService, type TenantTx } from '../database/database.service.js';
 import { quoteTableRefs } from '../quotes/quotes.service.js';
@@ -39,6 +48,7 @@ export class AdminUsersService {
     @Inject(DatabaseService) private readonly db: DatabaseService,
     @Inject(AdminUsersRepository) private readonly repo: AdminUsersRepository,
     @Inject(UsersRepository) private readonly users: UsersRepository,
+    @Inject(PasswordService) private readonly passwords: PasswordService,
   ) {}
 
   async list(tenant: ResolvedTenant, query: ListUsersQuery): Promise<Page<AdminUserListItem>> {
@@ -87,7 +97,10 @@ export class AdminUsersService {
   }
 
   get(tenant: ResolvedTenant, id: string): Promise<AdminUserDetail> {
-    return this.db.withTenant(tenant.id, (tx) => this.detail(tx, tenant.id, id));
+    return this.db.withTenant(tenant.id, async (tx) => ({
+      ...(await this.detail(tx, tenant.id, id)),
+      webAccessDomain: tenant.domain,
+    }));
   }
 
   /** Corrige dados de cadastro. A alteração e o registro de auditoria acontecem na mesma transação. */
@@ -97,9 +110,34 @@ export class AdminUsersService {
     id: string,
     patch: AdminUpdateUserInput,
   ): Promise<AdminUserDetail> {
+    const { password, ...profile } = patch;
+    if (
+      (password !== undefined || profile.webAccessEnabled !== undefined) &&
+      !hasPermission(operator.role, 'users.status')
+    ) {
+      throw Errors.permissionDenied();
+    }
+    const passwordHash = password === undefined ? undefined : await this.passwords.hash(password);
     try {
       return await this.db.withTenant(tenant.id, async (tx) => {
-        if (!(await this.users.update(tx, tenant.id, id, patch))) throw Errors.userNotFound();
+        const [current] = await tx.$queryRaw<Array<{ document: string; phone: string; birthDate: string }>>`
+          SELECT "document", "phone", "birth_date"::text AS "birthDate"
+          FROM "users" WHERE "tenant_id" = ${tenant.id}::uuid AND "id" = ${id}::uuid FOR UPDATE`;
+        if (!current) throw Errors.userNotFound();
+        if (password !== undefined) {
+          const problem = passwordProblem(password, {
+            document: profile.document ?? current.document,
+            phone: profile.phone ?? current.phone,
+            birthDate: current.birthDate,
+          });
+          if (problem) {
+            throw new AppError(400, 'VALIDATION_ERROR', 'Payload inválido.', [{ field: 'password', message: problem }]);
+          }
+        }
+        if (!(await this.users.update(tx, tenant.id, id, { ...profile, passwordHash }))) throw Errors.userNotFound();
+        if (passwordHash !== undefined || profile.webAccessEnabled === false) {
+          await this.repo.revokeSessions(tx, tenant.id, id);
+        }
         await recordAudit(tx, {
           tenantId: tenant.id,
           operatorId: operator.id,
@@ -243,8 +281,38 @@ export class AdminUsersService {
       const [locked] = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT "id" FROM "users" WHERE "tenant_id" = ${tenant.id}::uuid AND "id" = ${id}::uuid FOR UPDATE`;
       if (!locked) throw Errors.userNotFound();
-      const current = await tx.user.findFirst({ where: { tenantId: tenant.id, id }, select: UNIT_SELECT });
+      const current = await tx.user.findFirst({
+        where: { tenantId: tenant.id, id },
+        select: {
+          ...UNIT_SELECT,
+          disabledDrawIds: true,
+          fazendinhaEnabled: true,
+          casinoEnabled: true,
+          collectorId: true,
+          collectorCommissionBps: true,
+          collectorCommissionBase: true,
+          fazendinhaCollectorCommissionBps: true,
+          unitModalityCommissionBps: true,
+        },
+      });
       if (!current) throw Errors.userNotFound();
+
+      if (
+        input.collectorId &&
+        input.collectorId !== current.collectorId &&
+        !(await tx.user.count({
+          where: {
+            tenantId: tenant.id,
+            id: { equals: input.collectorId, not: id },
+            status: 'ACTIVE',
+            promoterCommissionBps: { not: null },
+          },
+        }))
+      ) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Payload inválido.', [
+          { field: 'collectorId', message: 'Selecione um cobrador ativo desta banca, diferente da própria unidade.' },
+        ]);
+      }
 
       const tables = await quoteTableRefs(tx, tenant.id);
       if (input.quoteTableId && !tables.has(input.quoteTableId)) {
@@ -252,32 +320,111 @@ export class AdminUsersService {
           { field: 'quoteTableId', message: 'Tabela de cotação não encontrada.' },
         ]);
       }
+      const disabledDrawIds = input.disabledDrawIds
+        ? [...new Set(input.disabledDrawIds.map((drawId) => drawId.toLowerCase()))].sort()
+        : current.disabledDrawIds;
+      const newlyDisabled = disabledDrawIds.filter((drawId) => !current.disabledDrawIds.includes(drawId));
+      if (
+        newlyDisabled.length > 0 &&
+        (await tx.draw.count({ where: { tenantId: tenant.id, id: { in: newlyDisabled } } })) !== newlyDisabled.length
+      ) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Payload inválido.', [
+          { field: 'disabledDrawIds', message: 'Uma ou mais extrações não existem nesta banca.' },
+        ]);
+      }
       const next = {
         region: input.region === undefined ? current.region : input.region,
         unitCommissionBps: input.unitCommissionBps ?? current.unitCommissionBps,
+        fazendinhaEnabled: input.fazendinhaEnabled ?? current.fazendinhaEnabled,
+        casinoEnabled: input.casinoEnabled ?? current.casinoEnabled,
         quoteTableId: input.quoteTableId === undefined ? current.quoteTableId : input.quoteTableId,
         giftMilharEnabled: input.giftMilharEnabled ?? current.giftMilharEnabled,
         retainPrizes: input.retainPrizes ?? current.retainPrizes,
         dailyLimitEnabled: input.dailyLimitEnabled ?? current.dailyLimitEnabled,
         dailyLimitCents: input.dailyLimitCents === undefined ? current.dailyLimitCents : input.dailyLimitCents,
+        collectorId: input.collectorId === undefined ? current.collectorId : input.collectorId,
+        collectorCommissionBps:
+          input.collectorCommissionBps === undefined ? current.collectorCommissionBps : input.collectorCommissionBps,
+        collectorCommissionBase: input.collectorCommissionBase ?? current.collectorCommissionBase,
+        fazendinhaCollectorCommissionBps:
+          input.fazendinhaCollectorCommissionBps === undefined
+            ? current.fazendinhaCollectorCommissionBps
+            : input.fazendinhaCollectorCommissionBps,
       };
       if (next.dailyLimitEnabled && next.dailyLimitCents === null) {
         throw new AppError(400, 'VALIDATION_ERROR', 'Payload inválido.', [
           { field: 'dailyLimitCents', message: 'Informe o limite diário para ligá-lo.' },
         ]);
       }
+      if (
+        next.collectorId === null &&
+        ((next.collectorCommissionBps ?? 0) > 0 ||
+          next.fazendinhaCollectorCommissionBps !== null ||
+          next.collectorCommissionBase !== 'gross')
+      ) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Payload inválido.', [
+          { field: 'collectorId', message: 'Selecione um cobrador para configurar a sua comissão.' },
+        ]);
+      }
 
       // Tabela na auditoria pelo nome (null = padrão da banca).
       const tableName = (tableId: string | null) => (tableId ? (tables.get(tableId)?.name ?? null) : null);
+      const collectors =
+        current.collectorId !== next.collectorId
+          ? await tx.user.findMany({
+              where: {
+                tenantId: tenant.id,
+                id: { in: [current.collectorId, next.collectorId].filter((value): value is string => value !== null) },
+              },
+              select: { id: true, displayId: true, name: true },
+            })
+          : [];
+      const collectorName = (id: string | null, rate: number | null) => {
+        const collector = collectors.find((item) => item.id === id);
+        return collector
+          ? `${collector.displayId} | ${collector.name}`
+          : rate === 0
+            ? 'Sem cobrador'
+            : 'Padrão por indicação';
+      };
       const changes: AuditChange[] = (Object.keys(next) as Array<keyof typeof next>)
         .filter((field) => next[field] !== current[field])
-        .map((field) =>
-          field === 'quoteTableId'
-            ? { field, from: tableName(current.quoteTableId), to: tableName(next.quoteTableId) }
-            : { field, from: current[field], to: next[field] },
-        );
+        .map((field) => {
+          if (field === 'quoteTableId')
+            return { field, from: tableName(current.quoteTableId), to: tableName(next.quoteTableId) };
+          if (field === 'collectorId')
+            return {
+              field,
+              from: collectorName(current.collectorId, current.collectorCommissionBps),
+              to: collectorName(next.collectorId, next.collectorCommissionBps),
+            };
+          return { field, from: current[field], to: next[field] };
+        });
+      if (disabledDrawIds.join(',') !== current.disabledDrawIds.join(',')) {
+        changes.push({
+          field: 'disabledDrawIds',
+          from: current.disabledDrawIds.join(','),
+          to: disabledDrawIds.join(','),
+        });
+      }
+      const modalityRates = input.unitModalityCommissionBps;
+      if (modalityRates !== undefined) {
+        const previous = current.unitModalityCommissionBps as Record<string, number>;
+        for (const modality of new Set([...Object.keys(previous), ...Object.keys(modalityRates)])) {
+          if (previous[modality] !== modalityRates[modality]) {
+            changes.push({
+              field: `unitModalityCommissionBps.${modality}`,
+              from: previous[modality] ?? null,
+              to: modalityRates[modality] ?? null,
+            });
+          }
+        }
+      }
       if (changes.length > 0) {
-        await tx.user.update({ where: { id }, data: next });
+        await tx.user.update({
+          where: { id },
+          data: { ...next, disabledDrawIds, unitModalityCommissionBps: modalityRates },
+        });
         await recordAudit(tx, {
           tenantId: tenant.id,
           operatorId: operator.id,

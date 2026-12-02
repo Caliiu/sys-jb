@@ -163,6 +163,8 @@ describe('Personalização: Identidade visual', () => {
     await userEvent.clear(within(form).getByLabelText('Nome da banca'));
     await userEvent.type(within(form).getByLabelText('Nome da banca'), ' Sorte Grande ');
     fireEvent.change(within(form).getByLabelText('Escolher a cor secundária'), { target: { value: '#00ff00' } });
+    fireEvent.change(within(form).getByLabelText('Escolher a cor dos botões'), { target: { value: '#b45309' } });
+    expect(preview().style.getPropertyValue('--brand-button')).toBe('#B45309');
     await userEvent.click(within(form).getByRole('switch', { name: 'Barra de convite' }));
     await userEvent.clear(within(form).getByLabelText('WhatsApp do suporte'));
     const png = new File([new Uint8Array([0x89, 0x50])], 'logo.png', { type: 'image/png' });
@@ -180,6 +182,7 @@ describe('Personalização: Identidade visual', () => {
       name: 'Sorte Grande',
       primaryColor: '#DF2120',
       secondaryColor: '#00FF00',
+      buttonColor: '#B45309',
       inviteBarText: 'Indique um amigo e ganhe bônus',
       inviteBarEnabled: '0',
       supportPhone: '',

@@ -48,6 +48,8 @@ export interface PublicUser extends PublicPromoterFields {
   displayId: number;
   /** Código do link de convite (`/cadastro?convite=CDYGE`): 5 caracteres, único e fixo. */
   inviteCode: string;
+  fazendinhaEnabled?: boolean;
+  casinoEnabled?: boolean;
   wallet: PublicWallet;
 }
 
@@ -108,6 +110,8 @@ export interface PublicTenant {
   slug: string;
   logoUrl: string | null;
   primaryColor: string;
+  /** Cor de ação personalizada; ausente ou null mantém a cor padrão. */
+  buttonColor?: string | null;
   secondaryColor: string;
   /** Texto da barra "Indique um amigo" do topo do app. */
   inviteBarText: string;

@@ -21,6 +21,7 @@ interface OverdueScreenProps {
   selectedId: string | null;
   /** Atrasados do sorteio da URL; null = nada buscado ou falhou (ver `failed`). */
   overdue: DrawOverdueResponse | null;
+  fromHome?: boolean;
   /** A busca do sorteio da URL falhou. */
   failed: boolean;
 }
@@ -31,7 +32,7 @@ const groupLabel = (group: number) => String(group).padStart(2, '0');
  * Loterias > Atrasados: escolha da loteria (folha com os grupos em sanfona) e, depois de buscar, os 25 bichos do que
  * está há mais tempo sem sair na cabeça ao mais recente. Tocar num bicho copia o grupo (2 dígitos).
  */
-export default function OverdueScreen({ draws, selectedId, overdue, failed }: OverdueScreenProps) {
+export default function OverdueScreen({ draws, selectedId, overdue, failed, fromHome = false }: OverdueScreenProps) {
   const router = useRouter();
   const toast = useToast();
   const [pickedId, setPickedId] = useState(selectedId);
@@ -44,7 +45,7 @@ export default function OverdueScreen({ draws, selectedId, overdue, failed }: Ov
     startSearch(() => {
       // Mesmo sorteio: busca de novo (o resultado do dia pode ter chegado).
       if (picked.id === selectedId) router.refresh();
-      else router.push(overdueOf(picked.id), { scroll: false });
+      else router.push(overdueOf(picked.id, fromHome), { scroll: false });
     });
   }
 
@@ -60,7 +61,7 @@ export default function OverdueScreen({ draws, selectedId, overdue, failed }: Ov
 
   return (
     <>
-      <SectionBar title="Atrasados" back={{ href: ROUTES.lotteries, label: 'Fechar' }} />
+      <SectionBar title="Atrasados" back={{ href: fromHome ? ROUTES.home : ROUTES.lotteries, label: 'Fechar' }} />
       <main className="px-3 pt-3 pb-28 space-y-3">
         <section className={`${stepCardClass} flex items-center gap-3 px-4 py-4`}>
           <span className="flex w-12 h-12 shrink-0 items-center justify-center rounded-full bg-brand-primary shadow-card">

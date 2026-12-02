@@ -18,7 +18,6 @@ describe('LoginPage', () => {
   it('mostra o cabeçalho de boas-vindas', () => {
     renderWithProviders(<LoginPage />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Faça seu login');
-    expect(screen.getByText('Bem-vindo(a)')).toBeInTheDocument();
     expect(screen.getByText(/Acesse sua conta/)).toBeInTheDocument();
   });
 

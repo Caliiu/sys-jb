@@ -1,22 +1,22 @@
 'use client';
 
 import type { HomeLayoutCard } from '@sysjb/contracts';
-import Image from 'next/image';
+import { Calculator, CalendarDays, Moon, Sun, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { ROUTES } from '@/lib/routes';
 import { useToast } from '../ui/Toast';
 import { arrangeCards } from './modality-tiles';
 
 /** Sem rota, o atalho avisa que a ferramenta vem em breve. */
-const ITEMS: Array<{ id: string; label: string; icon: string; href?: string }> = [
-  { id: 'horoscopo', label: 'Horóscopo', icon: '/icons/horoscopo.png', href: ROUTES.horoscope },
-  { id: 'calcular', label: 'Calcular', icon: '/icons/calcular.png', href: ROUTES.prizeCalculator },
-  { id: 'sonhos', label: 'Sonhos', icon: '/icons/sonhos.png' },
-  { id: 'atrasados', label: 'Atrasados', icon: '/icons/atrasados.png', href: ROUTES.overdue },
+const ITEMS: Array<{ id: string; label: string; icon: LucideIcon; href?: string }> = [
+  { id: 'horoscopo', label: 'Horóscopo', icon: Sun, href: `${ROUTES.horoscope}?origem=inicio` },
+  { id: 'calcular', label: 'Calcular', icon: Calculator, href: `${ROUTES.prizeCalculator}?origem=inicio` },
+  { id: 'sonhos', label: 'Sonhos', icon: Moon },
+  { id: 'atrasados', label: 'Atrasados', icon: CalendarDays, href: `${ROUTES.overdue}?origem=inicio` },
 ];
 
 const tileClass =
-  'flex flex-col items-center justify-center gap-1.5 h-20 rounded-xl2 bg-gradient-to-b from-brand-primary to-brand-primaryDark shadow-card active:scale-[0.97] transition-transform';
+  'flex min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 py-3 shadow-sm transition-transform active:scale-[0.97]';
 
 /** Atalhos; `cards` = ordem e visibilidade definidas pelo Gerente. Com menos de 4, os que sobram ocupam a linha. */
 export default function UtilityTiles({ cards }: { cards?: HomeLayoutCard[] }) {
@@ -25,12 +25,12 @@ export default function UtilityTiles({ cards }: { cards?: HomeLayoutCard[] }) {
   if (items.length === 0) return null;
 
   return (
-    <div className="grid gap-1 px-4 mt-1" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-      {items.map(({ label, icon, href }) => {
+    <div className="grid gap-2 px-4" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+      {items.map(({ label, icon: Icon, href }) => {
         const content = (
           <>
-            <Image src={icon} alt="" width={24} height={24} />
-            <span className="text-white text-[10.5px] font-semibold leading-none text-center px-1">{label}</span>
+            <Icon className="size-5 text-brand-primary" aria-hidden />
+            <span className="px-1 text-center text-[10.5px] font-semibold leading-none text-slate-800">{label}</span>
           </>
         );
         return href ? (

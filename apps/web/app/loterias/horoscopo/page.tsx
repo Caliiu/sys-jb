@@ -17,7 +17,9 @@ export const dynamic = 'force-dynamic';
  * o navegador. Sem o perfil (falha que não é de sessão), a página abre mesmo assim, sem "seu signo". As previsões vêm do
  * cache diário da API (provedor); sem elas, a tela usa a leitura local.
  */
-export default async function Page() {
+export default async function Page({ searchParams }: {
+  searchParams: Promise<{ origem?: string | string[] }>;
+}) {
   const ctx = await resolveRequest();
   if (!ctx.ok) return <TenantUnavailable hostname={ctx.hostname} message={ctx.message} />;
   if (!ctx.me) unauthorized();
@@ -33,12 +35,13 @@ export default async function Page() {
   const today = drawDateOf(new Date().toISOString(), 0);
   // Previsão de outro dia (virada da meia-noite entre as duas leituras) não vale para hoje.
   const official = horoscope.ok && horoscope.data.date === today ? horoscope.data.readings : [];
+  const fromHome = (await searchParams).origem === 'inicio';
 
   return (
     <TenantProvider tenant={ctx.tenant}>
       <div style={brandStyle(ctx.tenant)} className="app-shell bg-[#F4F6F6] font-body">
         <InviteProvider inviteCode={ctx.me.inviteCode}>
-          <HoroscopeScreen date={today} userSign={userSign} official={official} />
+          <HoroscopeScreen date={today} userSign={userSign} official={official} fromHome={fromHome} />
         </InviteProvider>
       </div>
     </TenantProvider>

@@ -10,6 +10,7 @@ import {
   loginOperator,
   migratorPool,
   resetUsers,
+  saleDayWhere,
   runtimePool,
   startApp,
   SYNTHETIC_PASSWORD,
@@ -41,6 +42,14 @@ async function bettor(referrer: PublicUser | null) {
   await asTenant(migratorPool, auroraId, (c) =>
     c.query("SELECT wallet_manual_adjust($1, 10000, 0, 0, 'fundos de teste')", [person.id]),
   );
+  const manager = await loginOperator(app, 'aurora');
+  const credit = await manager.http.post(`/v1/admin/users/${person.id}/wallet/credits`, {
+    idempotencyKey: randomUUID(),
+    bucket: 'games',
+    amountCents: 10_000,
+    note: 'Crédito Games para o teste',
+  });
+  expect(credit.status, JSON.stringify(credit.body)).toBe(201);
   const login = await api(app, 'aurora').post('/v1/auth/login', {
     document: person.document,
     password: SYNTHETIC_PASSWORD,
@@ -109,6 +118,64 @@ describe('indicação × promotor no cadastro', () => {
 });
 
 describe('comissões', () => {
+  it('paga a comissão líquida do cobrador usando prêmio e comissão da unidade, sem alterar indicação', async () => {
+    const session = await loginOperator(app, 'aurora');
+    const referrer = await createUser(app, 'aurora');
+    const collector = await createUser(app, 'aurora');
+    const player = await bettor(referrer);
+    await session.http.put('/v1/admin/commissions/settings', { referralCommissionBps: 300 });
+    await session.http.put(`/v1/admin/promoters/${collector.id}`, { commissionBps: 700 });
+    const settingsPath = `/v1/admin/users/${player.person.id}/settings`;
+    const configured = await session.http.patch(settingsPath, {
+      collectorId: collector.id,
+      collectorCommissionBps: 2000,
+      collectorCommissionBase: 'net',
+      unitCommissionBps: 200,
+      unitModalityCommissionBps: { unidade: 1000 },
+    });
+    expect(configured.status, JSON.stringify(configured.body)).toBe(200);
+
+    const sale = await player.http.post('/v1/lotteries/tickets', {
+      idempotencyKey: randomUUID(),
+      drawDate: saleDayWhere((weekday) => weekday !== 0),
+      draws: [{ name: 'LT PT RIO 09HS', hour: 9 }],
+      items: [
+        { modality: 'unidade', placement: 'p1', guesses: ['0'], amountCents: 100, split: 'total', quoteCents: 800 },
+        { modality: 'centena', placement: 'p1', guesses: ['123'], amountCents: 1900, split: 'total', quoteCents: 80_000 },
+      ],
+    });
+    expect(sale.status, JSON.stringify(sale.body)).toBe(201);
+    expect((await walletOf(session, collector.id)).balanceJb).toBe(0);
+
+    // Novas configurações não mudam o que já foi vendido.
+    const changed = await session.http.patch(settingsPath, { collectorCommissionBps: 8000, collectorCommissionBase: 'gross' });
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+    await settleAll(app, 'aurora');
+    // Venda 2.000, prêmio 800, comissão unidade 10 + 38 = 48, cobrador 20% de 1.152 = 230 centavos.
+    expect((await walletOf(session, player.person.id)).balanceJb).toBe(8048);
+    expect((await walletOf(session, referrer.id)).balanceJb).toBe(60);
+    expect((await walletOf(session, collector.id)).balanceJb).toBe(230);
+    await settleAll(app, 'aurora');
+    expect((await walletOf(session, collector.id)).balanceJb).toBe(230);
+  });
+
+  it('usa a comissão específica da Fazendinha sobre o pagamento em Games', async () => {
+    const session = await loginOperator(app, 'aurora');
+    const collector = await createUser(app, 'aurora');
+    const player = await bettor(null);
+    await session.http.put(`/v1/admin/promoters/${collector.id}`, { commissionBps: 700 });
+    const configured = await session.http.patch(`/v1/admin/users/${player.person.id}/settings`, {
+      collectorId: collector.id,
+      collectorCommissionBps: 2000,
+      fazendinhaCollectorCommissionBps: 500,
+    });
+    expect(configured.status, JSON.stringify(configured.body)).toBe(200);
+    await bet(player, 1000);
+    await settleAll(app, 'aurora');
+    expect((await walletOf(session, player.person.id)).balanceGames).toBe(9000);
+    expect((await walletOf(session, collector.id)).balanceJb).toBe(50);
+  });
+
   it('Gerente define a % de indicação (com auditoria); valores fora de 0–100% são recusados', async () => {
     const session = await loginOperator(app, 'aurora');
     expect((await session.http.get('/v1/admin/commissions/settings')).body).toEqual({ referralCommissionBps: 0 });

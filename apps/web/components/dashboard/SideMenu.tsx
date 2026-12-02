@@ -31,6 +31,7 @@ interface SideMenuProps {
   id: string;
   open: boolean;
   onClose: () => void;
+  backdropOverlap?: string;
 }
 
 interface MenuItem {
@@ -62,7 +63,7 @@ const itemClass = 'w-full flex items-center gap-3 px-5 py-3 text-[14.5px] font-m
  * Menu lateral (visual do original), encaixado na coluna do app (max 480px) e logo abaixo da
  * barra superior. Fechado, fica `inert`: fora do Tab e dos leitores de tela.
  */
-export default function SideMenu({ id, open, onClose }: SideMenuProps) {
+export default function SideMenu({ id, open, onClose, backdropOverlap = '0px' }: SideMenuProps) {
   const router = useRouter();
   const { logout } = useAuth();
   const toast = useToast();
@@ -86,7 +87,7 @@ export default function SideMenu({ id, open, onClose }: SideMenuProps) {
   return (
     <div
       inert={!open}
-      style={{ top: 'var(--topbar-height)' }}
+      style={{ top: `calc(var(--topbar-height) - ${backdropOverlap})` }}
       className={`fixed inset-x-0 bottom-0 z-[60] mx-auto max-w-[480px] overflow-hidden ${
         open ? 'pointer-events-auto' : 'pointer-events-none'
       }`}
@@ -102,7 +103,7 @@ export default function SideMenu({ id, open, onClose }: SideMenuProps) {
         role="dialog"
         aria-modal="true"
         aria-label="Menu"
-        className={`absolute top-0 right-0 h-full w-[72%] max-w-[320px] bg-white overflow-y-auto overscroll-contain will-change-transform transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${
+        className={`absolute inset-y-0 right-0 w-[72%] max-w-[320px] bg-white overflow-y-auto overscroll-contain will-change-transform transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${
           open ? 'translate-x-0 shadow-2xl' : 'translate-x-full shadow-none'
         }`}
       >
