@@ -124,8 +124,8 @@ export default function CasinoLobby({ lobby, balanceCents, userId }: CasinoLobby
   const showList = target !== null;
 
   return (
-    <div className="min-h-dvh bg-[#14151c] text-white pb-10">
-      <header className="sticky top-0 z-20 bg-[#14151c]/95 backdrop-blur px-3 pt-3 pb-2">
+    <div data-casino-status-bar className="min-h-dvh bg-casino-background text-white pb-10">
+      <header className="sticky top-0 z-20 bg-casino-background px-3 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-2">
         <div className="flex items-center gap-2">
           <Link href={ROUTES.home} aria-label="Voltar" className="w-9 h-9 flex items-center justify-center shrink-0">
             <ChevronLeft className="w-6 h-6" strokeWidth={2.5} aria-hidden />
@@ -156,7 +156,7 @@ export default function CasinoLobby({ lobby, balanceCents, userId }: CasinoLobby
             placeholder="Buscar por jogo ou provedor"
             autoComplete="off"
             enterKeyHint="search"
-            className="flex-1 min-w-0 bg-transparent outline-none text-[15px] placeholder:text-white/45"
+            className="flex-1 min-w-0 bg-transparent outline-none text-[16px] placeholder:text-white/45"
           />
           {query && (
             <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca" className="shrink-0">

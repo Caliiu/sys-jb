@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import type { INestApplication } from '@nestjs/common';
 import {
   type AdminMural,
@@ -38,9 +39,8 @@ const day = (offset: number) => drawDateOf(new Date().toISOString(), offset);
 const TODAY = day(0);
 
 /** PNG 1×1 válido. */
-const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
-/** Só o começo de um JPEG: o servidor confere o formato pelos primeiros bytes. */
-const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46]).toString('base64');
+const PNG = (await sharp({ create: { width: 1, height: 1, channels: 4, background: '#fff' } }).png().toBuffer()).toString('base64');
+const JPEG = (await sharp(Buffer.from(PNG, 'base64')).jpeg().toBuffer()).toString('base64');
 const GIF = Buffer.from('GIF89a\x01\x00\x01\x00', 'latin1').toString('base64');
 
 const NEW_MURAL: SaveMuralRequest = {
@@ -98,7 +98,7 @@ describe('Mural no painel', () => {
     const image = await session.http.get(`/v1/admin/murals/${mural.id}/image`);
     expect(image.status).toBe(200);
     expect(image.headers['content-type']).toBe('image/png');
-    expect(Buffer.from(image.body as Buffer).equals(Buffer.from(PNG, 'base64'))).toBe(true);
+    expect(await sharp(image.body as Buffer).metadata()).toMatchObject({ format: 'png', width: 1, height: 1 });
 
     // Sem imagem = mantém a atual.
     const { image: _image, ...withoutImage } = NEW_MURAL;
@@ -174,7 +174,7 @@ describe('Mural no painel', () => {
     Buffer.from(PNG, 'base64').copy(limit);
     const ok = await session.http.post('/v1/admin/murals', { ...NEW_MURAL, image: limit.toString('base64') });
     expect(ok.status, JSON.stringify(ok.body)).toBe(201);
-    expect(ok.body[0].imageBytes).toBe(3 * 1024 * 1024);
+    expect(ok.body[0].imageBytes).toBeLessThan(limit.byteLength);
 
     const big = Buffer.alloc(MURAL_LIMITS.imageMaxBytes + 1);
     Buffer.from(PNG, 'base64').copy(big);

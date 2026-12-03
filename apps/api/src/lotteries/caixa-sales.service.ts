@@ -33,7 +33,7 @@ const sameItem = (a: ItemRow, b: PlaceCaixaTicketInput['items'][number]) =>
   a.amountCents === BigInt(b.amountCents) && a.guesses.join(',') === b.numbers.join(',');
 
 /**
- * Venda da Quininha, Seninha e Super15: um pule por compra, no concurso à venda (o mesmo que a tela mostrou), com um item
+ * Venda da Quininha, Seninha e Super15: um pule por concurso selecionado na mesma compra, com um item
  * por volante e a cotação da tabela do comprador gravada em cada um. Débito só do Saldo e dos Prêmios (sem bônus de
  * recarga), fora do limite diário da unidade e sem Milhar Brinde; a comissão (unidade e quem indicou) é como nas
  * Loterias. O banco confere tudo de novo (migration caixa_games).
@@ -63,41 +63,64 @@ export class CaixaSalesService {
           include: { items: { orderBy: { position: 'asc' } } },
         });
         if (raced.length > 0) return this.replay(tenant.id, raced, input, tx);
-        const window = await this.caixa.saleWindow(tx, tenant.id, input.game, new Date().toISOString());
-        if (!window.open) throw drawClosed(CAIXA_CLOSED_MESSAGES[window.reason]);
-        if (window.contest !== input.contest) {
-          throw drawClosed(`As apostas agora valem para o concurso ${window.contest}. Confira e aposte de novo.`);
-        }
+        const now = new Date().toISOString();
+        const windows = input.selections
+          ? await this.caixa.saleWindows(tx, tenant.id, input.game, now)
+          : [await this.caixa.saleWindow(tx, tenant.id, input.game, now)];
+        const selected = (input.selections ?? [{ contest: input.contest, drawDate: input.drawDate }]).map(
+          ({ contest, drawDate }) => {
+            const window = windows.find((candidate) => candidate.open && candidate.contest === contest);
+            if (!window?.open) {
+              const first = windows[0];
+              throw drawClosed(first?.open && !input.selections
+                ? `As apostas agora valem para o concurso ${first.contest}. Confira e aposte de novo.`
+                : first && !first.open
+                  ? CAIXA_CLOSED_MESSAGES[first.reason]
+                  : 'Um dos concursos selecionados encerrou. Confira as datas.');
+            }
+            if (drawDate && window.drawDate !== drawDate) {
+              throw drawClosed('A data do sorteio mudou. Confira a nova data antes de apostar.');
+            }
+            return window;
+          },
+        ).sort((a, b) => a.contest - b.contest);
 
         // Tabela do comprador, com a trava da cotação até o fim da compra (como nas Loterias).
         const quotes = await this.quotes.loadForSale(tx, tenant.id, session.userId);
         const items = input.items.map((item, i) => toItemRow(item, i, quotes, input.game));
         const total = items.reduce((sum, item) => sum + item.totalCents, 0n);
-        if (total > BigInt(Number.MAX_SAFE_INTEGER)) throw invalid('items', 'Valor muito alto.');
+        if (total * BigInt(selected.length) > BigInt(Number.MAX_SAFE_INTEGER)) {
+          throw invalid('items', 'Valor muito alto.');
+        }
 
-        const ticket = await tx.lotteryTicket.create({
-          data: {
-            tenantId: tenant.id,
-            userId: session.userId,
-            purchaseKey: input.idempotencyKey,
-            drawDate: toDate(window.drawDate),
-            // Nome e código do pule: o trigger grava os do jogo e do concurso.
-            lottery: input.game.toUpperCase(),
-            drawHour: brasiliaNow(window.drawAt).hour,
-            closesAt: new Date(window.closesAt),
-            totalCents: total,
-            quoteTable: quotes.tableLabel,
-            game: input.game,
-            contest: window.contest,
-          },
-        });
-        await tx.lotteryTicketItem.createMany({
-          data: items.map((item) => ({ ...item, tenantId: tenant.id, ticketId: ticket.id })),
-        });
-        await tx.$executeRaw`SELECT lottery_debit(${ticket.id}::uuid)`;
-        // Nome e código como gravados pelo trigger.
-        const saved = await tx.lotteryTicket.findFirstOrThrow({ where: { tenantId: tenant.id, id: ticket.id } });
-        return purchaseResponse(tx, tenant.id, session.userId, [{ ...saved, items }]);
+        const tickets: TicketWithItems[] = [];
+        // O trigger obtém os locks dos concursos em ordem antes que o primeiro débito obtenha o lock da carteira.
+        for (const window of selected) {
+          const ticket = await tx.lotteryTicket.create({
+            data: {
+              tenantId: tenant.id,
+              userId: session.userId,
+              purchaseKey: input.idempotencyKey,
+              drawDate: toDate(window.drawDate),
+              // Nome e código do pule: o trigger grava os do jogo e do concurso.
+              lottery: input.game.toUpperCase(),
+              drawHour: brasiliaNow(window.drawAt).hour,
+              closesAt: new Date(window.closesAt),
+              totalCents: total,
+              quoteTable: quotes.tableLabel,
+              game: input.game,
+              contest: window.contest,
+            },
+          });
+          tickets.push({ ...ticket, items });
+        }
+        for (const ticket of tickets) {
+          await tx.lotteryTicketItem.createMany({
+            data: items.map((item) => ({ ...item, tenantId: tenant.id, ticketId: ticket.id })),
+          });
+          await tx.$executeRaw`SELECT lottery_debit(${ticket.id}::uuid)`;
+        }
+        return purchaseResponse(tx, tenant.id, session.userId, tickets);
       });
     } catch (error) {
       if (hasSqlState(error, 'SJ001')) throw new AppError(409, 'INSUFFICIENT_FUNDS', 'Saldo insuficiente.');
@@ -127,17 +150,23 @@ export class CaixaSalesService {
     input: PlaceCaixaTicketInput,
     tx?: TenantTx,
   ): Promise<PlaceLotteryTicketsResponse> {
-    const [ticket] = existing;
+    const selected = input.selections ?? [{ contest: input.contest, drawDate: input.drawDate }];
+    const tickets = [...existing].sort((a, b) => (a.contest ?? 0) - (b.contest ?? 0));
+    const byContest = new Map(selected.map((selection) => [selection.contest, selection]));
     const same =
-      existing.length === 1 &&
-      ticket!.game === input.game &&
-      ticket!.contest === input.contest &&
-      ticket!.items.length === input.items.length &&
-      ticket!.items.every((item, i) => sameItem(item, input.items[i]!));
+      tickets.length === selected.length &&
+      tickets.every((ticket) => {
+        const selection = ticket.contest === null ? undefined : byContest.get(ticket.contest);
+        return selection && ticket.game === input.game &&
+          (!selection.drawDate || ticket.drawDate.toISOString().slice(0, 10) === selection.drawDate) &&
+          ticket.items.length === input.items.length &&
+          ticket.items.every((item, i) => sameItem(item, input.items[i]!));
+      });
     if (!same) throw new AppError(409, 'CONFLICT', 'Chave de compra já usada em outra aposta.');
+    const userId = tickets[0]!.userId;
     return tx
-      ? purchaseResponse(tx, tenantId, ticket!.userId, existing)
-      : this.db.withTenant(tenantId, (tx) => purchaseResponse(tx, tenantId, ticket!.userId, existing));
+      ? purchaseResponse(tx, tenantId, userId, tickets)
+      : this.db.withTenant(tenantId, (tx) => purchaseResponse(tx, tenantId, userId, tickets));
   }
 }
 

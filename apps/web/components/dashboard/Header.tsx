@@ -13,7 +13,7 @@ interface HeaderProps {
 
 export default function Header({ userName, unitId, menuOpen, menuId, onMenuClick }: HeaderProps) {
   return (
-    <header className="flex items-center gap-3 rounded-b-3xl bg-gradient-to-br from-brand-primary to-brand-primaryDark px-4 pt-5 pb-10 shadow-sm">
+    <header className="flex items-center gap-3 rounded-b-3xl bg-gradient-to-b from-brand-primary to-brand-primaryDark px-4 pt-5 pb-10 shadow-sm">
       <TenantLogo size={48} className="size-12 shrink-0" />
 
       <div className="flex-1 min-w-0">

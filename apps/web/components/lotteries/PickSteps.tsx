@@ -163,11 +163,13 @@ export function DateStep({
   onPick,
   selected,
   unavailable,
+  children,
 }: {
   days: LotteryDay[];
   onPick: (day: LotteryDay) => void;
   selected?: string[];
   unavailable?: ReadonlySet<string>;
+  children?: ReactNode;
 }) {
   return (
     <main className="px-3 py-3 pb-28">
@@ -195,6 +197,7 @@ export function DateStep({
           </li>
         ))}
       </ul>
+      {children}
     </main>
   );
 }

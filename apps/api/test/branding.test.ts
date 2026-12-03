@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import type { INestApplication } from '@nestjs/common';
 import { type AdminBranding, BRANDING_LIMITS, type SaveBrandingRequest } from '@sysjb/contracts';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -40,7 +41,7 @@ afterEach(async () => {
 });
 
 /** PNG 1×1 válido. */
-const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+const PNG = (await sharp({ create: { width: 1, height: 1, channels: 4, background: '#fff' } }).png().toBuffer()).toString('base64');
 const GIF = Buffer.from('GIF89a\x01\x00\x01\x00', 'latin1').toString('base64');
 
 const BRANDING: SaveBrandingRequest = {
@@ -102,7 +103,7 @@ describe('Identidade visual no painel', () => {
     const publicLogo = await api(app, 'aurora').get('/v1/tenant/logo');
     expect(publicLogo.status).toBe(200);
     expect(publicLogo.headers['content-type']).toBe('image/png');
-    expect(Buffer.from(publicLogo.body as Buffer).equals(Buffer.from(PNG, 'base64'))).toBe(true);
+    expect(await sharp(publicLogo.body as Buffer).metadata()).toMatchObject({ format: 'png', width: 1, height: 1 });
     const support = await loginOperator(app, 'aurora', { role: 'SUPPORT' });
     expect((await support.http.get('/v1/admin/branding/logo')).status).toBe(200);
 
@@ -228,7 +229,7 @@ describe('Identidade visual: travas do banco', () => {
     expect((await runtimePool.query('SELECT slug FROM tenants')).rowCount).toBeGreaterThanOrEqual(3);
   });
 
-  it('logo de outro formato ou acima de 1 MB é recusada pelo banco', async () => {
+  it('logo de outro formato ou acima de 3 MB é recusada pelo banco', async () => {
     await expect(
       asTenant(migratorPool, auroraId, (c) =>
         c.query(`INSERT INTO tenant_logos (tenant_id, image, image_type) VALUES ($1, '\\x01', 'image/svg+xml')`, [

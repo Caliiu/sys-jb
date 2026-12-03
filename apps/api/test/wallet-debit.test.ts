@@ -86,6 +86,45 @@ const auditOf = (userId: string) =>
   });
 
 describe('POST /v1/admin/users/:id/wallet/debits', () => {
+  it('debita só prêmios de Games, com registro único e limite do saldo disponível', async () => {
+    const session = await loginOperator(app, 'aurora');
+    const user = await createUser(app, 'aurora');
+    await credit(session, user.id, 'games', 5_000);
+    await asTenant(migratorPool, auroraId, async (c) => {
+      await c.query('UPDATE wallets SET prizes_games = 104920 WHERE user_id = $1', [user.id]);
+      await c.query(
+        `INSERT INTO wallet_entries (tenant_id, user_id, kind, balance_jb_delta, prizes_jb_delta, prizes_games_delta)
+         VALUES ($1, $2, 'OPENING_BALANCE', 0, 0, 104920)`,
+        [auroraId, user.id],
+      );
+    });
+
+    const request = { bucket: 'games_prizes', amountCents: 90_000, idempotencyKey: randomUUID() };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await debit(session, user.id, request);
+      expect(response.status).toBe(201);
+      expect(response.body.wallet).toMatchObject({ balanceGames: 5_000, prizesGames: 14_920 });
+    }
+    const reused = await debit(session, user.id, { ...request, bucket: 'games' });
+    expect(reused.status).toBe(409);
+    expect(reused.body.code).toBe('CONFLICT');
+    const insufficient = await debit(session, user.id, { bucket: 'games_prizes', amountCents: 14_921 });
+    expect(insufficient.status).toBe(409);
+    expect(insufficient.body.code).toBe('INSUFFICIENT_FUNDS');
+    const rows = await asTenant(migratorPool, auroraId, async (c) => {
+      const result = await c.query(
+        `SELECT balance_games_delta, prizes_games_delta FROM wallet_entries
+         WHERE user_id = $1 AND kind = 'OPERATOR_DEBIT'`,
+        [user.id],
+      );
+      return result.rows;
+    });
+    expect(rows).toEqual([{ balance_games_delta: '0', prizes_games_delta: '-90000' }]);
+    expect(await auditOf(user.id)).toEqual([
+      { action: 'wallet.debit', details: { fields: ['prizesGames'], amount: 90_000 } },
+    ]);
+  });
+
   it('retira de saldo, prêmios e games, com registro e auditoria', async () => {
     const session = await loginOperator(app, 'aurora');
     const user = await createUser(app, 'aurora');

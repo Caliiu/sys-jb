@@ -27,6 +27,11 @@ const purchaseSchema = z.strictObject({
   idempotencyKey: z.uuid(),
   game: z.enum(CAIXA_GAMES),
   contest: z.number().int().min(1).max(CAIXA_CONTEST_MAX),
+  drawDate: z.iso.date().optional(),
+  selections: z.array(z.strictObject({
+    contest: z.number().int().min(1).max(CAIXA_CONTEST_MAX),
+    drawDate: z.iso.date(),
+  })).min(1).max(7).optional(),
   items: z
     .array(
       z.strictObject({

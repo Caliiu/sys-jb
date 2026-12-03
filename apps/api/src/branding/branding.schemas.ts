@@ -36,7 +36,7 @@ export const saveBrandingSchema = z.strictObject({
     .refine((value) => value === null || isValidBrPhone(value), 'Informe DDD + número (10 ou 11 dígitos).'),
   logo: z
     .string()
-    .max(LOGO_BASE64_MAX, 'Logo acima de 1 MB.')
+    .max(LOGO_BASE64_MAX, 'Logo acima de 3 MB.')
     .regex(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/, 'Logo inválida.')
     .nullable()
     .optional(),

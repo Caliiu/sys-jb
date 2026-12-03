@@ -8,6 +8,7 @@ const drawDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida.');
  * conferidos no serviço, com as mesmas regras da tela (@sysjb/contracts).
  */
 export const placeBetSchema = z.strictObject({
+  quoteTableId: z.uuid().optional(),
   idempotencyKey: z.uuid('Chave inválida.'),
   drawDate,
   lottery: z.string().min(1).max(40),

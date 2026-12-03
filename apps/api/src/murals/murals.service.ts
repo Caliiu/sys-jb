@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   type AdminMural,
-  detectMuralImageType,
   drawDateOf,
   dayOffsetOf,
   MURAL_LIMITS,
@@ -11,6 +10,7 @@ import {
 } from '@sysjb/contracts';
 import { recordAudit } from '../admin/audit.js';
 import type { AuthenticatedOperator } from '../admin/operator.types.js';
+import { normalizeAdminImage } from '../common/admin-image.js';
 import { AppError } from '../common/app-error.js';
 import { DatabaseService, type TenantTx } from '../database/database.service.js';
 import type { ResolvedTenant } from '../tenancy/tenant.types.js';
@@ -76,9 +76,9 @@ export class MuralsService {
     return this.db.withTenant(tenant.id, (tx) => this.load(tx, tenant.id));
   }
 
-  create(tenant: ResolvedTenant, operator: AuthenticatedOperator, input: SaveMuralInput): Promise<AdminMural[]> {
+  async create(tenant: ResolvedTenant, operator: AuthenticatedOperator, input: SaveMuralInput): Promise<AdminMural[]> {
     if (!input.image) throw invalid('image', 'Envie a imagem do mural.');
-    const mural = validate(input, { checkEnd: true });
+    const mural = await validate(input, { checkEnd: true });
     return this.db.withTenant(tenant.id, async (tx) => {
       await tx.mural.create({
         data: {
@@ -113,7 +113,7 @@ export class MuralsService {
       const current = await tx.mural.findFirst({ where: { tenantId: tenant.id, id }, select: ADMIN_SELECT });
       if (!current) throw notFound();
       // Data final no passado só é recusada quando muda (dá para renomear um mural encerrado).
-      const mural = validate(input, { checkEnd: fromDate(current.endsOn) !== input.endsOn });
+      const mural = await validate(input, { checkEnd: fromDate(current.endsOn) !== input.endsOn });
 
       const changed: string[] = [];
       if (current.name !== mural.name) changed.push(FIELD_LABELS.name);
@@ -262,7 +262,7 @@ export class MuralsService {
 }
 
 /** Datas reais, fim >= início (e fim de hoje em diante, quando pedido) e imagem PNG/JPEG/WebP de até 3 MB. */
-function validate(input: SaveMuralInput, { checkEnd }: { checkEnd: boolean }): ValidMural {
+async function validate(input: SaveMuralInput, { checkEnd }: { checkEnd: boolean }): Promise<ValidMural> {
   const now = new Date().toISOString();
   if (dayOffsetOf(now, input.startsOn) === null) throw invalid('startsOn', 'Data inicial inválida.');
   const endOffset = dayOffsetOf(now, input.endsOn);
@@ -272,12 +272,7 @@ function validate(input: SaveMuralInput, { checkEnd }: { checkEnd: boolean }): V
 
   let image: ValidMural['image'];
   if (input.image !== undefined) {
-    const data = new Uint8Array(Buffer.from(input.image, 'base64'));
-    if (data.byteLength === 0) throw invalid('image', 'Imagem vazia.');
-    if (data.byteLength > MURAL_LIMITS.imageMaxBytes) throw invalid('image', 'Imagem acima de 3 MB.');
-    const type = detectMuralImageType(data);
-    if (!type) throw invalid('image', 'Use uma imagem PNG, JPG ou WebP.');
-    image = { data, type };
+    image = await normalizeAdminImage(input.image, MURAL_LIMITS.imageMaxBytes, 'image');
   }
 
   return {

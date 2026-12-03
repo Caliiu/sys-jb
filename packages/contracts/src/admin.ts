@@ -1247,7 +1247,7 @@ export interface AdminWalletCreditRequest {
  * Bolsas que o painel pode debitar: só dinheiro — saldo, prêmios das Loterias (sacável) e disponível em games. Bônus
  * não (não é dinheiro); prêmios de games não (só o cassino e o saque mexem neles).
  */
-export const WALLET_DEBIT_BUCKETS = ['balance', 'prizes', 'games'] as const;
+export const WALLET_DEBIT_BUCKETS = ['balance', 'prizes', 'games', 'games_prizes'] as const;
 export type WalletDebitBucket = (typeof WALLET_DEBIT_BUCKETS)[number];
 
 /**

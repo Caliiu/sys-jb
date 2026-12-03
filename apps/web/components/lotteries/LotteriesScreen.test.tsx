@@ -272,7 +272,7 @@ describe('Loterias', { timeout: 20_000 }, () => {
     expect(screen.getByRole('status')).toHaveTextContent('Lot. Uruguaia: disponível em breve.');
     // Quininha abre o fluxo dos concursos da Caixa (CaixaFlow.test.tsx); sem concurso consultado, avisa.
     await click(/Quininha/);
-    expect(heading()).toBe('Quininha');
+    expect(heading()).toBe('Data');
     expect(screen.getByRole('region', { name: 'Concurso' })).toHaveTextContent('Concurso indisponível');
     await click('Voltar');
     expect(heading()).toBe('Nova aposta');

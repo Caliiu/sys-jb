@@ -1,5 +1,7 @@
 'use server';
 
+import { parsePuleKey } from '@/lib/admin/tickets-format';
+
 import {
   type AdminBranding,
   type AdminCaixaOverview,
@@ -215,6 +217,15 @@ export async function updateUnitSettingsAction(
 }
 
 const walletNoteSchema = z.string().trim().min(3).max(200);
+
+export async function loadTicketDetailAction(key: unknown) {
+  const ticket = typeof key === 'string' ? parsePuleKey(key) : null;
+  if (!ticket) return invalidInput;
+  const caller = await operatorCaller();
+  if (isFailure(caller)) return caller;
+  const res = await adminApi.getTicket(caller, ticket.game, ticket.number);
+  return res.ok ? { ok: true as const, data: res.data } : toAdminFailure(res.status, res.error);
+}
 
 const unitProfileSchema = z
   .strictObject({
@@ -655,7 +666,7 @@ export async function saveBrandingAction(form: unknown): Promise<AdminActionResu
   if (file !== null && !(file instanceof File)) return invalidInput;
   let logo: string | null | undefined = text('removeLogo') === '1' ? null : undefined;
   if (file && file.size > 0) {
-    if (file.size > BRANDING_LIMITS.logoMaxBytes) return brandingFieldFailure({ logo: 'Logo acima de 1 MB.' });
+    if (file.size > BRANDING_LIMITS.logoMaxBytes) return brandingFieldFailure({ logo: 'Logo acima de 3 MB.' });
     // Tipo vazio (alguns navegadores): fica para a API, que confere pelos bytes.
     if (file.type && !(LOGO_IMAGE_TYPES as readonly string[]).includes(file.type)) {
       return brandingFieldFailure({ logo: 'Use uma imagem PNG, JPG ou WebP.' });
@@ -713,6 +724,15 @@ export async function setReferralRateAction(bps: unknown): Promise<AdminActionRe
 // ---------------------------------------------------------------------------
 
 const quoteTableIdSchema = z.uuid();
+
+export async function setFazendinhaQuoteAccessAction(id: unknown, enabled: unknown): Promise<AdminActionResult<AdminQuoteTable>> {
+  const tableId = quoteTableIdSchema.safeParse(id);
+  if (!tableId.success || typeof enabled !== 'boolean') return invalidInput;
+  const caller = await operatorCaller();
+  if (isFailure(caller)) return caller;
+  const res = await adminApi.setFazendinhaQuoteAccess(caller, tableId.data, enabled);
+  return res.ok ? { ok: true, data: res.data } : toAdminFailure(res.status, res.error);
+}
 const quoteTableNameSchema = z.string().trim().min(1).max(QUOTE_TABLE_NAME_MAX);
 const createQuoteTableSchema = z.strictObject({
   name: quoteTableNameSchema,

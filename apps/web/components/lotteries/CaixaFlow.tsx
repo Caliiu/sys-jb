@@ -12,11 +12,12 @@ import {
   caixaContestLabel,
   caixaModalityLabel,
   caixaQuoteCents,
+  drawDateOf,
   randomCaixaPick,
 } from '@sysjb/contracts';
-import { CalendarClock, Dices, Eraser, Plus, Trash2 } from 'lucide-react';
+import { CalendarClock, ChevronRight, Dices, Eraser, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { startTransition, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { loadCaixaContestsAction, loadCaixaQuotesAction, placeCaixaTicketAction } from '@/app/caixa-actions';
 import {
   type CaixaCartItem,
@@ -28,12 +29,18 @@ import {
 } from '@/lib/caixa-picker';
 import { formatBrl, formatCents, parseCurrencyInput } from '@/lib/currency';
 import { formatCalendarDate, formatTime } from '@/lib/datetime';
-import { quoteBadge, weekdayOf } from '@/lib/lotteries';
+import { lotteryDays, quoteBadge, weekdayOf } from '@/lib/lotteries';
+import { ROUTES } from '@/lib/routes';
 import { randomUuid } from '@/lib/uuid';
 import BalancePill from '../fazendinha/BalancePill';
 import ErrorDialog from '../fazendinha/ErrorDialog';
 import SectionBar from '../section/SectionBar';
+import LotteryBar from './LotteryBar';
+import { FooterButton } from './EntrySteps';
+import { DateStep, SummaryCard } from './PickSteps';
 import LotteryReceipt from './LotteryReceipt';
+import QuininhaGuesses, { surpriseClass } from './QuininhaGuesses';
+import TicketCard from './TicketCard';
 import SuccessDialog from './SuccessDialog';
 
 const cardClass = 'rounded-xl bg-white shadow-card';
@@ -44,32 +51,40 @@ interface CaixaFlowProps {
   contest: PublicCaixaContest | null;
   quotes: PublicQuotes;
   wallet: PublicWallet;
+  sellerId: number;
+  userName: string;
   onWallet: (wallet: PublicWallet) => void;
   /** Agora (ISO 8601, relógio do servidor): confere o horário limite antes de enviar. */
   clock: () => string;
   onExit: () => void;
 }
 
-type Step = 'pick' | 'cart' | 'receipt';
+type Step = 'pick' | 'date' | 'modality' | 'guesses' | 'amount' | 'cart' | 'review' | 'receipt';
+
+const primaryButton = 'h-12 w-full rounded-xl bg-brand-button px-3 font-bold text-white disabled:opacity-50';
+const secondaryButton = 'h-12 w-full rounded-xl border border-brand-primary px-3 font-semibold text-brand-primary';
+const footerClass = 'fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[480px] space-y-2 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]';
 
 /** "terça 20/10/2026 às 21:00". */
 const when = (date: string, iso: string) =>
   `${weekdayOf(date).toLowerCase()} ${formatCalendarDate(date)} às ${formatTime(iso)}`;
 
 /**
- * Quininha, Seninha e Super15 numa etapa só da rota de Loterias: o concurso à venda (número, data do sorteio e horário
- * limite), a quantidade de dezenas (as da tabela da banca), o volante, o valor e o prêmio possível; os volantes vão para
- * o carrinho e a compra gera um pule no concurso. Ganha quem tiver TODAS as dezenas sorteadas entre as marcadas.
+ * Compra de jogos da Caixa com confirmação da cotação, do concurso e do saldo no servidor.
  */
-export default function CaixaFlow({ game, contest: initial, quotes, wallet, onWallet, clock, onExit }: CaixaFlowProps) {
+export default function CaixaFlow({ game, contest: initial, quotes, wallet, sellerId, userName, onWallet, clock, onExit }: CaixaFlowProps) {
   const router = useRouter();
+  const quininha = game === 'quininha';
   const info = CAIXA_GAME_INFO[game];
   const [updatedQuotes, setUpdatedQuotes] = useState<PublicQuotes | null>(null);
   const sizes = caixaSizeOptions(game, updatedQuotes ?? quotes);
   const [contest, setContest] = useState(initial);
-  const [step, setStep] = useState<Step>('pick');
+  const [selectedDates, setSelectedDates] = useState<string[]>([]);
+  const [step, setStep] = useState<Step>('date');
   const [size, setSize] = useState<number | null>(sizes[0]?.size ?? null);
   const [numbers, setNumbers] = useState<string[]>([]);
+  const [guesses, setGuesses] = useState<string[][]>([]);
+  const [editing, setEditing] = useState<number[]>([]);
   const [amountCents, setAmountCents] = useState(0);
   const [items, setItems] = useState<CaixaCartItem[]>([]);
   const [receipt, setReceipt] = useState<PlaceLotteryTicketsResponse | null>(null);
@@ -77,20 +92,35 @@ export default function CaixaFlow({ game, contest: initial, quotes, wallet, onWa
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Uma chave por carrinho: reenviar o mesmo (ex.: após falha de rede) nunca compra duas vezes.
-  const purchaseKey = useRef<string | null>(null);
+  const purchase = useRef<{ key: string; dates: string } | null>(null);
   const busy = useRef(false);
 
-  const sale = contest?.sale ?? null;
-  const option = sizes.find((s) => s.size === size) ?? sizes[0] ?? null;
+  const sales = contest?.sales ?? (contest?.sale ? [contest.sale] : []);
+  const selectedSales = sales.filter(({ drawDate }) => selectedDates.includes(drawDate));
+  const sale = selectedSales[0] ?? contest?.sale ?? null;
+  const option = sizes.find((s) => s.size === size) ?? (quininha ? null : sizes[0] ?? null);
   const ready = option !== null && numbers.length === option.size && amountCents > 0;
-  const total = caixaCartTotal(items);
+  const subtotal = caixaCartTotal(items);
+  const total = subtotal * selectedSales.length;
+
+  const maxGuesses = CAIXA_LIMITS.maxItems - items.length + editing.length;
+  const canReview = selectedSales.length > 0 && items.length > 0 && items.every((item) => item.quoteCents > 0);
+  const groups = new Map<string, { item: CaixaCartItem; indexes: number[] }>();
+  if (quininha || step === 'review') {
+    items.forEach((item, index) => {
+      const key = [item.numbers.length, item.amountCents, item.quoteCents].join(':');
+      const group = groups.get(key);
+      if (group) group.indexes.push(index);
+      else groups.set(key, { item, indexes: [index] });
+    });
+  }
 
   const go = (next: Step) => {
     setStep(next);
     window.scrollTo(0, 0);
   };
   const changeCart = (next: CaixaCartItem[]) => {
-    purchaseKey.current = null;
+    purchase.current = null;
     setItems(next);
   };
 
@@ -107,31 +137,66 @@ export default function CaixaFlow({ game, contest: initial, quotes, wallet, onWa
     go('cart');
   }
 
+  function startQuininhaGroup(indexes: number[] = []) {
+    const first = items[indexes[0] ?? -1];
+    setEditing(indexes);
+    setSize(first?.numbers.length ?? null);
+    setNumbers([]);
+    setGuesses(indexes.map((index) => items[index]!.numbers));
+    setAmountCents(first?.amountCents ?? 0);
+    go(first && first.quoteCents > 0 ? 'guesses' : 'modality');
+  }
+
+  function markQuininhaNumber(number: string) {
+    if (!option || guesses.length >= maxGuesses) return;
+    const next = toggleCaixaNumber(numbers, number, option.size);
+    if (next.length === option.size) {
+      setGuesses([...guesses, next]);
+      setNumbers([]);
+    } else {
+      setNumbers(next);
+    }
+  }
+
+  function addQuininhaGuesses() {
+    if (!option || numbers.length > 0 || !guesses.length || guesses.length > maxGuesses || amountCents <= 0) return;
+    const batch = guesses.map((numbers) => ({ numbers, amountCents, quoteCents: option.quoteCents }));
+    changeCart([...items.filter((_, index) => !editing.includes(index)), ...batch]);
+    setEditing([]);
+    go('cart');
+  }
+
   /** Concurso fechou com a tela aberta: busca o da venda agora e avisa (os volantes ficam no carrinho). */
   async function reloadContest(message: string) {
     const fresh = await loadCaixaContestsAction();
     const next = fresh?.contests.find((c) => c.game === game) ?? null;
     setContest(next);
-    purchaseKey.current = null;
-    setError(
-      next?.sale ? `${message} Os volantes valem agora para o ${caixaContestLabel(next.sale.contest)}.` : message,
-    );
+    setSelectedDates([]);
+    purchase.current = null;
+    go('date');
+    setError(message);
   }
 
   async function finalize() {
-    if (!sale || busy.current || items.length === 0 || items.some((item) => item.quoteCents <= 0)) return;
+    if (!sale || busy.current || !canReview) return;
     busy.current = true;
     setPending(true);
     try {
-      if (Date.parse(clock()) >= Date.parse(sale.closesAt)) {
-        await reloadContest(`As apostas do ${caixaContestLabel(sale.contest)} encerraram.`);
+      const dates = selectedSales.map(({ contest, drawDate }) => `${contest}:${drawDate}`).join('|');
+      const closedSale = selectedSales.find(({ closesAt }) => Date.parse(clock()) >= Date.parse(closesAt));
+      if (closedSale && purchase.current?.dates !== dates) {
+        await reloadContest(`As apostas do ${caixaContestLabel(closedSale.contest)} encerraram.`);
         return;
       }
-      purchaseKey.current ??= randomUuid();
+      if (purchase.current?.dates !== dates) purchase.current = { key: randomUuid(), dates };
       const result = await placeCaixaTicketAction({
-        idempotencyKey: purchaseKey.current,
+        idempotencyKey: purchase.current.key,
         game,
         contest: sale.contest,
+        drawDate: sale.drawDate,
+        ...(contest?.sales ? {
+          selections: selectedSales.map(({ contest, drawDate }) => ({ contest, drawDate })),
+        } : {}),
         items: items.map((item) => ({
           numbers: item.numbers,
           amountCents: item.amountCents,
@@ -151,7 +216,7 @@ export default function CaixaFlow({ game, contest: initial, quotes, wallet, onWa
         return;
       }
       if (result.code === 'QUOTE_CHANGED') {
-        purchaseKey.current = null;
+        purchase.current = null;
         const fresh = await loadCaixaQuotesAction();
         if (!fresh) {
           setError('Não foi possível atualizar as cotações. Tente novamente.');
@@ -202,7 +267,9 @@ export default function CaixaFlow({ game, contest: initial, quotes, wallet, onWa
           </span>
           {sale.provisional && (
             <span className="block text-[12px] text-gray-500">
-              A Caixa confirma a data depois do concurso atual. A aposta vale para este concurso, mesmo se a data mudar.
+              {quininha
+                ? 'A data é prevista. Depois da compra, a aposta acompanha o número do concurso se o sorteio mudar de data.'
+                : 'A Caixa confirma a data depois do concurso atual. A aposta vale para este concurso, mesmo se a data mudar.'}
             </span>
           )}
         </span>
@@ -213,6 +280,212 @@ export default function CaixaFlow({ game, contest: initial, quotes, wallet, onWa
       )}
     </section>
   );
+
+  if (step === 'date') {
+    const now = clock();
+    const days = lotteryDays(now);
+    const available = new Set(sales.filter(({ closesAt }) => Date.parse(now) < Date.parse(closesAt)).map(({ drawDate }) => drawDate));
+    const selected = selectedDates.filter((date) => available.has(date));
+    return (
+      <>
+        <LotteryBar title="Data" back={{ onClick: onExit, label: 'Voltar' }} wallet={wallet}
+          displayId={sellerId} userName={userName} step={2} stepCount={10} />
+        <div className="px-3 pt-3">
+          <SummaryCard title={info.label} subtitle={`Concurso da ${info.contestName}`} step={2} total={10} />
+        </div>
+        <DateStep days={days} selected={selected}
+          unavailable={new Set(days.filter(({ date }) => !available.has(date)).map(({ date }) => date))}
+          onPick={({ date }) => setSelectedDates((dates) => dates.includes(date)
+            ? dates.filter((value) => value !== date) : [...dates, date])}>
+          {!sales.length && <div className="mt-3">{contestCard}</div>}
+        </DateStep>
+        <FooterButton label="Avançar" disabled={!selected.length}
+          onClick={() => {
+            if (!selected.length) return;
+            if (selectedSales.some(({ closesAt }) => Date.parse(clock()) >= Date.parse(closesAt))) {
+              void reloadContest('Uma das datas selecionadas foi encerrada.')
+                .catch(() => setError('Não foi possível atualizar o concurso. Tente novamente.'));
+              return;
+            }
+            setSelectedDates(selected);
+            go(items.length ? 'cart' : quininha ? 'modality' : 'pick');
+          }} />
+        {errorDialog}
+      </>
+    );
+  }
+
+  if (quininha || step === 'review') {
+    const heading = {
+      modality: ['Modalidade', 4], guesses: ['Palpites', 6],
+      amount: ['Valor', 7], cart: ['Carrinho', 9], review: ['Finalizar', 10],
+    } as const;
+    if (step === 'pick' || step === 'receipt') return null;
+    const [title, stage] = heading[step];
+    const date = sale ? formatCalendarDate(sale.drawDate) : '';
+    const dateText = selectedSales.length > 1 ? `${selectedSales.length} datas selecionadas`
+      : sale ? `${sale.drawDate === drawDateOf(clock(), 0) ? 'Hoje' : weekdayOf(sale.drawDate)} ${date}` : '';
+    const modality = option ? caixaModalityLabel(game, option.size) : '';
+    const complete = guesses.length > 0 && numbers.length === 0;
+    const full = guesses.length >= maxGuesses;
+    const surprise = () => {
+      if (!option || full) return;
+      setGuesses([...guesses, randomCaixaPick(game, option.size)]);
+    };
+    const more = () => startQuininhaGroup();
+    const back = () => {
+      if (busy.current) return;
+      switch (step) {
+        case 'modality': go(sale && items.length ? 'cart' : 'date'); break;
+        case 'guesses': go('modality'); break;
+        case 'amount': go('guesses'); break;
+        case 'cart': startQuininhaGroup([...groups.values()].at(-1)?.indexes); break;
+        case 'review': go('cart'); break;
+      }
+    };
+
+    return (
+      <>
+        <LotteryBar title={title} back={{ onClick: back, label: 'Voltar' }} wallet={wallet}
+          displayId={sellerId} userName={userName} step={stage} stepCount={10} showStepBadge />
+        <main className="space-y-3 px-4 py-3 pb-40">
+          {step === 'modality' && (
+            <section aria-label="Modalidades" className="space-y-2">
+              {sizes.length === 0 && <p className={`${cardClass} p-4 text-sm`}>Jogo indisponível no momento.</p>}
+              {sizes.map((entry) => (
+                <button key={entry.size} type="button" onClick={() => {
+                  if (entry.size !== size) {
+                    setSize(entry.size);
+                    setNumbers([]);
+                    setGuesses([]);
+                  }
+                  go('guesses');
+                }} className={`${cardClass} flex w-full items-center gap-3 px-4 py-3 text-sm font-semibold`}>
+                  <span className="flex-1 text-left">{caixaModalityLabel(game, entry.size)}</span>
+                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700">{quoteBadge(entry.quoteCents)}</span>
+                  <ChevronRight className="size-4 text-slate-500" aria-hidden />
+                </button>
+              ))}
+            </section>
+          )}
+          {step === 'guesses' && option && (
+            <QuininhaGuesses modality={modality} date={dateText} remaining={option.size - numbers.length}
+              selected={numbers} guesses={guesses} full={full} onNumber={markQuininhaNumber}
+              onSurprise={surprise} onRemove={(index) => setGuesses(guesses.filter((_, i) => i !== index))} />
+          )}
+          {step === 'amount' && option && (
+            <section className={`${cardClass} space-y-3 p-4`}>
+              <p className="text-sm font-semibold">{modality} · {guesses.length} {guesses.length === 1 ? 'palpite' : 'palpites'}</p>
+              <label className="block text-sm font-medium">
+                Valor por palpite
+                <input inputMode="numeric" value={`R$ ${formatCents(amountCents)}`}
+                  onChange={(event) => {
+                    const cents = parseCurrencyInput(event.target.value, CAIXA_LIMITS.maxAmountCents);
+                    if (cents !== null) setAmountCents(cents);
+                  }}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-base font-bold tabular-nums" />
+              </label>
+              <p className="text-sm">Total da aposta <strong>{formatBrl(amountCents * guesses.length)}</strong></p>
+              <p className="text-sm">Possível prêmio por palpite <strong>{formatBrl(caixaItemPrize({ amountCents, quoteCents: option.quoteCents }))}</strong></p>
+            </section>
+          )}
+          {step === 'cart' && (
+            <>
+              <section className={`${cardClass} p-4 text-center`}>
+                <p className="text-xs font-semibold uppercase text-slate-500">Total da aposta</p>
+                <p className="text-3xl font-bold tabular-nums">{formatBrl(total)}</p>
+                <p className="mt-2 text-xs text-slate-600">Vale · {dateText}</p>
+                <button type="button" className="mt-2 text-sm font-semibold text-brand-primary" onClick={() => go('date')}>
+                  Alterar datas
+                </button>
+              </section>
+              {total > wallet.balanceJb + wallet.prizesJb && (
+                <p className="text-center text-sm text-slate-600">Sem saldo suficiente? <a className="font-semibold text-brand-primary" href={ROUTES.pixTopUp}>Recarga Pix ↗</a></p>
+              )}
+              <h2 className="flex items-center justify-between text-sm font-semibold">
+                Suas apostas
+                <span className="rounded-full bg-brand-primary/10 px-2 py-1 text-xs text-brand-primary">
+                  {groups.size} {groups.size === 1 ? 'aposta' : 'apostas'}
+                </span>
+              </h2>
+              <ul aria-label="Volantes" className="space-y-2">
+                {[...groups].map(([key, { item, indexes }], index) => (
+                  <li key={key} className={`${cardClass} space-y-2 border-l-2 border-brand-primary px-4 py-3`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-bold">{caixaModalityLabel(game, item.numbers.length)}</p>
+                      <div className="flex gap-1">
+                        <button type="button" className="rounded-lg bg-slate-100 p-2" aria-label={`Editar aposta ${index + 1}`}
+                          onClick={() => startQuininhaGroup(indexes)}><Pencil className="size-4" aria-hidden /></button>
+                        <button type="button" className="rounded-lg bg-red-50 p-2 text-red-600" aria-label={`Remover aposta ${index + 1}`}
+                          onClick={() => changeCart(items.filter((_, i) => !indexes.includes(i)))}><Trash2 className="size-4" aria-hidden /></button>
+                      </div>
+                    </div>
+                    {indexes.map((i) => <p key={i} className="w-fit break-words rounded-md bg-slate-100 px-2 py-1 text-sm font-semibold">{items[i]!.numbers.join('-')}</p>)}
+                    <p className="text-sm font-semibold">{formatBrl(item.amountCents)} <span className="text-xs text-slate-500">/ CADA</span></p>
+                    {item.quoteCents <= 0 && <p className="text-sm text-red-600">Quantidade indisponível. Edite ou remova esta aposta.</p>}
+                  </li>
+                ))}
+              </ul>
+              {items.length === 0 && <p className="py-4 text-center text-sm text-slate-500">Carrinho vazio.</p>}
+              {items.length < CAIXA_LIMITS.maxItems && (
+                <button type="button" onClick={more} className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white py-3 text-sm font-semibold text-slate-600">
+                  <Plus className="size-4" aria-hidden /> Mais apostas
+                </button>
+              )}
+            </>
+          )}
+          {step === 'review' && selectedSales.map((entry) => (
+            <TicketCard key={entry.contest} heading="RESUMO DA APOSTA" sellerId={sellerId} stampIso={clock()} drawDate={entry.drawDate}
+              dateLabel={entry.provisional ? 'Previsto' : 'Vale'} quoteTable={(updatedQuotes ?? quotes).tableLabel}
+              lottery={`SORTEIO ${info.contestName.toUpperCase()} · ${caixaContestLabel(entry.contest)}`} totalCents={subtotal}
+              items={[...groups.values()].map(({ item, indexes }) => ({
+                title: caixaModalityLabel(game, item.numbers.length),
+                guesses: indexes.map((index) => items[index]!.numbers.join('-')),
+                amountCents: item.amountCents,
+                splitLabel: 'CADA',
+                possiblePrizeCents: caixaItemPrize(item),
+              }))} />
+          ))}
+          {step === 'review' && selectedSales.length > 1 && (
+            <p className={`${cardClass} p-4 text-right text-sm font-bold`}>Total das datas · {formatBrl(total)}</p>
+          )}
+          {step === 'review' && selectedSales.some(({ provisional }) => provisional) && (
+            <p className="px-2 text-sm text-slate-600">
+              Se a Caixa mudar a data prevista após a compra, a aposta acompanha o número do concurso.
+            </p>
+          )}
+        </main>
+        {step === 'guesses' && (
+          <div className={`${footerClass} grid grid-cols-2 gap-2 space-y-0`}>
+            <button type="button" disabled={full} onClick={surprise} className={`${surpriseClass} h-12`}>
+              <Sparkles className="size-4" aria-hidden /> Surpresinha
+            </button>
+            <button type="button" disabled={!complete} onClick={() => go('amount')} className={primaryButton}>Avançar</button>
+          </div>
+        )}
+        {step === 'amount' && (
+          <div className={footerClass}>
+            <button type="button" disabled={!complete || amountCents <= 0} onClick={addQuininhaGuesses} className={primaryButton}>Avançar</button>
+          </div>
+        )}
+        {step === 'cart' && (
+          <div className={footerClass}>
+            {items.length < CAIXA_LIMITS.maxItems && <button type="button" onClick={more} className={secondaryButton}>Mais apostas</button>}
+            <button type="button" disabled={!canReview} onClick={() => go('review')} className={primaryButton}>Avançar</button>
+          </div>
+        )}
+        {step === 'review' && (
+          <div className={footerClass}>
+            <button type="button" disabled={pending} onClick={back} className={secondaryButton}>Voltar às apostas</button>
+            <button type="button" disabled={pending || !canReview} onClick={() => void finalize()} className={primaryButton}>
+              {pending ? 'Aguarde…' : 'Finalizar'}
+            </button>
+          </div>
+        )}
+        {errorDialog}
+      </>
+    );
+  }
 
   if (step === 'cart') {
     return (
@@ -229,6 +502,9 @@ export default function CaixaFlow({ game, contest: initial, quotes, wallet, onWa
         />
         <main className="px-3 py-3 pb-48 space-y-3">
           {contestCard}
+          <button type="button" className="text-sm font-semibold text-brand-primary" onClick={() => go('date')}>
+            Alterar datas ({selectedSales.length})
+          </button>
           <ul aria-label="Volantes" className="space-y-2">
             {items.map((item, index) => (
               <li key={`${index}-${item.numbers.join('')}`} className={`${cardClass} px-4 py-3`}>
@@ -275,15 +551,11 @@ export default function CaixaFlow({ game, contest: initial, quotes, wallet, onWa
           </p>
           <button
             type="button"
-            onClick={() => {
-              if (busy.current) return;
-              setPending(true);
-              startTransition(finalize);
-            }}
-            disabled={pending || items.length === 0 || !sale || items.some((item) => item.quoteCents <= 0)}
+            onClick={() => go('review')}
+            disabled={pending || !canReview}
             className="h-14 w-full rounded-xl bg-brand-button text-[16px] font-bold text-white disabled:opacity-60"
           >
-            {pending ? 'Aguarde…' : 'Finalizar'}
+            Avançar
           </button>
         </div>
         {errorDialog}
@@ -295,7 +567,7 @@ export default function CaixaFlow({ game, contest: initial, quotes, wallet, onWa
   const columns = info.maxNumber <= 25 ? 'grid-cols-5' : 'grid-cols-10';
   return (
     <>
-      {bar(info.label, items.length > 0 ? () => go('cart') : onExit)}
+      {bar(info.label, () => go(items.length > 0 ? 'cart' : 'date'))}
       <main className="px-3 py-3 pb-48 space-y-3">
         {contestCard}
         {sale && sizes.length === 0 && (

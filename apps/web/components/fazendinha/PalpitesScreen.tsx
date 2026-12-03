@@ -40,43 +40,47 @@ interface PalpitesScreenProps {
 export default function PalpitesScreen({ ticket, sold, onPurchased, onSoldOut, onDrawClosed }: PalpitesScreenProps) {
   const router = useRouter();
   const { mode, lottery, stakeCents, drawDate } = ticket;
-  const [selected, setSelected] = useState<number[]>([]);
+  const [picked, setSelected] = useState<number[]>([]);
+  const selected = picked.filter((value) => !sold.includes(value));
   const [hundred, setHundred] = useState(0);
-  const [confirming, setConfirming] = useState(false);
+  const [confirmation, setConfirmation] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   // Erro da compra; afterClose roda ao fechar o aviso (ex.: extração encerrada volta à lista).
   const [error, setError] = useState<{ message: string; afterClose?: () => void } | null>(null);
   // Uma chave por seleção: reenviar a mesma seleção (ex.: após falha de rede) nunca cobra duas vezes.
-  const idempotencyKey = useRef<string | null>(null);
+  const purchase = useRef<{ key: string; selection: string } | null>(null);
   const values = palpiteValues(mode.id, hundred);
   const total = selected.length * stakeCents;
+  const selection = selected.join(',');
 
   const describe = (value: number) => `${palpiteLabel(mode.id, value)} ${BICHOS[groupOf(mode.id, value) - 1]}`;
 
   function toggle(value: number) {
-    idempotencyKey.current = null;
+    purchase.current = null;
     setSelected((cur) => (cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value]));
   }
 
   async function confirmPurchase() {
-    idempotencyKey.current ??= randomUuid();
+    if (pending || !selected.length || confirmation !== selection) return;
+    if (purchase.current?.selection !== selection) purchase.current = { key: randomUuid(), selection };
     setPending(true);
     try {
       const result = await placeFazendinhaBetAction({
-        idempotencyKey: idempotencyKey.current,
+        idempotencyKey: purchase.current.key,
         drawDate,
         lottery: lottery.name,
         hour: lottery.hour,
         mode: mode.id,
         stakeCents,
         prizeCents: ticket.prizeCents,
+        ...(ticket.quoteTableId && { quoteTableId: ticket.quoteTableId }),
         numbers: selected,
       });
       if (result.ok) {
         onPurchased(result.data);
         return;
       }
-      setConfirming(false);
+      setConfirmation(null);
       if (result.code === 'SESSION_INVALID') {
         router.replace('/login');
         return;
@@ -92,12 +96,12 @@ export default function PalpitesScreen({ ticket, sold, onPurchased, onSoldOut, o
       setError({ message: result.message, afterClose: backToList });
       if (result.code === 'NUMBERS_UNAVAILABLE' && result.unavailable?.length) {
         const taken = result.unavailable;
-        idempotencyKey.current = null;
+        purchase.current = null;
         setSelected((cur) => cur.filter((v) => !taken.includes(v)));
         onSoldOut(taken);
       }
     } catch {
-      setConfirming(false);
+      setConfirmation(null);
       setError({ message: 'Não foi possível concluir a compra. Tente novamente.' });
     } finally {
       setPending(false);
@@ -232,7 +236,7 @@ export default function PalpitesScreen({ ticket, sold, onPurchased, onSoldOut, o
         <button
           type="button"
           disabled={selected.length === 0}
-          onClick={() => setConfirming(true)}
+          onClick={() => setConfirmation(selection)}
           className="w-full h-12 mt-4 rounded-lg bg-brand-buttonOrange text-white text-[16px] font-bold active:scale-[0.99] transition-transform disabled:opacity-50"
         >
           Finalizar
@@ -240,11 +244,11 @@ export default function PalpitesScreen({ ticket, sold, onPurchased, onSoldOut, o
       </section>
 
       <ConfirmPurchaseDialog
-        open={confirming}
+        open={confirmation !== null && confirmation === selection}
         count={selected.length}
         pending={pending}
         onConfirm={confirmPurchase}
-        onCancel={() => !pending && setConfirming(false)}
+        onCancel={() => !pending && setConfirmation(null)}
       />
 
       <ErrorDialog

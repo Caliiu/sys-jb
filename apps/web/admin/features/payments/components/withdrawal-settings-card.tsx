@@ -193,7 +193,7 @@ export function WithdrawalSettingsCard({ settings, canManage }: WithdrawalSettin
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="flex flex-col gap-4">
         <Card role="group" aria-label="Limites de saque">
           <CardHeader>
             <CardTitle className="flex items-center justify-between gap-2">

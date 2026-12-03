@@ -74,14 +74,18 @@ export function movementColumns(query: MovementQuery): ReportColumn<AdminMovemen
   const region: ReportColumn<AdminMovementRow> = {
     id: 'region',
     header: 'Região',
-    cell: (row) => <span className={cn(!row.region && 'text-muted-foreground')}>{regionLabel(row.region)}</span>,
+    cell: (row) => (
+      <span className={cn(query.unitFinance && 'whitespace-normal wrap-anywhere', !row.region && 'text-muted-foreground')}>
+        {regionLabel(row.region)}
+      </span>
+    ),
   };
   const unit: ReportColumn<AdminMovementRow> = {
     id: 'unit',
     header: 'Unidade',
     cell: (row) =>
       row.unit ? (
-        <Link href={unitsHref({}, row.unit.id)} className="hover:underline">
+        <Link href={unitsHref({}, row.unit.id)} className={cn('hover:underline', query.unitFinance && 'block whitespace-normal wrap-anywhere')}>
           <span className="text-muted-foreground tabular-nums">{row.unit.displayId}</span> |{' '}
           <span className="font-medium text-primary uppercase">{row.unit.name}</span>
         </Link>
@@ -164,6 +168,7 @@ export function MovementTable({ query, report, pdfHref }: MovementTableProps) {
         }
       />
       <ReportTable
+        compact={query.unitFinance}
         label={query.unitFinance ? 'Financeiro das unidades' : 'Movimento geral'}
         columns={columns}
         rows={rows}
@@ -174,7 +179,7 @@ export function MovementTable({ query, report, pdfHref }: MovementTableProps) {
         footer={
           items.length > 0 && (
             <TableRow aria-label="Total do período">
-              <TableCell colSpan={labelSpan} className="font-semibold">
+              <TableCell colSpan={labelSpan} className={cn('font-semibold', query.unitFinance && 'whitespace-normal')}>
                 Total do período <span className="font-normal text-muted-foreground">(todas as linhas)</span>
               </TableCell>
               {query.unitFinance && <TableCell colSpan={2} />}

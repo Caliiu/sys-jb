@@ -25,14 +25,19 @@ beforeEach(() => {
   vi.mocked(actions.fazendinhaSoldAction).mockResolvedValue([]);
 });
 
-function renderPage(initialSold: SoldMap = {}) {
+const defaultTable = { id: null, name: 'Padrão', quotes: defaultQuotes().fazendinha };
+
+function renderPage(
+  initialSold: SoldMap = {},
+  quoteTables: import('@sysjb/contracts').FazendinhaQuoteTableOption[] = [defaultTable],
+) {
   return renderWithProviders(
     <FazendinhaPage
       tenant={tenant}
       user={user}
       nowIso={NOW}
       initialSold={initialSold}
-      quotes={defaultQuotes().fazendinha}
+      quoteTables={quoteTables}
       schedule={TEST_SCHEDULE}
     />,
   );
@@ -45,6 +50,31 @@ async function openStake(lottery: string, index = 0) {
 }
 
 describe('FazendinhaPage', () => {
+  it('usa o prêmio e o identificador da tabela selecionada na compra', async () => {
+    const id = '12345678-1234-4234-8234-123456789abc';
+    vi.mocked(actions.placeFazendinhaBetAction).mockResolvedValue({
+      ok: false,
+      code: 'INSUFFICIENT_FUNDS',
+      message: 'Saldo indisponível',
+    });
+    renderPage({}, [
+      defaultTable,
+      {
+        id,
+        name: 'Tabela especial',
+        quotes: [{ mode: 'grupo', stakeCents: 100, prizeCents: 3000 }],
+      },
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: 'Tabela especial' }));
+    await openStake('LT PT RIO 11HS');
+    expect(screen.getByRole('region', { name: 'Aposta' })).toHaveTextContent('R$ 30,00');
+    await userEvent.click(screen.getByRole('button', { name: '04 Borboleta' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Finalizar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    expect(actions.placeFazendinhaBetAction).toHaveBeenCalledWith(
+      expect.objectContaining({ quoteTableId: id, prizeCents: 3000 }),
+    );
+  });
   it('título, dia atual e só extrações futuras', () => {
     renderPage();
     expect(screen.getByRole('heading', { level: 1, name: 'Fazendinha' })).toBeInTheDocument();
@@ -61,6 +91,20 @@ describe('FazendinhaPage', () => {
     expect(screen.getByText('Amanhã - 29/09')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'LT PT RIO 09HS' })).toBeInTheDocument();
     expect(actions.fazendinhaSoldAction).toHaveBeenCalledExactlyOnceWith('2026-09-29');
+  });
+
+  it('atualiza vendidos ao abrir a extração e novamente ao escolher a cartela', async () => {
+    const entry = { lottery: 'LT PT RIO 11HS', hour: 11, mode: 'grupo' as const, stakeCents: 100 };
+    vi.mocked(actions.fazendinhaSoldAction)
+      .mockResolvedValueOnce([{ ...entry, numbers: [1] }])
+      .mockResolvedValueOnce([{ ...entry, numbers: [1, 2] }]);
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: entry.lottery }));
+    const quotes = screen.getByRole('list', { name: `Cotações ${entry.lottery}` });
+    const stake = await within(quotes).findByRole('button', { name: /24 números restantes/ });
+    await userEvent.click(stake);
+    expect(await screen.findByRole('button', { name: '02 Águia (indisponível)' })).toBeDisabled();
+    expect(actions.fazendinhaSoldAction).toHaveBeenCalledTimes(2);
   });
 
   it('página aberta além da meia-noite: "Hoje" vira o novo dia e a compra vai com a data mostrada', async () => {

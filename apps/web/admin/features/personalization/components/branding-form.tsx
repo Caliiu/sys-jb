@@ -78,7 +78,7 @@ export function validateBrandingForm(form: BrandingForm): Record<string, string>
 /** Confere o arquivo antes de enviar (o servidor confere de novo pelo conteúdo). null = ok. */
 function logoProblem(file: File): string | null {
   if (!(LOGO_IMAGE_TYPES as readonly string[]).includes(file.type)) return 'Use uma imagem PNG, JPG ou WebP.';
-  if (file.size > BRANDING_LIMITS.logoMaxBytes) return 'Logo acima de 1 MB.';
+  if (file.size > BRANDING_LIMITS.logoMaxBytes) return 'Logo acima de 3 MB.';
   return null;
 }
 
@@ -348,7 +348,7 @@ export function BrandingFormCard({ branding, canManage }: BrandingFormProps) {
                 <span className="block text-xs text-muted-foreground">
                   {picked
                     ? formatBytes(picked.file.size)
-                    : 'Clique ou arraste. PNG, JPG ou WebP até 1 MB. Quadrada e com fundo transparente fica melhor.'}
+                    : 'Clique ou arraste. PNG, JPG ou WebP até 3 MB. Quadrada e com fundo transparente fica melhor.'}
                 </span>
               </span>
               <input

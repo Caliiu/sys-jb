@@ -464,6 +464,8 @@ export default function LotteriesScreen({
         // Outro jogo recomeça o volante e o carrinho.
         key={caixaGame}
         game={caixaGame}
+        sellerId={sellerId}
+        userName={userName}
         contest={caixaContests?.contests.find((c) => c.game === caixaGame) ?? null}
         quotes={quotes}
         wallet={wallet}

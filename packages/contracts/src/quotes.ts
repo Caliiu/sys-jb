@@ -241,6 +241,7 @@ export const QUOTE_TABLE_NAME_MAX = 40;
 
 /** GET /v1/admin/quote-tables: tabelas da banca (a padrão primeiro, depois por nome). */
 export interface AdminQuoteTableSummary {
+  fazendinhaSelectable?: boolean;
   id: string;
   name: string;
   /** A padrão vale para toda unidade sem tabela própria. Sempre exatamente uma. */

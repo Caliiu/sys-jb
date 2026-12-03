@@ -2,6 +2,7 @@ import 'server-only';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
+import { BRANDING_LIMITS } from '@sysjb/contracts';
 import { apiRequestImage } from './api-client';
 
 /**
@@ -35,7 +36,7 @@ const PUBLIC_LOGO = /^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.(?:svg|png|jpe?g|we
 const UPLOADED_LOGO = /^\/marca\/logo(?:\?v=[a-z0-9]{1,16})?$/i;
 
 /** Maior logo lida (a enviada pelo painel tem até 1 MB). */
-const MAX_LOGO_BYTES = 2_000_000;
+const MAX_LOGO_BYTES = BRANDING_LIMITS.logoMaxBytes;
 
 /**
  * Bytes da logo da banca: a enviada pelo painel (pela API) ou a padrão em public/. Endereço externo ou fora desses

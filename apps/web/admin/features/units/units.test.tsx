@@ -631,7 +631,9 @@ describe('Unidades: carteira (crédito e débito manual)', () => {
     expect(within(walletForm()).getByRole('combobox', { name: /Debitar de|Creditar em/ })).toHaveTextContent('Saldo');
     expect(walletForm()).toHaveTextContent('Disponível: R$ 50,00');
     await userEvent.click(within(walletForm()).getByRole('combobox', { name: /Debitar de|Creditar em/ }));
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Saldo', 'Prêmios (saque)', 'Games']);
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Saldo', 'Prêmios (saque)', 'Games', 'Prêmios de Games',
+    ]);
   });
 
   it('valor e motivo obrigatórios: avisa nos campos, sem confirmar nem chamar a ação', async () => {

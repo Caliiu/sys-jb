@@ -13,6 +13,6 @@ export async function GET() {
   const logo = await apiRequestImage(hostname, '/v1/tenant/logo');
   if (!logo.ok) return new Response(null, { status: 404 });
   return new Response(new Uint8Array(logo.data), {
-    headers: { 'Content-Type': logo.contentType, 'Cache-Control': 'public, max-age=86400' },
+    headers: { 'Content-Type': logo.contentType, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=86400' },
   });
 }

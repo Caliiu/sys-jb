@@ -1,10 +1,9 @@
 import { unauthorized } from 'next/navigation';
 import Notice, { TenantUnavailable } from '@/components/ui/Notice';
 import { TenantProvider } from '@/components/tenant/TenantProvider';
-import { fazendinhaSoldAction } from '@/app/fazendinha-actions';
+import { fazendinhaQuoteTablesAction, fazendinhaSoldAction } from '@/app/fazendinha-actions';
 import { loadDraws } from '@/lib/draws';
 import { drawDateOf, toSoldMap } from '@/lib/fazendinha';
-import { loadQuotes } from '@/lib/quotes';
 import { resolveRequest } from '@/lib/request-context';
 import FazendinhaPage from '@/views/FazendinhaPage';
 
@@ -24,16 +23,16 @@ export default async function Page() {
 
   const nowIso = new Date().toISOString();
   // Falha na consulta: a página abre sem marcar vendidos (a API recusa número vendido na compra).
-  const [sold, quotes, schedule] = await Promise.all([
+  const [sold, quoteTables, schedule] = await Promise.all([
     fazendinhaSoldAction(drawDateOf(nowIso, 0)),
-    loadQuotes(ctx.hostname),
+    fazendinhaQuoteTablesAction(),
     loadDraws(ctx.hostname, 'sales'),
   ]);
-  if (!quotes || !schedule) {
+  if (!quoteTables?.length || !schedule) {
     return (
       <TenantUnavailable
         hostname={ctx.hostname}
-        message={`Não foi possível carregar ${quotes ? 'os sorteios' : 'as cotações'}. Tente novamente.`}
+        message={`Não foi possível carregar ${quoteTables?.length ? 'os sorteios' : 'as cotações'}. Tente novamente.`}
       />
     );
   }
@@ -45,7 +44,7 @@ export default async function Page() {
         user={ctx.me}
         nowIso={nowIso}
         initialSold={toSoldMap(sold ?? [])}
-        quotes={quotes.fazendinha}
+        quoteTables={quoteTables}
         schedule={schedule}
       />
     </TenantProvider>

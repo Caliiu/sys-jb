@@ -36,6 +36,7 @@ const DEBIT_FIELD: Record<WalletDebitInput['bucket'], string> = {
   balance: 'balanceJb',
   prizes: 'prizesJb',
   games: 'balanceGames',
+  games_prizes: 'prizesGames',
 };
 
 /** O SQLSTATE vem nos metadados do erro do driver; a mensagem do banco não é usada. */

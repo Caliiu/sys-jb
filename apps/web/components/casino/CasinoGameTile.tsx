@@ -17,10 +17,10 @@ interface CasinoGameTileProps {
  */
 export default function CasinoGameTile({ game, favorite, onToggleFavorite, inRow }: CasinoGameTileProps) {
   return (
-    <div className={`relative ${inRow ? 'w-[148px] shrink-0' : ''}`}>
+    <div className={`relative ${inRow ? 'w-32 shrink-0' : ''}`}>
       <a
         href={casinoGamePath(game.id)}
-        className="block aspect-[4/3] rounded-xl overflow-hidden bg-white/5 ring-1 ring-white/10 active:scale-[0.98] transition-transform"
+        className="block aspect-[7/8] rounded-xl overflow-hidden active:scale-[0.98] transition-transform"
       >
         {game.imageUrl ? (
           // Imagem externa do provedor (https), sem otimização do Next.
@@ -31,10 +31,10 @@ export default function CasinoGameTile({ game, favorite, onToggleFavorite, inRow
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
-            className="w-full h-full object-cover"
+            className="w-full h-full object-contain"
           />
         ) : (
-          <span className="w-full h-full flex flex-col items-center justify-center gap-1.5 px-2 text-center">
+          <span className="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-white/5 px-2 text-center">
             <Gamepad2 className="w-7 h-7 text-white/40" aria-hidden />
             <span className="text-[12px] font-semibold text-white/80 line-clamp-2">{game.name}</span>
           </span>

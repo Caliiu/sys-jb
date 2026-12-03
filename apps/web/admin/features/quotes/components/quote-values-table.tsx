@@ -44,12 +44,11 @@ const QUOTE_VIEWS = {
   super15: 'Super15',
 } as const;
 type QuoteView = keyof typeof QUOTE_VIEWS;
-const TRADITIONAL_10_REFERENCE = new Set<TraditionalQuoteModality>([
+const URUGUAIAN_REFERENCE = new Set<TraditionalQuoteModality>([
   'unidade',
   'grupo',
   'dezena',
   'centena',
-  'milhar',
   'duque_gp',
   'terno_gp',
   'quadra_gp',
@@ -62,6 +61,53 @@ const TRADITIONAL_10_REFERENCE = new Set<TraditionalQuoteModality>([
   'passe_vai',
   'passe_vai_vem',
 ]);
+
+const TRADITIONAL_10_ORDER = [
+  'centena',
+  'centena_invertida',
+  'centena_3x',
+  'centena_esquerda',
+  'centena_inv_esq',
+  'milhar',
+  'milhar_centena',
+  'milhar_invertida',
+  'unidade',
+  'dezena',
+  'dezena_esq',
+  'dezena_meio',
+  'duque_dez',
+  'duque_dez_esq',
+  'duque_dez_meio',
+  'terno_dez_seco',
+  'terno_dez_seco_esq',
+  'terno_dez_seco_meio',
+  'terno_dez',
+  'terno_dez_esq',
+  'terno_dez_meio',
+  'grupo',
+  'grupo_esq',
+  'grupo_meio',
+  'duque_gp',
+  'duque_gp_esq',
+  'duque_gp_meio',
+  'terno_gp',
+  'terno_gp_esq',
+  'terno_gp_meio',
+  'quadra_gp',
+  'quadra_gp_esq',
+  'quadra_gp_meio',
+  'quina_gp_8_5',
+  'quina_gp_8_5_esq',
+  'quina_gp_8_5_meio',
+  'sena_gp_10_6',
+  'sena_gp_10_6_esq',
+  'palpitao',
+  'sena_gp_10_6_meio',
+  'passe_vai',
+  'passe_vai_vem',
+] as const satisfies readonly (TraditionalQuoteModality | 'centena_3x')[];
+const TRADITIONAL_10_REFERENCE = new Set<string>(TRADITIONAL_10_ORDER);
+const CENTENA_3X = { key: 'reference:centena_3x', code: 'C3X', description: 'CENTENA 3X' } as const;
 
 type QuoteValuesTableProps = {
   table: AdminQuoteTable;
@@ -97,8 +143,7 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
           }
           return (
             row.game === 'tradicional' &&
-            TRADITIONAL_10_REFERENCE.has(row.modality) &&
-            (reference !== 'uruguaia' || row.modality !== 'milhar')
+            (reference === 'uruguaia' ? URUGUAIAN_REFERENCE : TRADITIONAL_10_REFERENCE).has(row.modality)
           );
         })
       : rows,
@@ -113,8 +158,6 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
   // Famílias abertas (a tabela abre recolhida). Com filtro, as famílias com resultado aparecem abertas.
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const filtering = reference !== null || filter.trim() !== '';
-  const allGroups = useMemo(() => [...new Set(rows.map((row) => row.game))], [rows]);
-  const allExpanded = allGroups.every((family) => expanded.has(family));
 
   const toggleGroup = (family: string) =>
     setExpanded((prev) => {
@@ -127,7 +170,12 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
   /** Abre as famílias destas linhas (as que voltaram com erro): o erro não fica escondido. */
   const expandRows = (keys: readonly string[]) => {
     const families = rows.filter((row) => keys.includes(row.key)).map((row) => row.game);
-    if (families.length > 0) setExpanded((prev) => new Set([...prev, ...families]));
+    const hasTraditional10Errors = rows.some(
+      (row) => row.game === 'tradicional' && TRADITIONAL_10_REFERENCE.has(row.modality) && keys.includes(row.key),
+    );
+    if (families.length > 0) {
+      setExpanded((prev) => new Set([...prev, ...families, ...(hasTraditional10Errors ? ['traditional10'] : [])]));
+    }
   };
 
   const changedCount = useMemo(
@@ -202,11 +250,37 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
     });
   };
 
-  const groups = GAMES.map((game) => ({
-    ...game,
-    title: reference ? QUOTE_VIEWS[reference] : game.title,
-    rows: visible.filter((row) => row.game === game.id),
-  })).filter((group) => group.rows.length > 0);
+  const groups: Array<{ id: string; title: string; hint: string; rows: Array<QuoteRow | typeof CENTENA_3X> }> =
+    GAMES.map((game) => ({
+      ...game,
+      title: reference ? QUOTE_VIEWS[reference] : game.title,
+      rows: visible.filter((row) => row.game === game.id),
+    })).filter((group) => group.rows.length > 0);
+  if (reference === null || reference === 'traditional10') {
+    const byModality = new Map(
+      visible.flatMap((row) => (row.game === 'tradicional' ? [[row.modality, row] as const] : [])),
+    );
+    const term = filter.trim().toLowerCase();
+    const rows = TRADITIONAL_10_ORDER.flatMap<QuoteRow | typeof CENTENA_3X>((modality) => {
+      if (modality === 'centena_3x') {
+        return CENTENA_3X.description.toLowerCase().includes(term) || CENTENA_3X.code.toLowerCase().includes(term)
+          ? [CENTENA_3X]
+          : [];
+      }
+      const row = byModality.get(modality);
+      return row ? [row] : [];
+    });
+    if (reference === 'traditional10') groups.length = 0;
+    if (rows.length)
+      groups.splice(reference === null ? 1 : 0, 0, {
+        id: 'traditional10',
+        title: QUOTE_VIEWS.traditional10,
+        hint: 'prêmio para cada R$ 1,00 apostado · cotações compartilhadas com a Tradicional',
+        rows,
+      });
+  }
+  const allGroups = groups.map((group) => group.id);
+  const allExpanded = allGroups.every((id) => expanded.has(id));
 
   return (
     <section aria-label="Valores de pagamento" className="flex flex-col gap-3">
@@ -276,7 +350,7 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
         {groups.map((group) => {
           const open = filtering || expanded.has(group.id);
           const changes = group.rows.filter(
-            (row) => draft[row.key] !== undefined && draft[row.key] !== row.prizeCents,
+            (row) => 'prizeCents' in row && draft[row.key] !== undefined && draft[row.key] !== row.prizeCents,
           ).length;
           const failed = group.rows.some((row) => errors[row.key]);
           return (
@@ -323,10 +397,19 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
 
                     <TableBody>
                       {group.rows.map((row) => {
+                        if (!('prizeCents' in row)) {
+                          return (
+                            <TableRow key={row.key}>
+                              <TableCell className="ps-4 font-mono text-xs font-medium sm:ps-8">{row.code}</TableCell>
+                              <TableCell>{row.description}</TableCell>
+                              <TableCell className="text-right text-muted-foreground">Sem cotação própria</TableCell>
+                            </TableRow>
+                          );
+                        }
                         const value = draft[row.key] ?? row.prizeCents;
                         const error = errors[row.key];
                         const changed = value !== row.prizeCents;
-                        const id = row.key.replace(/:/g, '-');
+                        const id = [group.id, row.key].join('-').replace(/:/g, '-');
                         const errorId = `quote-${id}-error`;
                         const hintId = row.hint ? `quote-${id}-hint` : undefined;
                         const describedBy = [error ? errorId : null, hintId].filter(Boolean).join(' ');

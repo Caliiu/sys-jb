@@ -284,6 +284,9 @@ export const adminApi = {
   getQuoteTable: (session: Caller, id: string) =>
     call<AdminQuoteTable>(session, 'GET', `/v1/admin/quote-tables/${encodeURIComponent(id)}`),
 
+  setFazendinhaQuoteAccess: (session: Caller, id: string, enabled: boolean) =>
+    call<AdminQuoteTable>(session, 'PATCH', `/v1/admin/quote-tables/${encodeURIComponent(id)}/fazendinha-access`, { enabled }),
+
   createQuoteTable: (session: Caller, body: CreateQuoteTableRequest) =>
     call<AdminQuoteTable>(session, 'POST', '/v1/admin/quote-tables', body),
 

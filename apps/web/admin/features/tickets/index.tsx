@@ -9,8 +9,8 @@ import type {
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useState } from 'react';
-import type { PlayerOption } from '@/app/admin/actions';
+import { useCallback, useEffect, useState } from 'react';
+import { loadTicketDetailAction, type PlayerOption } from '@/app/admin/actions';
 import { Main } from '@/admin/components/layout/main';
 import { PrintHeader } from '@/admin/components/print-header';
 import { UrlPagination } from '@/admin/components/url-pagination';
@@ -92,8 +92,31 @@ export function Tickets({ query, today, nowIso, promoters, regions, draws, playe
   const router = useRouter();
   const baseHref = ticketsBaseHref(query);
   const [openKey, setOpenKey] = useOpenTicket(detail?.key ?? null);
+  const [loaded, setLoaded] = useState<TicketDetailState | null>(null);
+  const serverDetail = detail?.key === openKey ? detail : null;
+  useEffect(() => {
+    if (!openKey || serverDetail) return;
+    let active = true;
+    const fail = () => {
+      if (active) setLoaded({ key: openKey, status: 'error', message: 'Não foi possível carregar. Feche e abra a pule novamente.' });
+    };
+    const timer = setTimeout(fail, 15000);
+    void loadTicketDetailAction(openKey).then((result) => {
+      if (!active) return;
+      if (result.ok) setLoaded({ key: openKey, status: 'ok', ticket: result.data });
+      else if (result.code === 'NOT_FOUND') setLoaded({ key: openKey, status: 'not-found' });
+      else setLoaded({ key: openKey, status: 'error', message: result.message });
+    }).catch(fail).finally(() => clearTimeout(timer));
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [openKey, serverDetail]);
   const detailHref = useCallback((key: string) => withPule(baseHref, key), [baseHref]);
-  const onOpen = useCallback((key: string) => setOpenKey(key), [setOpenKey]);
+  const onOpen = useCallback((key: string) => {
+    setLoaded(null);
+    setOpenKey(key);
+  }, [setOpenKey]);
   const items = result.kind === 'list' ? result.page.items : result.items;
 
   return (
@@ -155,7 +178,7 @@ export function Tickets({ query, today, nowIso, promoters, regions, draws, playe
       )}
       <TicketDetailSheet
         openKey={openKey}
-        detail={detail && detail.key === openKey ? detail : null}
+        detail={serverDetail ?? (loaded?.key === openKey ? loaded : null)}
         onClose={() => {
           setOpenKey(null);
           router.push(baseHref, { scroll: false });

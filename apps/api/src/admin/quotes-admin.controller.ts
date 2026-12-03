@@ -13,6 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { AdminGiftMilharSettings, AdminQuoteTable, AdminQuoteTableSummary } from '@sysjb/contracts';
+import { z } from 'zod';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { QuotesService } from '../quotes/quotes.service.js';
 import { CurrentTenant } from '../tenancy/tenant.guard.js';
@@ -35,6 +36,8 @@ import {
 import { ConsoleGuard } from './console.guard.js';
 import { CurrentOperator, OperatorGuard, RequirePermission } from './operator.guard.js';
 import type { AuthenticatedOperator } from './operator.types.js';
+
+const fazendinhaAccessSchema = z.strictObject({ enabled: z.boolean() });
 
 /**
  * Tabelas de cotação da banca no painel: consultar exige `quotes.read`; criar, renomear, editar prêmios, escolher a
@@ -116,6 +119,18 @@ export class QuotesAdminController {
     @Param('id', new ZodValidationPipe(quoteTableIdSchema)) id: string,
   ): Promise<AdminQuoteTable> {
     return this.quotes.setDefault(tenant, operator, id);
+  }
+
+  @Patch(':id/fazendinha-access')
+  @RequirePermission('quotes.manage')
+  @Header('Cache-Control', 'no-store')
+  setFazendinhaAccess(
+    @CurrentTenant() tenant: ResolvedTenant,
+    @CurrentOperator() operator: AuthenticatedOperator,
+    @Param('id', new ZodValidationPipe(quoteTableIdSchema)) id: string,
+    @Body(new ZodValidationPipe(fazendinhaAccessSchema)) body: z.infer<typeof fazendinhaAccessSchema>,
+  ): Promise<AdminQuoteTable> {
+    return this.quotes.setFazendinhaAccess(tenant, operator, id, body.enabled);
   }
 
   @Delete(':id')

@@ -1,6 +1,6 @@
 'use client';
 
-import type { DrawSchedule, FazendinhaQuote, PublicFazendinhaBet, PublicWallet } from '@sysjb/contracts';
+import type { DrawSchedule, FazendinhaQuoteTableOption, PublicFazendinhaBet, PublicWallet } from '@sysjb/contracts';
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Search, Ticket } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
@@ -39,7 +39,7 @@ interface FazendinhaScreenProps {
   /** Números já vendidos hoje (vindos do servidor com a página). */
   initialSold: SoldMap;
   /** Cotação da banca: valores oferecidos e prêmio de cada um. */
-  quotes: FazendinhaQuote[];
+  quoteTables: FazendinhaQuoteTableOption[];
   /** Cadastro de sorteios da banca (dias, exceções e horário máximo de venda). */
   schedule: DrawSchedule;
 }
@@ -52,7 +52,7 @@ export default function FazendinhaScreen({
   nowIso,
   wallet: initialWallet,
   initialSold,
-  quotes,
+  quoteTables,
   schedule,
 }: FazendinhaScreenProps) {
   // Horário do servidor, avançando com a página aberta: extrações que fecham saem da lista e, depois da
@@ -62,6 +62,8 @@ export default function FazendinhaScreen({
   const drawDate = drawDateOf(now, dayOffset);
   const [query, setQuery] = useState('');
   const [modeId, setModeId] = useState<FazendinhaModeId>('grupo');
+  const [quoteTableId, setQuoteTableId] = useState<string | null>(null);
+  const quoteTable = quoteTables.find((table) => table.id === quoteTableId) ?? quoteTables[0];
   const [expanded, setExpanded] = useState<string | null>(null);
   const [ticket, setTicket] = useState<FazendinhaTicket | null>(null);
   const [receipt, setReceipt] = useState<PublicFazendinhaBet | null>(null);
@@ -71,23 +73,32 @@ export default function FazendinhaScreen({
     [drawDateOf(nowIso, 0)]: initialSold,
   }));
   const mode = FAZENDINHA_MODES.find((m) => m.id === modeId) ?? FAZENDINHA_MODES[0]!;
+  const stakes = offeredStakes(quoteTable?.quotes ?? [], mode.id);
   const lotteries = openLotteries(schedule, now, drawDate, query);
   const sold = soldByDay[drawDate] ?? {};
-  const balance = (
-    <BalancePill wallet={wallet} availableCents={wallet.balanceGames + wallet.prizesGames} />
-  );
+  const availabilityDate = ticket?.drawDate ?? drawDate;
+  const shouldRefreshSold = ticket !== null || expanded !== null || drawDate !== drawDateOf(nowIso, 0);
+  const balance = <BalancePill wallet={wallet} availableCents={wallet.balanceGames + wallet.prizesGames} />;
 
   useEffect(() => {
-    if (soldByDay[drawDate]) return;
+    if (!shouldRefreshSold || receipt) return;
     let active = true;
-    // Falha na consulta: a lista segue sem marcar vendidos; a API recusa número já vendido na compra.
-    void fazendinhaSoldAction(drawDate).then((entries) => {
-      if (active && entries) setSoldByDay((cur) => ({ ...cur, [drawDate]: toSoldMap(entries) }));
-    });
+    void (async () => {
+      const entries = await fazendinhaSoldAction(availabilityDate).catch(() => null);
+      if (!active || !entries?.length) return;
+      const latest = toSoldMap(entries);
+      setSoldByDay((current) => {
+        const day = { ...current[availabilityDate] };
+        for (const [key, numbers] of Object.entries(latest)) {
+          day[key] = [...new Set([...(day[key] ?? []), ...numbers])];
+        }
+        return { ...current, [availabilityDate]: day };
+      });
+    })();
     return () => {
       active = false;
     };
-  }, [drawDate, soldByDay]);
+  }, [availabilityDate, expanded, receipt, shouldRefreshSold, ticket]);
 
   function changeDay(delta: number) {
     setDayOffset((d) => d + delta);
@@ -136,7 +147,7 @@ export default function FazendinhaScreen({
         />
         <PalpitesScreen
           ticket={ticket}
-          sold={sold[soldKey(ticket.lottery, ticket.mode.id, ticket.stakeCents)] ?? []}
+          sold={soldByDay[ticket.drawDate]?.[soldKey(ticket.lottery, ticket.mode.id, ticket.stakeCents)] ?? []}
           onPurchased={({ bet, wallet: next }) => {
             setWallet(next);
             markSold(ticket, bet.numbers);
@@ -188,6 +199,21 @@ export default function FazendinhaScreen({
       </nav>
 
       <div className="px-3 pt-4 pb-4 bg-white border-y border-gray-200">
+        {quoteTables.length > 1 && (
+          <div role="group" aria-label="Tabela de cotação" className="mb-3 flex flex-wrap gap-2">
+            {quoteTables.map((table) => (
+              <button
+                key={table.id ?? 'default'}
+                type="button"
+                aria-pressed={table === quoteTable}
+                onClick={() => setQuoteTableId(table.id)}
+                className="rounded-md border border-brand-primary px-3 py-1.5 text-sm font-medium text-gray-800 aria-pressed:bg-brand-primary aria-pressed:text-white"
+              >
+                {table.name}
+              </button>
+            ))}
+          </div>
+        )}
         <label className="flex items-center gap-2 h-11 rounded-md border border-gray-200 px-3 focus-within:border-brand-primary">
           <Search className="w-4 h-4 text-gray-400" aria-hidden />
           <input
@@ -218,7 +244,11 @@ export default function FazendinhaScreen({
       </div>
 
       <main className="px-3 py-3 space-y-2">
-        {lotteries.length === 0 ? (
+        {stakes.length === 0 ? (
+          <p className="py-10 text-center text-[14px] text-gray-500">
+            Esta tabela não oferece cartelas para {mode.label.toLowerCase()}.
+          </p>
+        ) : lotteries.length === 0 ? (
           <p className="py-10 text-center text-[14px] text-gray-500">
             {query ? 'Nenhuma loteria encontrada.' : 'Não há mais extrações abertas neste dia.'}
           </p>
@@ -233,10 +263,18 @@ export default function FazendinhaScreen({
                 sold={sold}
                 open={expanded === label}
                 onToggle={() => setExpanded((cur) => (cur === label ? null : label))}
-                stakes={offeredStakes(quotes, mode.id)}
+                stakes={stakes}
                 onSelect={(stakeCents, prizeCents) =>
                   goTo({
-                    ticket: { drawDate, dayLabel: dayLabel(now, dayOffset), lottery, mode, stakeCents, prizeCents },
+                    ticket: {
+                      drawDate,
+                      dayLabel: dayLabel(now, dayOffset),
+                      lottery,
+                      mode,
+                      stakeCents,
+                      prizeCents,
+                      quoteTableId: quoteTable?.id ?? undefined,
+                    },
                   })
                 }
               />

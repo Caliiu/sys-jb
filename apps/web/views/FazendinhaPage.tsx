@@ -1,4 +1,4 @@
-import type { DrawSchedule, FazendinhaQuote, PublicTenant, PublicUser } from '@sysjb/contracts';
+import type { DrawSchedule, FazendinhaQuoteTableOption, PublicTenant, PublicUser } from '@sysjb/contracts';
 import { InviteProvider } from '@/components/dashboard/InviteProvider';
 import FazendinhaScreen from '@/components/fazendinha/FazendinhaScreen';
 import { brandStyle } from '@/lib/brand-style';
@@ -12,13 +12,20 @@ interface FazendinhaPageProps {
   /** Números já vendidos hoje. */
   initialSold: SoldMap;
   /** Cotação da banca (valores e prêmios). */
-  quotes: FazendinhaQuote[];
+  quoteTables: FazendinhaQuoteTableOption[];
   /** Cadastro de sorteios da banca. */
   schedule: DrawSchedule;
 }
 
 /** Fazendinha: extrações, cotações e palpites, tudo em /fazendinha. Componente de servidor. */
-export default function FazendinhaPage({ tenant, user, nowIso, initialSold, quotes, schedule }: FazendinhaPageProps) {
+export default function FazendinhaPage({
+  tenant,
+  user,
+  nowIso,
+  initialSold,
+  quoteTables,
+  schedule,
+}: FazendinhaPageProps) {
   return (
     <div style={brandStyle(tenant)} className="app-shell bg-[#F4F6F6] font-body">
       <InviteProvider inviteCode={user.inviteCode}>
@@ -26,7 +33,7 @@ export default function FazendinhaPage({ tenant, user, nowIso, initialSold, quot
           nowIso={nowIso}
           wallet={user.wallet}
           initialSold={initialSold}
-          quotes={quotes}
+          quoteTables={quoteTables}
           schedule={schedule}
         />
       </InviteProvider>

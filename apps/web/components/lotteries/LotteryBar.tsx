@@ -24,6 +24,7 @@ interface LotteryBarProps {
   step?: number;
   /** Quantidade de etapas da barra de progresso. */
   stepCount?: number;
+  showStepBadge?: boolean;
 }
 
 /** Topo das Loterias: convite; logo, nome e ID do jogador, saldo e menu; voltar, título e as etapas do fluxo. */
@@ -35,6 +36,7 @@ export default function LotteryBar({
   displayId,
   step,
   stepCount = LOTTERY_STEP_COUNT,
+  showStepBadge = false,
 }: LotteryBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
@@ -58,6 +60,11 @@ export default function LotteryBar({
           <div className="mt-2 flex items-center gap-1">
             <BackButton back={back} />
             <h1 className="text-[19px] font-bold text-white truncate">{title}</h1>
+            {showStepBadge && step !== undefined && (
+              <span aria-hidden className="ml-auto rounded-full bg-white/20 px-2 py-1 text-xs font-bold text-white">
+                Etapa {step}/{stepCount}
+              </span>
+            )}
           </div>
           {step !== undefined && (
             <ol

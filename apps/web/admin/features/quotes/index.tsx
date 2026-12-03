@@ -4,6 +4,9 @@ import type { AdminQuoteTable, AdminQuoteTableSummary } from '@sysjb/contracts';
 import { Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { toast } from 'sonner';
+import { setFazendinhaQuoteAccessAction } from '@/app/admin/actions';
+import { Switch } from '@/admin/components/ui/switch';
 import { Main } from '@/admin/components/layout/main';
 import { Alert, AlertDescription, AlertTitle } from '@/admin/components/ui/alert';
 import { Badge } from '@/admin/components/ui/badge';
@@ -12,7 +15,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/adm
 import { Label } from '@/admin/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/admin/components/ui/select';
 import { quotesHref } from '@/lib/admin/quotes';
-import { formatDateTime } from '@/lib/datetime';
 import {
   DeleteQuoteTableDialog,
   QuoteTableNameDialog,
@@ -37,13 +39,6 @@ export type QuotesProps = {
 
 type DialogKind = 'create' | 'rename' | 'default' | 'delete';
 
-const unitsText = (count: number) =>
-  count === 0
-    ? 'Nenhuma unidade com esta tabela'
-    : count === 1
-      ? '1 unidade com esta tabela'
-      : `${count} unidades com esta tabela`;
-
 /** Cotações: as tabelas de pagamento da banca e os valores de cada modalidade. */
 export function Quotes({ tables, selectedId, detail, requestedMissing, canManage }: QuotesProps) {
   const router = useRouter();
@@ -52,12 +47,13 @@ export function Quotes({ tables, selectedId, detail, requestedMissing, canManage
   // O tipo fica ao fechar: o conteúdo não troca durante a animação de saída.
   const [dialog, setDialog] = useState<{ kind: DialogKind; open: boolean }>({ kind: 'create', open: false });
   const [editing, setEditing] = useState(false);
+  const [updatingAccess, startAccessUpdate] = useTransition();
 
   const selected = tables.find((table) => table.id === selectedId) ?? null;
   const table = detail?.status === 'ok' && detail.table.id === selectedId ? detail.table : null;
   // Sem a tabela na tela (ex.: falhou ao recarregar), não há edição aberta.
   const editingValues = editing && table !== null;
-  const locked = editingValues || navigating;
+  const locked = editingValues || navigating || updatingAccess;
 
   const select = (id: string) => {
     if (id === selectedId) return;
@@ -110,13 +106,13 @@ export function Quotes({ tables, selectedId, detail, requestedMissing, canManage
               Nenhuma tabela cadastrada.
             </p>
           ) : (
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="flex w-full flex-col gap-2 sm:w-80">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="flex w-full flex-col gap-2 sm:max-w-96">
                 <Label htmlFor="quote-table">Tabela de pagamento</Label>
                 <Select
                   value={(navigating && pendingId) || selectedId || undefined}
                   onValueChange={select}
-                  disabled={editingValues}
+                  disabled={editingValues || updatingAccess}
                 >
                   <SelectTrigger id="quote-table" className="w-full">
                     <SelectValue placeholder="Escolha a tabela" />
@@ -163,30 +159,26 @@ export function Quotes({ tables, selectedId, detail, requestedMissing, canManage
             <p className="text-xs text-muted-foreground">Salve ou cancele a edição para trocar de tabela.</p>
           )}
           {selected && (
-            <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
-              {selected.isDefault && (
-                <div>
-                  <dt className="sr-only">Situação</dt>
-                  <dd>
-                    <Badge>Padrão da banca</Badge>
-                  </dd>
-                </div>
-              )}
-              {table && (
-                <div className="flex gap-1">
-                  <dt>Valores:</dt>
-                  <dd className="font-medium text-foreground tabular-nums">{table.tableLabel}</dd>
-                </div>
-              )}
-              <div>
-                <dt className="sr-only">Unidades</dt>
-                <dd>{unitsText(selected.usersCount)}</dd>
+            <div className="flex items-center justify-between gap-4 rounded-lg border px-3 py-3">
+              <div className="space-y-1">
+                <Label htmlFor="fazendinha-quote-access">Oferecer esta tabela a todos na Fazendinha</Label>
+                <p className="text-xs text-muted-foreground">
+                  A tabela vinculada à unidade já está disponível para ela.
+                </p>
               </div>
-              <div className="flex gap-1">
-                <dt>Atualizada em</dt>
-                <dd className="tabular-nums">{formatDateTime(selected.updatedAt)}</dd>
-              </div>
-            </dl>
+              <Switch
+                id="fazendinha-quote-access"
+                checked={selected.fazendinhaSelectable ?? false}
+                disabled={!canManage || locked}
+                onCheckedChange={(enabled) =>
+                  startAccessUpdate(async () => {
+                    const result = await setFazendinhaQuoteAccessAction(selected.id, enabled);
+                    if (result.ok) router.refresh();
+                    else toast.error(result.message);
+                  })
+                }
+              />
+            </div>
           )}
         </CardContent>
       </Card>

@@ -115,6 +115,7 @@ export function palpiteValues(mode: FazendinhaModeId, hundred = 0): number[] {
 
 /** Aposta escolhida na lista (extração, modalidade e valor), usada na etapa de palpites. */
 export interface FazendinhaTicket {
+  quoteTableId?: string;
   /** Data da extração (YYYY-MM-DD), fixada na escolha: é a que vai na compra. */
   drawDate: string;
   /** Como o dia apareceu na lista ("Hoje - 28/09"). */

@@ -18,9 +18,10 @@ export default function AuthLayout({ children, banner }: { children: ReactNode; 
   const openSupport = useOpenSupport();
 
   return (
-    <main style={brandStyle(tenant)} className="app-shell flex min-h-dvh flex-col bg-[#f9f9fa] font-body text-slate-950">
+    <main data-brand-status-bar style={brandStyle(tenant)} className="app-shell flex min-h-dvh flex-col bg-[#f9f9fa] font-body text-slate-950">
+      <div aria-hidden className="h-[env(safe-area-inset-top,0px)] shrink-0 bg-brand-primary" />
       <div
-        className={`flex flex-col bg-brand-primary bg-[radial-gradient(ellipse_at_top_right,#fff2,transparent_65%)] px-6 text-white ${banner ? 'min-h-48 justify-end pt-8 pb-12' : 'min-h-56 items-center justify-center pb-6'}`}
+        className={`flex flex-col bg-gradient-to-b from-brand-primary via-brand-primaryLight to-brand-primary px-6 text-white ${banner ? 'min-h-48 justify-end pt-8 pb-12' : 'min-h-56 items-center justify-center pb-6'}`}
       >
         {banner ?? (tenant.logoUrl ? (
           <TenantLogo size={96} className="w-24 h-auto mx-auto shrink-0" />

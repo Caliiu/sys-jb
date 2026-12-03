@@ -93,8 +93,12 @@ const ledgerOf = (userId: string) =>
        FROM wallet_entries WHERE user_id = $1`,
       [userId],
     );
-    return { balanceJb: Number(rows[0]!.b), prizesJb: Number(rows[0]!.p), bonusJb: Number(rows[0]!.bo),
-      balanceGames: Number(rows[0]!.games) };
+    return {
+      balanceJb: Number(rows[0]!.b),
+      prizesJb: Number(rows[0]!.p),
+      bonusJb: Number(rows[0]!.bo),
+      balanceGames: Number(rows[0]!.games),
+    };
   });
 
 const bet = (extra: Record<string, unknown> = {}) => {
@@ -118,6 +122,37 @@ const count = (sql: string) =>
   asTenant(migratorPool, auroraId, async (c) => Number((await c.query<{ n: string }>(sql)).rows[0]!.n));
 
 describe('POST /v1/fazendinha/bets', () => {
+  it('oferece só tabelas autorizadas e mantém o preço e a tabela da compra', async () => {
+    const { http } = await player('aurora', { balanceGames: 1000 });
+    const manager = await loginOperator(app, 'aurora');
+    const created = await manager.http.post('/v1/admin/quote-tables', { name: 'Fazendinha Especial' });
+    expect(created.status).toBe(201);
+    const tableId = created.body.id as string;
+    const path = `/v1/admin/quote-tables/${tableId}`;
+    const optionsPath = '/v1/fazendinha/quote-tables';
+    const buyPath = '/v1/fazendinha/bets';
+    const payload = bet({ quoteTableId: tableId, prizeCents: 2900 });
+
+    expect((await http.get(optionsPath)).body).toHaveLength(1);
+    expect((await http.post(buyPath, payload)).body.code).toBe('QUOTE_CHANGED');
+    expect(
+      (await manager.http.put(`${path}/fazendinha`, { quotes: [{ mode: 'grupo', stakeCents: 100, prizeCents: 2900 }] }))
+        .status,
+    ).toBe(200);
+    expect((await manager.http.patch(`${path}/fazendinha-access`, { enabled: true })).status).toBe(200);
+    const available = (await http.get(optionsPath)).body;
+    expect(available).toHaveLength(2);
+    expect(available[1]).toMatchObject({ id: tableId, name: 'Fazendinha Especial' });
+    expect(available[1].quotes).toContainEqual({ mode: 'grupo', stakeCents: 100, prizeCents: 2900 });
+    expect((await http.post(buyPath, { ...payload, prizeCents: 2200 })).body.code).toBe('QUOTE_CHANGED');
+    const bought = await http.post(buyPath, payload);
+    expect(bought.status).toBe(201);
+    expect(bought.body.bet.prizeCents).toBe(2900);
+    expect((await manager.http.patch(`${path}/fazendinha-access`, { enabled: false })).status).toBe(200);
+    expect((await http.post(buyPath, payload)).body.bet).toEqual(bought.body.bet);
+    expect((await http.post(buyPath, { ...payload, quoteTableId: undefined })).body.code).toBe('CONFLICT');
+    expect((await http.post(buyPath, bet({ quoteTableId: tableId }))).body.code).toBe('QUOTE_CHANGED');
+  });
   it('grava o pule, debita a carteira e devolve o comprovante', async () => {
     const { person, http } = await player('aurora', { balanceGames: 700 });
     const res = await http.post('/v1/fazendinha/bets', bet());
@@ -475,7 +510,12 @@ describe('travas do banco (role de runtime)', () => {
 
 describe('carteira conciliada com as movimentações', () => {
   it('saldo sempre igual à soma das movimentações, depois de crédito e compras', async () => {
-    const { person, http } = await player('aurora', { balanceGames: 500, balanceJb: 300, prizesJb: 1000, bonusJb: 100 });
+    const { person, http } = await player('aurora', {
+      balanceGames: 500,
+      balanceJb: 300,
+      prizesJb: 1000,
+      bonusJb: 100,
+    });
     expect((await http.post('/v1/fazendinha/bets', bet({ stakeCents: 500, numbers: [1] }))).status).toBe(201);
     const me = await http.get('/v1/me');
     expect(me.body.wallet).toMatchObject({ balanceGames: 0, balanceJb: 300, prizesJb: 1000, bonusJb: 100 });

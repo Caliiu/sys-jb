@@ -1,6 +1,11 @@
 'use server';
 
-import type { ApiErrorCode, FazendinhaSoldEntry, PlaceFazendinhaBetResponse } from '@sysjb/contracts';
+import type {
+  ApiErrorCode,
+  FazendinhaQuoteTableOption,
+  FazendinhaSoldEntry,
+  PlaceFazendinhaBetResponse,
+} from '@sysjb/contracts';
 import { headers } from 'next/headers';
 import { z } from 'zod';
 import { apiRequest } from '@/lib/api-client';
@@ -30,6 +35,7 @@ const betSchema = z.strictObject({
   mode: z.enum(['grupo', 'dezena', 'centena']),
   stakeCents: z.number().int().positive(),
   prizeCents: z.number().int().positive(),
+  quoteTableId: z.uuid().optional(),
   numbers: z.array(z.number().int()).min(1).max(100),
 });
 
@@ -40,6 +46,19 @@ async function caller(): Promise<{ hostname: string; sessionToken: string } | nu
   if (!hostname || !serviceKeyFor(hostname)) return null;
   const sessionToken = await readSessionToken();
   return sessionToken ? { hostname, sessionToken } : null;
+}
+
+export async function fazendinhaQuoteTablesAction() {
+  const session = await caller();
+  if (!session) return null;
+  const res = await apiRequest<FazendinhaQuoteTableOption[]>(
+    session.hostname,
+    'GET',
+    '/v1/fazendinha/quote-tables',
+    undefined,
+    { sessionToken: session.sessionToken },
+  );
+  return res.ok ? res.data : null;
 }
 
 /** Compra os palpites. A mesma idempotencyKey nunca cobra duas vezes (reenvio após falha de rede). */

@@ -35,11 +35,18 @@ export const WALLET_BUCKET_LABELS: Record<Bucket, string> = {
   bonus: 'Bônus',
   prizes: 'Prêmios (saque)',
   games: 'Games',
+  games_prizes: 'Prêmios de Games',
 };
 
 /** Quanto há na bolsa (o que o débito pode tirar). Bônus não é debitável. */
 export const bucketAvailable = (wallet: PublicWallet, bucket: Bucket): number =>
-  ({ balance: wallet.balanceJb, bonus: wallet.bonusJb, prizes: wallet.prizesJb, games: wallet.balanceGames })[bucket];
+  ({
+    balance: wallet.balanceJb,
+    bonus: wallet.bonusJb,
+    prizes: wallet.prizesJb,
+    games: wallet.balanceGames,
+    games_prizes: wallet.prizesGames,
+  })[bucket];
 
 const BUCKETS: Record<WalletOperation, readonly Bucket[]> = {
   credit: WALLET_CREDIT_BUCKETS,
@@ -168,11 +175,12 @@ export function UnitWallet({ unit, canAdjust }: UnitWalletProps) {
       <h3 className="text-sm font-semibold">
         Saldos da carteira
       </h3>
-      <dl aria-label="Saldos da carteira" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl aria-label="Saldos da carteira" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Balance label="Saldo" cents={wallet.balanceJb} />
         <Balance label="Bônus" cents={wallet.bonusJb} />
         <Balance label="Prêmios (saque)" cents={wallet.prizesJb} />
         <Balance label="Games" cents={wallet.balanceGames} />
+        <Balance label="Prêmios de Games" cents={wallet.prizesGames} />
       </dl>
 
       {canAdjust && (

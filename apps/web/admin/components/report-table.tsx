@@ -26,18 +26,22 @@ type ReportTableProps<T> = {
   emptyText: ReactNode;
   /** Linha(s) de rodapé (ex.: totais do filtro inteiro), já com as células (`<TableRow>`). */
   footer?: ReactNode;
+  compact?: boolean;
 };
 
 /**
  * Tabela no estilo do template, sem ordenar pelo cabeçalho: as listas vêm paginadas do servidor e ordenar só a página
  * aberta enganaria.
  */
-export function ReportTable<T>({ label, columns, rows, rowKey, emptyText, footer }: ReportTableProps<T>) {
+export function ReportTable<T>({ label, columns, rows, rowKey, emptyText, footer, compact }: ReportTableProps<T>) {
   return (
     // @container (inline-size): a largura da tabela não empurra a página; ela rola dentro deste quadro e o texto de
     // "vazio" (fora da área que rola) fica centralizado na largura visível, também no celular.
     <div className="@container w-full min-w-0 overflow-hidden rounded-md border">
-      <Table aria-label={label}>
+      <Table
+        aria-label={label}
+        className={compact ? 'text-xs [&_th]:h-8 [&_th]:px-1 [&_td]:px-1 [&_td]:py-1.5 [&_th_svg]:size-3' : undefined}
+      >
         <TableHeader>
           <TableRow>
             {columns.map((column) => (

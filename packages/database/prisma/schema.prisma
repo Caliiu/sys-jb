@@ -332,6 +332,7 @@ enum FazendinhaMode {
 // Criado pela API na mesma transação do débito (função fazendinha_debit); um trigger adiado recusa o commit
 // de pule sem o débito correspondente. Somente inclusão.
 model FazendinhaBet {
+  selectedQuoteTableId String? @map("selected_quote_table_id") @db.Uuid
   id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenantId       String         @map("tenant_id") @db.Uuid
   userId         String         @map("user_id") @db.Uuid
@@ -614,6 +615,7 @@ model BetCommission {
 // é o que sai no pule (ex.: 800/1/8000). Índices únicos (padrão por banca, nome sem diferenciar maiúsculas) e a
 // trava "sempre uma padrão" ficam na migration quote_tables_unit_settings.
 model QuoteTable {
+  fazendinhaSelectable Boolean @default(dbgenerated("false")) @map("fazendinha_selectable")
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenantId  String   @map("tenant_id") @db.Uuid
   name      String

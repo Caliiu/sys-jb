@@ -50,6 +50,9 @@ importers:
       rxjs:
         specifier: 7.8.2
         version: 7.8.2
+      sharp:
+        specifier: 0.35.6
+        version: 0.35.6(@types/node@20.19.30)
       web-push:
         specifier: 3.6.7
         version: 3.6.7

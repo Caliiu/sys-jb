@@ -38,7 +38,7 @@ export interface LotteryDay {
 }
 
 /** Hoje e os próximos dias que aceitam apostas (Brasília). `game`: jogo do cadastro de sorteios (a Federal é da 1/7). */
-export function lotteryDays(nowIso: string, schedule: DrawSchedule, game: DrawGame = 'lotteries'): LotteryDay[] {
+export function lotteryDays(nowIso: string, schedule?: DrawSchedule, game: DrawGame = 'lotteries'): LotteryDay[] {
   return Array.from({ length: LOTTERY_LIMITS.maxDayOffset + 1 }, (_, offset) => {
     const date = drawDateOf(nowIso, offset);
     const [y, m, d] = date.split('-');
@@ -52,7 +52,7 @@ export function lotteryDays(nowIso: string, schedule: DrawSchedule, game: DrawGa
       weekday,
       title,
       dayOfMonth: String(Number(d)),
-      hasFederal: drawsOn(schedule, date, game).some((draw) => draw.name.includes('FEDERAL')),
+      hasFederal: Boolean(schedule && drawsOn(schedule, date, game).some((draw) => draw.name.includes('FEDERAL'))),
     };
   });
 }

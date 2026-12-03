@@ -18,6 +18,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const image = await apiRequestImage(hostname, `/v1/murals/${encodeURIComponent(id)}/image`, { sessionToken });
   if (!image.ok) return new Response(null, { status: 404 });
   return new Response(new Uint8Array(image.data), {
-    headers: { 'Content-Type': image.contentType, 'Cache-Control': 'private, max-age=86400' },
+    headers: { 'Content-Type': image.contentType, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=86400' },
   });
 }

@@ -174,6 +174,7 @@ const FIELD_LABELS: Record<string, string> = {
   balanceJb: 'Saldo',
   bonusJb: 'Bônus',
   balanceGames: 'Disponível em Games',
+  prizesGames: 'Prêmios de Games',
   role: 'Perfil',
   minDepositCents: 'Recarga mínima',
   firstDeposit: 'Bônus da primeira recarga',

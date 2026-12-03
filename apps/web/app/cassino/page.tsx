@@ -24,7 +24,7 @@ export default async function Page() {
   const lobby = await loadCasinoLobby(ctx.hostname);
   return (
     <TenantProvider tenant={ctx.tenant}>
-      <div style={brandStyle(ctx.tenant)} className="app-shell font-body bg-[#14151c]">
+      <div style={brandStyle(ctx.tenant)} className="app-shell font-body bg-casino-background">
         <CasinoLobby lobby={lobby} balanceCents={ctx.me.wallet.totalAvailableGames} userId={ctx.me.id} />
       </div>
     </TenantProvider>

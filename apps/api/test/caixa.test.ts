@@ -176,6 +176,42 @@ describe('GET /v1/lotteries/caixa/contests', () => {
 describe('POST /v1/lotteries/caixa/tickets', () => {
   beforeEach(() => schedule('quininha', CONTEST, TOMORROW));
 
+  it('compra várias datas de uma vez, reenvia sem novo débito e recusa um lote sem saldo', async () => {
+    const { person, http } = await player(750);
+    const draws = await http.get('/v1/lotteries/caixa/contests');
+    const quininha = (draws.body as CaixaContestsResponse).contests.find(({ game }) => game === 'quininha');
+    const selections = (quininha?.sales ?? []).slice(0, 2).map(({ contest, drawDate }) => ({ contest, drawDate }));
+    expect(selections).toHaveLength(2);
+    const payload = purchase({ selections });
+    const response = await http.post('/v1/lotteries/caixa/tickets', payload);
+    expect(response.status, JSON.stringify(response.body)).toBe(201);
+    const body = response.body as PlaceLotteryTicketsResponse;
+    expect(body.totalCents).toBe(500);
+    expect(body.tickets.map(({ contest, drawDate }) => ({ contest, drawDate }))).toEqual(selections);
+    expect((await walletOf(person.id)).balance).toBe(250);
+
+    const replay = await http.post('/v1/lotteries/caixa/tickets', { ...payload, selections: [...selections].reverse() });
+    expect(replay.status).toBe(201);
+    expect(replay.body.tickets).toEqual(body.tickets);
+    const insufficient = await http.post('/v1/lotteries/caixa/tickets', purchase({ selections }));
+    expect(insufficient.status).toBe(409);
+    expect(insufficient.body.code).toBe('INSUFFICIENT_FUNDS');
+    expect((await walletOf(person.id)).balance).toBe(250);
+    const { rows } = await asTenant(migratorPool, auroraId, (c) =>
+      c.query('SELECT contest FROM lottery_tickets WHERE user_id = $1 ORDER BY contest', [person.id]),
+    );
+    expect(rows).toEqual(selections.map(({ contest }) => ({ contest })));
+  });
+
+  it('apura pelo concurso quando a data oficial é diferente da data do pule', async () => {
+    const { person, http } = await player();
+    const response = await http.post('/v1/lotteries/caixa/tickets', purchase({ drawDate: TOMORROW }));
+    expect(response.status, JSON.stringify(response.body)).toBe(201);
+    await official('quininha', CONTEST, DRAWN, TODAY);
+    await sweep();
+    expect((await walletOf(person.id)).prizes).toBe(2_500_000);
+  });
+
   it('um pule no concurso, cotação gravada, débito só de Saldo/Prêmios (o bônus fica)', async () => {
     const { person, http } = await player(1_000, {}, 5_000);
     const res = await http.post('/v1/lotteries/caixa/tickets', purchase());

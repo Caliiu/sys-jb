@@ -181,7 +181,7 @@ export const walletCreditSchema = z.strictObject({
 /** Débito de carteira pelo painel: bolsa de dinheiro, valor em centavos (até R$ 100.000,00), motivo e chave. */
 export const walletDebitSchema = z.strictObject({
   idempotencyKey: z.uuid({ error: 'Chave inválida.' }),
-  bucket: z.enum(WALLET_DEBIT_BUCKETS, { error: 'Escolha saldo, prêmios ou games.' }),
+  bucket: z.enum(WALLET_DEBIT_BUCKETS, { error: 'Escolha uma carteira válida para o débito.' }),
   amountCents: z
     .number({ error: 'Informe o valor.' })
     .int('Valor em centavos.')

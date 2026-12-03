@@ -20,25 +20,40 @@ import { Input } from '@/admin/components/ui/input';
 import { Label } from '@/admin/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/admin/components/ui/radio-group';
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from '@/admin/components/ui/sheet';
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/admin/components/ui/dialog';
 import { cn } from '@/admin/lib/utils';
 import { ADMIN_ROUTES } from '@/lib/admin/admin-routes';
 import {
   MURAL_DISPLAY_HINTS,
   type MuralForm,
   formatMuralBytes,
+  formatMuralDay,
   muralFileProblem,
   muralFormErrors,
 } from '@/lib/admin/murals';
 import { MuralPreview, type MuralPreviewTenant } from './mural-preview';
 
 /** Gaveta aberta: mural novo ou a edição de um existente. */
+const dateInput = (value: string) =>
+  value
+    .replace(/\D/g, '')
+    .slice(0, 8)
+    .replace(/^(\d{2})(\d)/, '$1/$2')
+    .replace(/^(\d{2}\/\d{2})(\d)/, '$1/$2');
+
+const isoDate = (value: string) => {
+  if (value.length !== 10) return '';
+  const iso = value.split('/').reverse().join('-');
+  const parsed = new Date(iso + 'T00:00:00Z');
+  return Number.isFinite(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === iso ? iso : '';
+};
+
 export type MuralSheetState = { mode: 'new' } | { mode: 'edit'; mural: AdminMural };
 
 function Field({
@@ -82,6 +97,8 @@ function MuralFormBody({
       ? { name: editing.name, startsOn: editing.startsOn, endsOn: editing.endsOn, displayMode: editing.displayMode }
       : { name: '', startsOn: today, endsOn: today, displayMode: 'ONCE' },
   );
+  const [startText, setStartText] = useState(() => formatMuralDay(form.startsOn));
+  const [endText, setEndText] = useState(() => formatMuralDay(form.endsOn));
   const [picked, setPicked] = useState<{ file: File; url: string } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -182,7 +199,7 @@ function MuralFormBody({
         save();
       }}
     >
-      <div className="grid gap-6 px-4 pb-4 md:grid-cols-[1fr_260px]">
+      <div className="grid gap-6 pb-4 md:grid-cols-[1fr_260px]">
         <div className="flex flex-col gap-5">
           <Field
             label="Nome do mural"
@@ -207,34 +224,38 @@ function MuralFormBody({
             <Field label="Data inicial" htmlFor="mural-starts" error={err('startsOn')}>
               <Input
                 id="mural-starts"
-                type="date"
-                value={form.startsOn}
+                inputMode="numeric"
+                placeholder="DD/MM/AAAA"
+                value={startText}
                 className="tabular-nums"
                 disabled={pending}
                 aria-invalid={!!err('startsOn')}
                 aria-describedby={describedBy('mural-starts', 'startsOn')}
                 onChange={(event) => {
-                  const startsOn = event.target.value;
-                  setForm((current) => ({
-                    ...current,
-                    startsOn,
-                    endsOn: startsOn && current.endsOn < startsOn ? startsOn : current.endsOn,
-                  }));
-                  clear(['startsOn', 'endsOn']);
+                  const text = dateInput(event.target.value);
+                  const startsOn = isoDate(text);
+                  setStartText(text);
+                  const adjustEnd = startsOn && form.endsOn && form.endsOn < startsOn;
+                  if (adjustEnd) setEndText(formatMuralDay(startsOn));
+                  update({ startsOn, ...(adjustEnd ? { endsOn: startsOn } : {}) }, ['startsOn', 'endsOn']);
                 }}
               />
             </Field>
             <Field label="Data final" htmlFor="mural-ends" error={err('endsOn')}>
               <Input
                 id="mural-ends"
-                type="date"
-                value={form.endsOn}
-                min={form.startsOn > today ? form.startsOn : today}
+                inputMode="numeric"
+                placeholder="DD/MM/AAAA"
+                value={endText}
                 className="tabular-nums"
                 disabled={pending}
                 aria-invalid={!!err('endsOn')}
                 aria-describedby={describedBy('mural-ends', 'endsOn')}
-                onChange={(event) => update({ endsOn: event.target.value }, ['endsOn'])}
+                onChange={(event) => {
+                  const text = dateInput(event.target.value);
+                  setEndText(text);
+                  update({ endsOn: isoDate(text) }, ['endsOn']);
+                }}
               />
             </Field>
           </div>
@@ -332,16 +353,16 @@ function MuralFormBody({
 
         <MuralPreview tenant={tenant} imageUrl={imageUrl} name={form.name} className="md:sticky md:top-0" />
       </div>
-      <SheetFooter className="mt-auto border-t">
+      <DialogFooter className="mt-auto border-t pt-4">
         <Button type="submit" disabled={pending}>
           {pending ? 'Salvando…' : editing ? 'Salvar alterações' : 'Cadastrar mural'}
         </Button>
-      </SheetFooter>
+      </DialogFooter>
     </form>
   );
 }
 
-/** Cadastro/edição do mural numa gaveta à direita, com a pré-visualização na tela do jogador. */
+/** Cadastro/edição do mural em um diálogo centralizado, com a pré-visualização na tela do jogador. */
 export function MuralSheet({
   state,
   today,
@@ -358,14 +379,14 @@ export function MuralSheet({
   onSaved: (data: AdminMural[]) => void;
 }) {
   return (
-    <Sheet open={state !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-3xl">
-        <SheetHeader className="pe-12">
-          <SheetTitle>{state?.mode === 'edit' ? `Editar ${state.mural.name}` : 'Novo mural'}</SheetTitle>
-          <SheetDescription>
+    <Dialog open={state !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-4xl">
+        <DialogHeader className="pe-12">
+          <DialogTitle>{state?.mode === 'edit' ? `Editar ${state.mural.name}` : 'Novo mural'}</DialogTitle>
+          <DialogDescription>
             Aparece para o jogador logado ao abrir o app, dentro da vigência. Tudo fica registrado na auditoria.
-          </SheetDescription>
-        </SheetHeader>
+          </DialogDescription>
+        </DialogHeader>
         {state && (
           <MuralFormBody
             // Outro mural (ou outra abertura) começa o formulário do zero.
@@ -376,7 +397,7 @@ export function MuralSheet({
             onSaved={onSaved}
           />
         )}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }

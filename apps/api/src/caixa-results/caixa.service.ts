@@ -19,6 +19,7 @@ import {
   type SaveCaixaResultRequest,
   caixaDrawAt,
   caixaSaleWindow,
+  caixaSaleWindows,
   drawDateOf,
   isValidCaixaDraw,
   sortCaixaNumbers,
@@ -83,6 +84,7 @@ export class CaixaService {
       { contest: schedule.nextContest, date: dateOnly(schedule.nextDate) },
       false,
       this.config.caixa.clock,
+      game,
     );
     if (!window.open) return window;
     if (window.contest > CAIXA_CONTEST_MAX) return { open: false, reason: 'STALE' };
@@ -95,6 +97,34 @@ export class CaixaService {
     return results + cancellations > 0 ? { open: false, reason: 'STALE' } : window;
   }
 
+  /** Grade de venda: datas projetadas a partir do próximo concurso informado pela Caixa. */
+  async saleWindows(tx: TenantTx, tenantId: string, game: CaixaGame, nowIso: string) {
+    const schedule = await tx.caixaSchedule.findUnique({ where: { game } });
+    if (!schedule) return [];
+    const windows = caixaSaleWindows(
+      nowIso,
+      { contest: schedule.nextContest, date: dateOnly(schedule.nextDate) },
+      game,
+      this.config.caixa.clock,
+    );
+    if (windows.length === 0) return windows;
+    const contests = [...new Set([schedule.nextContest, ...windows.map(({ contest }) => contest)])];
+    const [results, cancellations] = await Promise.all([
+      tx.caixaResult.findMany({
+        where: { game, contest: { in: contests }, OR: [{ tenantId: null }, { tenantId }] },
+        select: { contest: true },
+      }),
+      tx.caixaContestCancellation.findMany({
+        where: { tenantId, game, contest: { in: contests } },
+        select: { contest: true },
+      }),
+    ]);
+    // O resultado do concurso âncora torna a grade desatualizada até a próxima sincronização.
+    if (results.some(({ contest }) => contest === schedule.nextContest)) return [];
+    const closed = new Set([...results, ...cancellations].map(({ contest }) => contest));
+    return windows.filter(({ contest }) => !closed.has(contest));
+  }
+
   /** GET /v1/lotteries/caixa/contests: o concurso à venda de cada jogo e o último resultado. */
   contests(tenant: ResolvedTenant): Promise<CaixaContestsResponse> {
     const now = new Date().toISOString();
@@ -102,11 +132,15 @@ export class CaixaService {
       const latest = await this.latestResults(tx, 1);
       const contests: PublicCaixaContest[] = [];
       for (const game of CAIXA_GAMES) {
-        const window = await this.saleWindow(tx, tenant.id, game, now);
+        const [window, sales] = await Promise.all([
+          this.saleWindow(tx, tenant.id, game, now),
+          this.saleWindows(tx, tenant.id, game, now),
+        ]);
         const last = latest.find((r) => r.game === game);
         contests.push({
           game,
           sale: window.open ? window : null,
+          sales,
           closedReason: window.open ? null : window.reason,
           lastResult: last ? toPublicResult(last) : null,
         });

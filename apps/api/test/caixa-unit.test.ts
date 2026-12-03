@@ -5,6 +5,7 @@ import {
   caixaDrawAt,
   caixaPrizeCents,
   caixaSaleWindow,
+  caixaSaleWindows,
   caixaSizes,
   isValidCaixaDraw,
   isValidCaixaPick,
@@ -18,6 +19,27 @@ import { normalizeCaixaFallback, normalizeCaixaPrimary } from '../src/caixa-resu
 import { type CaixaSyncConfig, loadCaixaConfig } from '../src/caixa-results/caixa.config.js';
 
 const QUINA = ['05', '12', '33', '47', '71'];
+
+describe('grade semanal de concursos', () => {
+  const now = '2026-12-03T14:00:00.000Z';
+  const clock = CAIXA_DRAW_CLOCK_DEFAULTS;
+
+  it('pula sábado na Quininha e mantém os concursos consecutivos', () => {
+    const sales = caixaSaleWindows(now, { contest: 7177, date: '2026-12-03' }, 'quininha', clock);
+    expect(sales.map(({ contest, drawDate }) => [contest, drawDate])).toEqual([
+      [7177, '2026-12-03'], [7178, '2026-12-04'], [7179, '2026-12-06'],
+      [7180, '2026-12-07'], [7181, '2026-12-08'], [7182, '2026-12-09'],
+    ]);
+    expect(sales.map(({ provisional }) => provisional)).toEqual([false, true, true, true, true, true]);
+  });
+
+  it('aplica a grade de cada jogo a partir do concurso oficial', () => {
+    expect(caixaSaleWindows(now, { contest: 3094, date: '2026-12-03' }, 'seninha', clock)
+      .map(({ drawDate }) => drawDate)).toEqual(['2026-12-03', '2026-12-06', '2026-12-08']);
+    expect(caixaSaleWindows(now, { contest: 3845, date: '2026-12-03' }, 'super15', clock)
+      .map(({ drawDate }) => drawDate)).toEqual(['2026-12-03', '2026-12-04', '2026-12-07', '2026-12-09']);
+  });
+});
 
 /** Resposta da API da Caixa (só os campos que usamos e alguns a mais, como vem de verdade). */
 const primary = (extra: Record<string, unknown> = {}) => ({

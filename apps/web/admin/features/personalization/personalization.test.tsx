@@ -242,9 +242,9 @@ describe('Personalização: Identidade visual', () => {
     const svg = new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' });
     await userEvent.setup({ applyAccept: false }).upload(within(form).getByLabelText('Logo'), svg);
     expect(within(form).getByText('Use uma imagem PNG, JPG ou WebP.')).toBeInTheDocument();
-    const big = new File([new Uint8Array(1024 * 1024 + 1)], 'grande.png', { type: 'image/png' });
+    const big = new File([new Uint8Array(3 * 1024 * 1024 + 1)], 'grande.png', { type: 'image/png' });
     await userEvent.upload(within(form).getByLabelText('Logo'), big);
-    expect(within(form).getByText('Logo acima de 1 MB.')).toBeInTheDocument();
+    expect(within(form).getByText('Logo acima de 3 MB.')).toBeInTheDocument();
     expect(actions.saveBrandingAction).not.toHaveBeenCalled();
   });
 

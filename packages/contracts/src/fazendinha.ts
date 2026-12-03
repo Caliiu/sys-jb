@@ -6,6 +6,13 @@
  */
 
 import type { Cents, PublicWallet } from './index.js';
+import type { FazendinhaQuote } from './quotes.js';
+
+export interface FazendinhaQuoteTableOption {
+  id: string | null;
+  name: string;
+  quotes: FazendinhaQuote[];
+}
 
 export const FAZENDINHA_MODE_IDS = ['grupo', 'dezena', 'centena'] as const;
 export type FazendinhaModeId = (typeof FAZENDINHA_MODE_IDS)[number];
@@ -82,6 +89,7 @@ export function dayOffsetOf(nowIso: string, drawDate: string): number | null {
 
 /** POST /v1/fazendinha/bets: compra dos palpites de uma extração/modalidade/valor. */
 export interface PlaceFazendinhaBetRequest {
+  quoteTableId?: string;
   /** UUID gerado pelo cliente por tentativa de compra: repetir a mesma chave não compra de novo. */
   idempotencyKey: string;
   /** YYYY-MM-DD (Brasília). */

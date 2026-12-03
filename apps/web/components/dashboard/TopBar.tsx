@@ -16,6 +16,7 @@ export default function TopBar({ userName, unitId }: { userName: string; unitId:
   return (
     <>
       <div ref={barRef} className="relative">
+        <div aria-hidden className="h-[env(safe-area-inset-top,0px)] bg-brand-primary" />
         <TopBanner />
         <Header
           userName={userName}

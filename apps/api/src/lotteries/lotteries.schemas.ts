@@ -99,6 +99,11 @@ export const placeCaixaTicketSchema = z.strictObject({
   idempotencyKey,
   game: z.enum(CAIXA_GAMES, { error: 'Jogo inválido.' }),
   contest: z.number().int().min(1).max(CAIXA_CONTEST_MAX),
+  drawDate: z.iso.date().optional(),
+  selections: z.array(z.strictObject({
+    contest: z.number().int().min(1).max(CAIXA_CONTEST_MAX),
+    drawDate: z.iso.date(),
+  })).min(1).max(7).optional(),
   items: z
     .array(
       z.strictObject({
@@ -112,5 +117,15 @@ export const placeCaixaTicketSchema = z.strictObject({
     )
     .min(1, 'Adicione pelo menos um volante.')
     .max(CAIXA_LIMITS.maxItems, `No máximo ${CAIXA_LIMITS.maxItems} volantes por compra.`),
+}).superRefine(({ selections, contest, drawDate }, ctx) => {
+  if (!selections) return;
+  if (
+    new Set(selections.map((selection) => selection.contest)).size !== selections.length ||
+    new Set(selections.map((selection) => selection.drawDate)).size !== selections.length ||
+    !selections.some((selection) =>
+      selection.contest === contest && (!drawDate || selection.drawDate === drawDate))
+  ) {
+    ctx.addIssue({ code: 'custom', path: ['selections'], message: 'Confira as datas e os concursos selecionados.' });
+  }
 });
 export type PlaceCaixaTicketInput = z.infer<typeof placeCaixaTicketSchema>;

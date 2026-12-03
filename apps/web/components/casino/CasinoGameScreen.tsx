@@ -10,8 +10,9 @@ import { ROUTES } from '@/lib/routes';
 export default function CasinoGameScreen({ launch }: { launch: CasinoLaunchResponse | null }) {
   return (
     // Não usar app-shell: o limite de 480px comprime jogos horizontais em navegadores desktop e no celular deitado.
-    <div className="w-full h-dvh min-h-0 flex flex-col overflow-hidden bg-black text-white">
-      <header className="h-14 shrink-0 flex items-center justify-between px-4 bg-[#181a22]">
+    <div data-casino-game-status-bar className="w-full h-dvh min-h-0 flex flex-col overflow-hidden bg-black text-white">
+      <div aria-hidden className="h-[env(safe-area-inset-top,0px)] shrink-0 bg-casino-game-header" />
+      <header className="h-14 shrink-0 flex items-center justify-between px-4 bg-casino-game-header">
         <h1 className="text-[15px] font-bold truncate">{launch?.game.name ?? 'Cassino'}</h1>
         <a href={ROUTES.casino} className="flex items-center gap-1.5 text-[15px] shrink-0">
           <Power className="w-5 h-5" aria-hidden />

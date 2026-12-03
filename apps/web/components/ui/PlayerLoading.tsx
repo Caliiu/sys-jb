@@ -19,13 +19,15 @@ export default function PlayerLoading({ tone = 'light' }: PlayerLoadingProps) {
       role="status"
       aria-live="polite"
       aria-busy="true"
-      className={`app-shell relative font-body ${dark ? 'bg-[#14151c]' : 'bg-[#F4F6F6]'}`}
+      data-casino-status-bar={dark ? '' : undefined}
+      data-brand-status-bar={dark ? undefined : ''}
+      className={`app-shell relative font-body ${dark ? 'bg-casino-background' : 'bg-[#F4F6F6]'}`}
     >
       <span className="sr-only">Carregando…</span>
       <span aria-hidden className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
         <Loader2 className="h-11 w-11 text-brand-primary motion-safe:animate-spin" />
       </span>
-      <div aria-hidden className="bg-brand-primary px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-4">
+      <div aria-hidden className={`px-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-4 ${dark ? 'bg-casino-background' : 'bg-brand-primary'}`}>
         <div className="h-5 w-40 rounded-md bg-white/30 motion-safe:animate-pulse" />
         <div className="mt-3 h-9 w-full rounded-xl bg-white/20 motion-safe:animate-pulse" />
       </div>

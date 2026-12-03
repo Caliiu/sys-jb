@@ -12,6 +12,7 @@
  */
 
 import { drawDateOf } from './fazendinha.js';
+import { isCaixaWeeklyDrawDate } from './caixa-weekly-calendar.js';
 import type { ItemPrize, TicketSettlement } from './settlement.js';
 
 export const CAIXA_GAMES = ['quininha', 'seninha', 'super15'] as const;
@@ -326,19 +327,47 @@ export const CAIXA_CLOSED_MESSAGES: Record<CaixaClosedReason, string> = {
 };
 
 /**
- * Concurso que recebe a aposta agora. Antes do fechamento do próximo concurso, ele; depois (até o fim do dia dele), o
- * seguinte, com a data prevista. A data do próximo já passou sem resultado, ou o resultado dele já chegou sem a
- * sincronização trazer o seguinte: venda fechada (nunca chuta o concurso).
+ * Datas vendáveis nos próximos sete dias. A Caixa fornece a data e o número do próximo concurso.
+ * As demais datas são projeções da grade semanal vinculadas aos números seguintes.
  */
+export function caixaSaleWindows(
+  nowIso: string,
+  next: CaixaNextContest | null,
+  game: CaixaGame,
+  clock: CaixaDrawClock,
+): Extract<CaixaSaleWindow, { open: true }>[] {
+  if (!next) return [];
+  const today = drawDateOf(nowIso, 0);
+  if (next.date < today) return [];
+  const lastDate = drawDateOf(nowIso, 6);
+  const now = Date.parse(nowIso);
+  const sales: Extract<CaixaSaleWindow, { open: true }>[] = [];
+  let contest = next.contest;
+  for (let date = next.date; date <= lastDate && contest <= CAIXA_CONTEST_MAX; date = addDays(date, 1)) {
+    const official = date === next.date;
+    if (!official && !isCaixaWeeklyDrawDate(game, date)) continue;
+    const closesAt = caixaClosesAt(date, clock);
+    if (now < Date.parse(closesAt)) {
+      sales.push({ open: true, contest, drawDate: date, drawAt: caixaDrawAt(date, clock), closesAt, provisional: !official });
+    }
+    contest += 1;
+  }
+  return sales;
+}
+
+/** Janela legada, para consumidores que exibem apenas um concurso. */
 export function caixaSaleWindow(
   nowIso: string,
   next: CaixaNextContest | null,
   nextAlreadyDrawn: boolean,
   clock: CaixaDrawClock,
+  game?: CaixaGame,
 ): CaixaSaleWindow {
   if (!next) return { open: false, reason: 'UNAVAILABLE' };
   const today = drawDateOf(nowIso, 0);
-  if (nextAlreadyDrawn || next.date < today) return { open: false, reason: 'STALE' };
+  if (nextAlreadyDrawn || next.date < today) {
+    return { open: false, reason: 'STALE' };
+  }
   const now = Date.parse(nowIso);
   const closesAt = caixaClosesAt(next.date, clock);
   if (now < Date.parse(closesAt)) {
@@ -351,7 +380,8 @@ export function caixaSaleWindow(
       provisional: false,
     };
   }
-  const date = addDays(next.date, 1);
+  let date = addDays(next.date, 1);
+  while (game && !isCaixaWeeklyDrawDate(game, date)) date = addDays(date, 1);
   return {
     open: true,
     contest: next.contest + 1,
@@ -366,7 +396,7 @@ export function caixaSaleWindow(
 // API do jogador
 // ---------------------------------------------------------------------------
 
-/** Limites de uma compra (um pule por compra, um item por volante). */
+/** Limites de uma compra (um pule por concurso, um item por volante em cada pule). */
 export const CAIXA_LIMITS = {
   maxItems: 20,
   /** Valor de cada volante: até R$ 10.000,00. */
@@ -383,11 +413,13 @@ export interface PublicCaixaResult {
   numbers: string[];
 }
 
-/** Concurso à venda de um jogo (GET /v1/lotteries/caixa/contests). */
+/** Concursos à venda de um jogo (GET /v1/lotteries/caixa/contests). */
 export interface PublicCaixaContest {
   game: CaixaGame;
   /** null = venda fechada (`closedReason`). */
   sale: Extract<CaixaSaleWindow, { open: true }> | null;
+  /** Janelas em ordem de data. Ausente em servidores que retornam somente a primeira. */
+  sales?: Extract<CaixaSaleWindow, { open: true }>[];
   closedReason: CaixaClosedReason | null;
   /** Último resultado conhecido (para conferir na tela). */
   lastResult: PublicCaixaResult | null;
@@ -408,14 +440,18 @@ export interface CaixaItemRequest {
 }
 
 /**
- * POST /v1/lotteries/caixa/tickets: um pule com os volantes, no concurso escolhido (o que a tela mostrou). Concurso
- * que não é mais o da venda: DRAW_CLOSED. Responde como a compra de Loterias.
+ * POST /v1/lotteries/caixa/tickets: repete os volantes uma vez por concurso escolhido.
+ * Se um concurso sair da janela de venda, a compra inteira retorna DRAW_CLOSED.
  */
 export interface PlaceCaixaTicketRequest {
   /** UUID por tentativa de compra: repetir a mesma chave não compra de novo. */
   idempotencyKey: string;
   game: CaixaGame;
   contest: number;
+  /** Data exibida na revisão, quando o jogador a selecionou. */
+  drawDate?: string;
+  /** Quando presente, informa todos os concursos selecionados, incluindo o primeiro. */
+  selections?: { contest: number; drawDate: string }[];
   items: CaixaItemRequest[];
 }
 

@@ -130,7 +130,14 @@ describe('tabelas de cotação', () => {
     const session = await loginOperator(app, 'aurora');
     const list = await session.http.get(TABLES);
     expect(list.body).toEqual([
-      { id: expect.any(String), name: '800/1/8000', isDefault: true, usersCount: 0, updatedAt: expect.any(String) },
+      {
+        id: expect.any(String),
+        name: '800/1/8000',
+        isDefault: true,
+        fazendinhaSelectable: false,
+        usersCount: 0,
+        updatedAt: expect.any(String),
+      },
     ]);
     // Listar de novo não cria outra.
     expect((await session.http.get(TABLES)).body).toHaveLength(1);

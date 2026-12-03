@@ -46,6 +46,10 @@ export class FazendinhaService {
     @Inject(DrawsService) private readonly draws: DrawsService,
   ) {}
 
+  quoteTables(tenant: ResolvedTenant, session: UserSession) {
+    return this.quotes.fazendinhaOptions(tenant, session.userId);
+  }
+
   async place(tenant: ResolvedTenant, session: UserSession, input: PlaceBetInput): Promise<PlaceFazendinhaBetResponse> {
     const mode = findFazendinhaMode(input.mode)!;
     if (!input.numbers.every((n) => isValidPalpite(mode, n))) throw invalid('numbers', 'Palpite fora da modalidade.');
@@ -63,11 +67,12 @@ export class FazendinhaService {
       mode: TO_DB_MODE[mode.id],
       stakeCents: input.stakeCents,
     };
+    const requestedQuoteTableId = input.quoteTableId ?? null;
 
     // Repetição da mesma tentativa (clique duplo, reenvio após falha de rede): devolve o pule já criado ANTES de
     // validar horário e cotação — a compra já foi feita e debitada, mesmo que a extração tenha fechado depois.
     const existing = await this.findByKey(tenant.id, session.userId, input.idempotencyKey);
-    if (existing) return this.replay(existing, card, numbers);
+    if (existing) return this.replay(existing, card, numbers, requestedQuoteTableId);
 
     try {
       // Uma transação para tudo: sorteio, cotação (com trava: o gerente não troca a tabela no meio), pule e débito.
@@ -84,7 +89,7 @@ export class FazendinhaService {
 
         // Tabela do comprador (a dele ou a padrão da banca): só os valores com prêmio são oferecidos; o prêmio e o
         // rótulo dos valores da tabela (centena/1/milhar, igual ao de Loterias) ficam gravados no pule.
-        const quotes = await this.quotes.loadForSale(tx, tenant.id, session.userId);
+        const quotes = await this.quotes.loadFazendinhaForSale(tx, tenant.id, session.userId, requestedQuoteTableId);
         const prizeCents = fazendinhaPrizeFrom(quotes, mode.id, input.stakeCents);
         if (prizeCents <= 0) throw invalid('stakeCents', 'Valor não disponível.');
         // Nunca vender por um prêmio diferente do que o jogador viu.
@@ -100,6 +105,7 @@ export class FazendinhaService {
             idempotencyKey: input.idempotencyKey,
             prizeCents,
             quoteTable: quotes.tableLabel,
+            selectedQuoteTableId: requestedQuoteTableId,
             // Histórico: prêmio ÷ valor (a cotação é livre, pode não ser inteira).
             multiplier: Math.floor(prizeCents / input.stakeCents),
             totalCents: BigInt(input.stakeCents) * BigInt(numbers.length),
@@ -129,7 +135,7 @@ export class FazendinhaService {
       if (isUniqueViolation(error)) {
         if (JSON.stringify(error.meta ?? {}).includes('idempotency_key')) {
           const raced = await this.findByKey(tenant.id, session.userId, input.idempotencyKey);
-          if (raced) return this.replay(raced, card, numbers);
+          if (raced) return this.replay(raced, card, numbers, requestedQuoteTableId);
         }
         throw await this.unavailable(tenant.id, card, numbers);
       }
@@ -182,6 +188,7 @@ export class FazendinhaService {
     existing: FazendinhaBet & { numbers: Array<{ number: number }> },
     bet: Pick<FazendinhaBet, 'drawDate' | 'lottery' | 'drawHour' | 'mode' | 'stakeCents'>,
     numbers: number[],
+    requestedQuoteTableId: string | null,
   ): Promise<PlaceFazendinhaBetResponse> {
     const stored = existing.numbers.map((n) => n.number);
     const same =
@@ -190,6 +197,7 @@ export class FazendinhaService {
       existing.drawHour === bet.drawHour &&
       existing.mode === bet.mode &&
       existing.stakeCents === bet.stakeCents &&
+      existing.selectedQuoteTableId === requestedQuoteTableId &&
       stored.join(',') === numbers.join(',');
     if (!same) throw new AppError(409, 'CONFLICT', 'Chave de compra já usada em outra aposta.');
     return this.db.withTenant(existing.tenantId, (tx) => this.response(tx, existing, stored));

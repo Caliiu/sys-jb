@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Header, Inject, Post, Query, UseGuards } from '@nestjs/common';
-import type { FazendinhaSoldEntry, PlaceFazendinhaBetResponse } from '@sysjb/contracts';
+import type { FazendinhaQuoteTableOption, FazendinhaSoldEntry, PlaceFazendinhaBetResponse } from '@sysjb/contracts';
 import { CurrentSession, SessionGuard } from '../auth/session.guard.js';
 import type { UserSession } from '../auth/session.types.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
@@ -16,6 +16,15 @@ import { FazendinhaService } from './fazendinha.service.js';
 @UseGuards(TenantGuard, SessionGuard)
 export class FazendinhaController {
   constructor(@Inject(FazendinhaService) private readonly fazendinha: FazendinhaService) {}
+
+  @Get('quote-tables')
+  @Header('Cache-Control', 'no-store')
+  quoteTables(
+    @CurrentTenant() tenant: ResolvedTenant,
+    @CurrentSession() session: UserSession,
+  ): Promise<FazendinhaQuoteTableOption[]> {
+    return this.fazendinha.quoteTables(tenant, session);
+  }
 
   @Post('bets')
   @Header('Cache-Control', 'no-store')

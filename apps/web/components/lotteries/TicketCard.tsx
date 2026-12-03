@@ -111,8 +111,8 @@ export default function TicketCard(props: TicketCardProps) {
             <p className="font-bold">{item.title}</p>
             {item.guesses.length > 0 && (
               <ul className="flex flex-wrap gap-2 normal-case">
-                {item.guesses.map((guess) => (
-                  <li key={guess} className="rounded-md bg-gray-100 px-2.5 py-1 font-bold tabular-nums">
+                {item.guesses.map((guess, index) => (
+                  <li key={index} className="max-w-full break-words rounded-md bg-gray-100 px-2.5 py-1 font-bold tabular-nums">
                     {guess}
                   </li>
                 ))}

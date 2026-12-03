@@ -20,6 +20,8 @@
   --color-brand-primaryLight: var(--brand-primary-light);
   --color-brand-button: var(--brand-button, var(--brand-primary));
   --color-brand-buttonLight: var(--brand-button-light, var(--brand-primary-light));
+  --color-casino-background: #14151c;
+  --color-casino-game-header: #181a22;
   --color-brand-buttonOrange: var(--brand-button, #f5a623);
   --color-brand-green: #5fb92c;
   --color-brand-greenDark: #3d7d1b;
@@ -290,6 +292,25 @@ body {
   min-height: 100dvh;
   position: relative;
   box-shadow: 0 0 24px rgba(0, 0, 0, 0.08);
+}
+
+@media (display-mode: standalone) and (max-width: 480px) {
+  html:has([data-brand-status-bar]),
+  body:has([data-brand-status-bar]) {
+    background-color: var(--brand-primary);
+  }
+
+  html:has([data-casino-status-bar]),
+  body:has([data-casino-status-bar]) {
+    background-color: var(--color-casino-background);
+  }
+}
+
+@media (display-mode: standalone) {
+  html:has([data-casino-game-status-bar]),
+  body:has([data-casino-game-status-bar]) {
+    background-color: var(--color-casino-game-header);
+  }
 }
 
 /* Faixas roláveis na horizontal (cassino) sem a barra de rolagem visível. */

@@ -1006,8 +1006,8 @@ describe('ações da Personalização', () => {
           supportPhone: 'Informe DDD + número (10 ou 11 dígitos).',
         },
       });
-      expect(await saveBrandingAction(formOf(FIELDS, png(new Uint8Array(1024 * 1024 + 1))))).toMatchObject({
-        fieldErrors: { logo: 'Logo acima de 1 MB.' },
+      expect(await saveBrandingAction(formOf(FIELDS, png(new Uint8Array(3 * 1024 * 1024 + 1))))).toMatchObject({
+        fieldErrors: { logo: 'Logo acima de 3 MB.' },
       });
       expect(await saveBrandingAction(formOf(FIELDS, png(PNG, 'image/svg+xml')))).toMatchObject({
         fieldErrors: { logo: 'Use uma imagem PNG, JPG ou WebP.' },

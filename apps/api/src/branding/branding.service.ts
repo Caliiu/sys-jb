@@ -1,15 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type AdminBranding, BRANDING_LIMITS, detectMuralImageType, type MuralImageType } from '@sysjb/contracts';
+import { type AdminBranding, BRANDING_LIMITS, type MuralImageType } from '@sysjb/contracts';
 import { recordAudit } from '../admin/audit.js';
 import type { AuthenticatedOperator } from '../admin/operator.types.js';
+import { normalizeAdminImage } from '../common/admin-image.js';
 import { AppError } from '../common/app-error.js';
 import { DatabaseService, type TenantTx } from '../database/database.service.js';
 import { TENANT_SELECT, toResolvedTenant } from '../tenancy/tenant-mapper.js';
 import type { ResolvedTenant } from '../tenancy/tenant.types.js';
 import type { SaveBrandingInput } from './branding.schemas.js';
 
-const invalid = (field: string, message: string) =>
-  new AppError(400, 'VALIDATION_ERROR', 'Payload inválido.', [{ field, message }]);
 const noLogo = () => new AppError(404, 'NOT_FOUND', 'Logo não encontrada.');
 
 /** Nomes dos campos na auditoria (nunca os valores). */
@@ -41,9 +40,9 @@ export class BrandingService {
    * Altera a identidade visual da banca da sessão. O RLS de `tenants` só deixa alterar a banca do contexto, e a
    * role de runtime só pode mexer nas colunas de identidade (nunca slug, domínio ou situação).
    */
-  save(tenant: ResolvedTenant, operator: AuthenticatedOperator, input: SaveBrandingInput): Promise<AdminBranding> {
+  async save(tenant: ResolvedTenant, operator: AuthenticatedOperator, input: SaveBrandingInput): Promise<AdminBranding> {
     // undefined = mantém; null = remove a logo enviada; texto = logo nova.
-    const logo = typeof input.logo === 'string' ? validLogo(input.logo) : input.logo;
+    const logo = typeof input.logo === 'string' ? await normalizeAdminImage(input.logo, BRANDING_LIMITS.logoMaxBytes, 'logo') : input.logo;
     return this.db.withTenant(tenant.id, async (tx) => {
       const current = await tx.tenant.findUniqueOrThrow({ where: { id: tenant.id }, select: TENANT_SELECT });
       const changed: string[] = [];
@@ -122,14 +121,4 @@ export class BrandingService {
       hasCustomLogo: row.logoUpdatedAt !== null,
     };
   }
-}
-
-/** Mesmos formatos do mural (PNG, JPEG ou WebP), até 1 MB. */
-function validLogo(base64: string): { data: Uint8Array<ArrayBuffer>; type: MuralImageType } {
-  const data = new Uint8Array(Buffer.from(base64, 'base64'));
-  if (data.byteLength === 0) throw invalid('logo', 'Logo vazia.');
-  if (data.byteLength > BRANDING_LIMITS.logoMaxBytes) throw invalid('logo', 'Logo acima de 1 MB.');
-  const type = detectMuralImageType(data);
-  if (!type) throw invalid('logo', 'Use uma imagem PNG, JPG ou WebP.');
-  return { data, type };
 }

@@ -9,6 +9,7 @@ import {
   type GiftMilharSettings,
   FAZENDINHA_MODE_CODES,
   type FazendinhaModeId,
+  type FazendinhaQuoteTableOption,
   type PublicQuotes,
   type RenameQuoteTableRequest,
   type SetCaixaQuotesRequest,
@@ -64,13 +65,14 @@ export async function quoteTableRefs(tx: TenantTx, tenantId: string): Promise<Ma
   );
 }
 
-const TABLE_SELECT = { id: true, name: true, isDefault: true, updatedAt: true } as const;
+const TABLE_SELECT = { id: true, name: true, isDefault: true, updatedAt: true, fazendinhaSelectable: true } as const;
 
 interface QuoteTableRow {
   id: string;
   name: string;
   isDefault: boolean;
   updatedAt: Date;
+  fazendinhaSelectable: boolean;
 }
 
 /**
@@ -92,6 +94,62 @@ export class QuotesService {
   async loadForSale(tx: TenantTx, tenantId: string, userId: string): Promise<PublicQuotes> {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(${QUOTES_LOCK}::int, hashtext(${tenantId}))`;
     return this.loadForUser(tx, tenantId, userId);
+  }
+
+  async loadFazendinhaForSale(
+    tx: TenantTx,
+    tenantId: string,
+    userId: string,
+    tableId: string | null,
+  ): Promise<PublicQuotes> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(${QUOTES_LOCK}::int, hashtext(${tenantId}))`;
+    const effective = await this.effectiveTable(tx, tenantId, userId);
+    if (!tableId || tableId === effective?.id) return this.values(tx, tenantId, effective);
+    const table = await tx.quoteTable.findFirst({
+      where: { tenantId, id: tableId, fazendinhaSelectable: true },
+      select: TABLE_SELECT,
+    });
+    if (!table) throw new AppError(409, 'QUOTE_CHANGED', 'Tabela de cotação indisponível. Escolha outra tabela.');
+    return this.values(tx, tenantId, table);
+  }
+
+  fazendinhaOptions(tenant: ResolvedTenant, userId: string): Promise<FazendinhaQuoteTableOption[]> {
+    return this.db.withTenant(tenant.id, async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(${QUOTES_LOCK}::int, hashtext(${tenant.id}))`;
+      const effective = await this.effectiveTable(tx, tenant.id, userId);
+      const available = await tx.quoteTable.findMany({
+        where: {
+          tenantId: tenant.id,
+          OR: [{ fazendinhaSelectable: true }, ...(effective ? [{ id: effective.id }] : [])],
+        },
+        select: {
+          id: true,
+          name: true,
+          fazendinhaQuotes: { select: { mode: true, stakeCents: true, prizeCents: true } },
+        },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      });
+      const base = defaultQuotes();
+      const options = available.map((table) => {
+        const saved = new Map(
+          table.fazendinhaQuotes.map((row) => [fazendinhaKey(FROM_DB_MODE[row.mode], row.stakeCents), row.prizeCents]),
+        );
+        return {
+          id: table.id,
+          name: table.name,
+          quotes: base.fazendinha.map((q) => ({
+            ...q,
+            prizeCents: saved.get(fazendinhaKey(q.mode, q.stakeCents)) ?? q.prizeCents,
+          })),
+        };
+      });
+      const defaultOption = options.find((table) => table.id === effective?.id) ?? {
+        id: null,
+        name: base.tableLabel,
+        quotes: base.fazendinha,
+      };
+      return [defaultOption, ...options.filter((table) => table.id !== defaultOption.id)];
+    });
   }
 
   /** Trava EXCLUSIVA da cotação da banca (alterações do painel), até o fim da transação. */
@@ -361,6 +419,25 @@ export class QuotesService {
     });
   }
 
+  setFazendinhaAccess(
+    tenant: ResolvedTenant,
+    operator: AuthenticatedOperator,
+    id: string,
+    enabled: boolean,
+  ): Promise<AdminQuoteTable> {
+    return this.db.withTenant(tenant.id, async (tx) => {
+      await this.lockForUpdate(tx, tenant.id);
+      const table = await this.findTable(tx, tenant.id, id);
+      if (table.fazendinhaSelectable !== enabled) {
+        await tx.quoteTable.update({ where: { id }, data: { fazendinhaSelectable: enabled } });
+        await this.audit(tx, tenant, operator, 'quote.update', table.name, [
+          enabled ? 'Tabela liberada para escolha na Fazendinha' : 'Tabela retirada da escolha na Fazendinha',
+        ]);
+      }
+      return this.detail(tx, tenant.id, id);
+    });
+  }
+
   /** Exclui a tabela. Nunca a padrão; nem tabela com unidade apontando (troque a tabela delas antes). */
   remove(tenant: ResolvedTenant, operator: AuthenticatedOperator, id: string): Promise<void> {
     return this.db.withTenant(tenant.id, async (tx) => {
@@ -563,6 +640,7 @@ function toSummary(table: QuoteTableRow, usersCount: number): AdminQuoteTableSum
     id: table.id,
     name: table.name,
     isDefault: table.isDefault,
+    fazendinhaSelectable: table.fazendinhaSelectable,
     usersCount,
     updatedAt: table.updatedAt.toISOString(),
   };

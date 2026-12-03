@@ -9,8 +9,8 @@ export const BRANDING_LIMITS = {
   nameMin: 2,
   nameMax: 40,
   inviteBarMax: 60,
-  /** 1 MB. O banco confere o mesmo limite. */
-  logoMaxBytes: 1024 * 1024,
+  /** 3 MB. O banco confere o mesmo limite. */
+  logoMaxBytes: 3 * 1024 * 1024,
 } as const;
 
 /** Formatos aceitos para a logo (o servidor confere pelo conteúdo do arquivo). SVG não: pode conter script. */

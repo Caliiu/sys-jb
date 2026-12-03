@@ -20,8 +20,10 @@ vi.mock('next/navigation', () => ({
 }));
 
 const searchPlayersAction = vi.fn();
+const loadTicketDetailAction = vi.fn();
 vi.mock('@/app/admin/actions', () => ({
   searchPlayersAction: (...args: unknown[]) => searchPlayersAction(...args),
+  loadTicketDetailAction: (key: string) => loadTicketDetailAction(key),
 }));
 
 const gate = { ok: true as const, session: { operator: { permissions: ['tickets.read'] } } };
@@ -538,11 +540,20 @@ describe('Pules Registradas: detalhe', () => {
   });
 
   it('clicar no número abre a gaveta na hora (carregando) e muda a URL', async () => {
+    loadTicketDetailAction.mockImplementationOnce(() => new Promise(() => {}));
     renderTickets();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('link', { name: 'Ver a pule 4512' }));
     const sheet = await screen.findByRole('dialog');
     expect(within(sheet).getByRole('heading', { name: 'Carregando pule…' })).toBeInTheDocument();
+  });
+
+  it('encerra o carregamento quando a consulta de uma pule falha', async () => {
+    loadTicketDetailAction.mockResolvedValueOnce({ ok: false, code: 'NOT_FOUND' });
+    renderTickets();
+    await userEvent.click(screen.getByRole('link', { name: 'Ver a pule 4512' }));
+    expect(await screen.findByText('Pule não encontrada')).toBeInTheDocument();
+    expect(loadTicketDetailAction).toHaveBeenLastCalledWith('lotteries-4512');
   });
 });
 

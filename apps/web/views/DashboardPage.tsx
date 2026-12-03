@@ -62,7 +62,7 @@ export default function DashboardPage({
   };
 
   return (
-    <div style={brandStyle(tenant)} className="app-shell bg-slate-100 font-body">
+    <div data-brand-status-bar style={brandStyle(tenant)} className="app-shell bg-slate-100 font-body">
       <InviteProvider inviteCode={user.inviteCode}>
         <TopBar userName={user.name} unitId={code} />
 

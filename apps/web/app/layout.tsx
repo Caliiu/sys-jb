@@ -48,13 +48,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html
       lang="pt-BR"
+      style={ctx.ok ? brandStyle(ctx.tenant) : undefined}
       className={`${archivoBlack.variable} ${inter.variable}${adminUi ? ' admin-ui' : ''}`}
       suppressHydrationWarning={adminUi}
     >
-      {/* Cores da banca já no body: o esqueleto de carregamento (app/loading.tsx) aparece na cor certa. */}
       <body
         className={`min-h-screen ${adminUi ? 'bg-background text-foreground' : 'bg-[#EDEDED] text-slate-900'}`}
-        style={ctx.ok ? brandStyle(ctx.tenant) : undefined}
       >
         <InstallCapture />
         {ctx.ok && ctx.me && <PushSync publicKey={webPushPublicKey()} />}

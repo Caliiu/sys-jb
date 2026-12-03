@@ -189,10 +189,10 @@ describe('Mural: cadastro e edição', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Novo mural' }));
     await userEvent.type(within(sheet()).getByLabelText('Nome do mural'), 'Aviso');
     await userEvent.upload(imageInput(), png());
-    fireEvent.change(within(sheet()).getByLabelText('Data inicial'), { target: { value: day(5) } });
+    fireEvent.change(within(sheet()).getByLabelText('Data inicial'), { target: { value: br(day(5)) } });
     // A data final acompanha a inicial; voltar a final para antes dela é recusado.
-    expect(within(sheet()).getByLabelText('Data final')).toHaveValue(day(5));
-    fireEvent.change(within(sheet()).getByLabelText('Data final'), { target: { value: day(4) } });
+    expect(within(sheet()).getByLabelText('Data final')).toHaveValue(br(day(5)));
+    fireEvent.change(within(sheet()).getByLabelText('Data final'), { target: { value: br(day(4)) } });
     await userEvent.click(within(sheet()).getByRole('button', { name: 'Cadastrar mural' }));
     expect(within(sheet()).getByText('A data final deve ser igual ou depois da inicial.')).toBeInTheDocument();
     expect(actions.saveMuralAction).not.toHaveBeenCalled();
