@@ -3,14 +3,14 @@ import { Power } from 'lucide-react';
 import { ROUTES } from '@/lib/routes';
 
 /**
- * Jogo na coluna do app (como as outras telas): barra com o nome e "Sair" (volta ao lobby numa carga nova, com o
+ * Jogo na largura disponível: barra com o nome e "Sair" (volta ao lobby numa carga nova, com o
  * saldo atualizado) e o jogo do provedor num iframe isolado: scripts e a origem do próprio jogo, sem poder navegar a
  * nossa página. Sem `launch` (provedor fora do ar), avisa e oferece voltar.
  */
 export default function CasinoGameScreen({ launch }: { launch: CasinoLaunchResponse | null }) {
   return (
-    // Mesma coluna das outras telas (app-shell, até 480px): altura exata da tela, sem rolar a página.
-    <div className="app-shell h-dvh !min-h-0 flex flex-col overflow-hidden bg-black text-white">
+    // Não usar app-shell: o limite de 480px comprime jogos horizontais em navegadores desktop e no celular deitado.
+    <div className="w-full h-dvh min-h-0 flex flex-col overflow-hidden bg-black text-white">
       <header className="h-14 shrink-0 flex items-center justify-between px-4 bg-[#181a22]">
         <h1 className="text-[15px] font-bold truncate">{launch?.game.name ?? 'Cassino'}</h1>
         <a href={ROUTES.casino} className="flex items-center gap-1.5 text-[15px] shrink-0">
@@ -22,7 +22,7 @@ export default function CasinoGameScreen({ launch }: { launch: CasinoLaunchRespo
         <iframe
           src={launch.launchUrl}
           title={launch.game.name}
-          className="flex-1 w-full border-0"
+          className="block flex-1 min-h-0 w-full border-0"
           sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock allow-orientation-lock"
           allow="autoplay; fullscreen; screen-wake-lock"
           allowFullScreen

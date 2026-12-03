@@ -48,7 +48,7 @@ function emptyText(query: UnitsQuery): string {
   return 'Nenhuma unidade cadastrada.';
 }
 
-/** Unidade aberta: a da URL, ou a que o operador acabou de abrir/fechar enquanto a navegação não termina. */
+/** A URL abre a unidade somente com os dados do servidor; fechar o diálogo é imediato. */
 function useOpenUnit(urlId: string | null) {
   const [override, setOverride] = useState<{ id: string | null } | null>(null);
   const [seenId, setSeenId] = useState(urlId);
@@ -76,8 +76,7 @@ export function Units({
   const baseHref = unitsHref(query);
   const [openId, setOpenId] = useOpenUnit(detail?.id ?? null);
   const detailHref = useCallback((id: string) => unitsHref(query, id), [query]);
-  const onOpen = useCallback((id: string) => setOpenId(id), [setOpenId]);
-  const columns = useMemo(() => unitsColumns(detailHref, onOpen), [detailHref, onOpen]);
+  const columns = useMemo(() => unitsColumns(detailHref), [detailHref]);
 
   return (
     <Main className="flex flex-1 flex-col gap-4 sm:gap-6">

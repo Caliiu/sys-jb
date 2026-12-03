@@ -121,6 +121,10 @@ describe('tela do jogo', () => {
     render(<CasinoGameScreen launch={{ game: card(1), launchUrl: 'https://games.example.test/l?t=1' }} />);
     expect(screen.getByRole('heading', { name: 'Fortune Sintético 1' })).toBeInTheDocument();
     const frame = screen.getByTitle('Fortune Sintético 1');
+    // O documento do provedor precisa receber toda a largura disponível, inclusive em landscape.
+    expect(frame.parentElement).not.toHaveClass('app-shell');
+    expect(frame.parentElement).toHaveClass('w-full', 'h-dvh');
+    expect(frame).toHaveClass('min-h-0', 'w-full');
     expect(frame).toHaveAttribute('src', 'https://games.example.test/l?t=1');
     expect(frame.getAttribute('sandbox')).not.toContain('allow-top-navigation');
     expect(screen.getByRole('link', { name: 'Sair' })).toHaveAttribute('href', '/cassino');

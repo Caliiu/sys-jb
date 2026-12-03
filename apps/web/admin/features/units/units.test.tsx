@@ -243,7 +243,7 @@ describe('Unidades: lista', () => {
     ]);
   });
 
-  it('busca navega para a primeira página; o nome abre a gaveta e muda a URL', async () => {
+  it('busca navega para a primeira página; edição usa navegação completa sem abrir carregamento otimista', async () => {
     renderUnits({ raw: { page: '2', pageSize: '50' } });
     const search = screen.getByRole('searchbox', { name: 'Nome, CPF, telefone ou número' });
     await userEvent.type(search, ' maria ');
@@ -253,7 +253,8 @@ describe('Unidades: lista', () => {
     const link = screen.getByRole('link', { name: 'Configurar a unidade 1020 José Ávila' });
     expect(link).toHaveAttribute('href', `/unidades?pageSize=50&page=2&unidade=${UNIT_ID}`);
     await userEvent.click(link);
-    expect(within(screen.getByRole('dialog')).getByText('Carregando unidade…')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText('Carregando unidade…')).not.toBeInTheDocument();
   });
 });
 

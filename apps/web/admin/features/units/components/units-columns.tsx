@@ -1,7 +1,6 @@
 'use client';
 
 import type { AdminUserListItem } from '@sysjb/contracts';
-import Link from 'next/link';
 import { type ReportColumn } from '@/admin/components/report-table';
 import { Badge } from '@/admin/components/ui/badge';
 import { formatCommission } from '@/lib/admin/commission';
@@ -18,27 +17,22 @@ const onOff = (on: boolean, labels: [string, string] = ['Ligado', 'Desligado']) 
 export function unitsColumns(
   /** Endereço da tela com a unidade aberta. */
   detailHref: (id: string) => string,
-  /** Abre a gaveta já (antes de a navegação terminar). */
-  onOpen: (id: string) => void,
 ): ReportColumn<AdminUserListItem>[] {
   return [
     {
       id: 'unit',
       header: 'Unidade',
+      // O detalhe depende do servidor: navegação completa evita deixar um diálogo
+      // otimista aberto quando a navegação RSC não entrega a unidade.
       cell: (unit) => (
-        <Link
+        <a
           href={detailHref(unit.id)}
-          scroll={false}
-          onClick={(event) => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-            onOpen(unit.id);
-          }}
           aria-label={`Configurar a unidade ${unit.displayId} ${unit.name}`}
           className="hover:underline"
         >
           <span className="text-muted-foreground tabular-nums">{unit.displayId}</span> |{' '}
           <span className="font-medium text-primary uppercase">{unit.name}</span>
-        </Link>
+        </a>
       ),
     },
     {
