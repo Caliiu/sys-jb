@@ -207,7 +207,8 @@ describe('GET /v1/admin/operation-summary', () => {
     const session = await loginOperator(app, 'aurora');
     const ana = await player();
     const bia = await player();
-    expect((await credit(session, ana.person.id, 'balance', 10_000)).status).toBe(201);
+    expect((await credit(session, ana.person.id, 'balance', 9_900)).status).toBe(201);
+    expect((await credit(session, ana.person.id, 'games', 100)).status).toBe(201);
     expect((await credit(session, ana.person.id, 'bonus', 500)).status).toBe(201);
     expect((await credit(session, bia.person.id, 'games', 2_000)).status).toBe(201);
     await buyLottery(ana, 300);
@@ -247,7 +248,8 @@ describe('GET /v1/admin/operation-summary', () => {
     const promoter = await createUser(app, 'aurora');
     await session.http.put(`/v1/admin/promoters/${promoter.id}`, { commissionBps: 700 });
     const referred = await player({ inviteCode: promoter.inviteCode });
-    await credit(session, referred.person.id, 'balance', 1_000);
+    await credit(session, referred.person.id, 'balance', 900);
+    await credit(session, referred.person.id, 'games', 100);
     await buyFazendinha(referred);
     // Pendente até a apuração: ainda sem comissão no período.
     expect((await summary(session, today)).result.commissionCents).toBe(0);

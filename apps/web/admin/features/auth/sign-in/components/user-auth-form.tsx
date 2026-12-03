@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
-import { Loader2, LockKeyhole, LogIn, Mail } from 'lucide-react';
+import { Loader2, LockKeyhole, LogIn, Mail, ShieldCheck } from 'lucide-react';
 import { adminLoginAction } from '@/app/admin/actions';
 import { ADMIN_ROUTES } from '@/lib/admin/admin-routes';
 import { cn } from '@/admin/lib/utils';
@@ -19,6 +19,7 @@ const formSchema = z.object({
     error: (iss) => (iss.input === '' ? 'Informe o e-mail.' : 'E-mail inválido.'),
   }),
   password: z.string().min(1, 'Informe a senha.'),
+  otp: z.string().regex(/^\d{6}$/, 'Informe os 6 dígitos do autenticador.'),
 });
 
 /** Campos altos com ícone à esquerda (como na referência do login). */
@@ -35,6 +36,7 @@ export function UserAuthForm({ className, ...props }: React.HTMLAttributes<HTMLF
     defaultValues: {
       email: '',
       password: '',
+      otp: '',
     },
   });
 
@@ -94,6 +96,30 @@ export function UserAuthForm({ className, ...props }: React.HTMLAttributes<HTMLF
                     autoComplete="current-password"
                     placeholder="••••••••"
                     inputClassName={`${FIELD} pe-11`}
+                    {...field}
+                  />
+                </FormControl>
+              </div>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="otp"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Código do autenticador</FormLabel>
+              <div className="relative">
+                <ShieldCheck className={ICON} aria-hidden />
+                <FormControl>
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    placeholder="000000"
+                    className={FIELD}
                     {...field}
                   />
                 </FormControl>

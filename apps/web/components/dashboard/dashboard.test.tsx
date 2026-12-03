@@ -117,7 +117,7 @@ describe('Footer', () => {
 
   it('atalho Calcular abre o simulador; os outros avisam "em breve"', async () => {
     renderWithProviders(<UtilityTiles />);
-    expect(screen.getByRole('link', { name: 'Calcular' })).toHaveAttribute('href', '/loterias/calcular');
+    expect(screen.getByRole('link', { name: 'Calcular' })).toHaveAttribute('href', '/loterias/calcular?origem=inicio');
     await userEvent.click(screen.getByRole('button', { name: 'Sonhos' }));
     expect(screen.getByRole('status')).toHaveTextContent('Sonhos: disponível em breve.');
   });

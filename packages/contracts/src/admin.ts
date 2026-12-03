@@ -128,6 +128,8 @@ export interface PublicOperator {
 export interface OperatorLoginRequest {
   email: string;
   password: string;
+  /** Six-digit code from the operator's enrolled authenticator. Required for successful authentication. */
+  otp: string;
 }
 
 /** Como no login do cliente, o token é opaco e fica só no servidor do web (cookie HttpOnly). */
@@ -307,10 +309,12 @@ export const ADMIN_REGION_MAX_LENGTH = 80;
 export function parseAdminRegion(value: string): string | null {
   const name = value.trim();
   if (
-    !name || [...name].length > ADMIN_REGION_MAX_LENGTH ||
+    !name ||
+    [...name].length > ADMIN_REGION_MAX_LENGTH ||
     /[\u0000-\u001F\u007F-\u009F]/u.test(value) ||
     /^(none|sem)$/i.test(name)
-  ) return null;
+  )
+    return null;
   const upper = name.toUpperCase();
   return (BRAZILIAN_UFS as readonly string[]).includes(upper) ? upper : name;
 }

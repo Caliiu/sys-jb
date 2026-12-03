@@ -20,6 +20,7 @@ import {
   asTenant,
   consoleApi,
   createUser,
+  fundGames,
   KEYS,
   loginOperator,
   migratorPool,
@@ -56,6 +57,7 @@ async function player(extra: Record<string, unknown> = {}) {
   await asTenant(migratorPool, auroraId, (c) =>
     c.query("SELECT wallet_manual_adjust($1, 100000, 0, 0, 'fundos de teste')", [person.id]),
   );
+  await fundGames(app, 'aurora', person.id, 10_000);
   const login = await api(app, 'aurora').post('/v1/auth/login', {
     document: person.document,
     password: SYNTHETIC_PASSWORD,
@@ -160,7 +162,8 @@ describe('GET /v1/admin/tickets', () => {
     expect(numbers(await list(session, `date=${TODAY()}`))).toEqual([`lotteries:${today}`]);
     expect(numbers(await list(session, `date=${drawDateOf(NOW(), -1)}`))).toEqual([`lotteries:${old}`]);
     expect(numbers(await list(session, `from=${drawDateOf(NOW(), -1)}&to=${TODAY()}`))).toEqual([
-      `lotteries:${today}`, `lotteries:${old}`,
+      `lotteries:${today}`,
+      `lotteries:${old}`,
     ]);
   });
 
@@ -172,8 +175,9 @@ describe('GET /v1/admin/tickets', () => {
 
     const referred = await player({ inviteCode: String(promoter.displayId) });
     const byPlain = await player({ inviteCode: String(plain.displayId) });
-    expect((await session.http.patch(`/v1/admin/users/${referred.person.id}/settings`, { region: 'Rolândia' })).status)
-      .toBe(200);
+    expect(
+      (await session.http.patch(`/v1/admin/users/${referred.person.id}/settings`, { region: 'Rolândia' })).status,
+    ).toBe(200);
     const a = await buyLottery(referred.http);
     const b = await buyFazendinha(referred.http);
     const c = await buyLottery(byPlain.http, { name: 'LT BAHIA 15HS', hour: 15 });

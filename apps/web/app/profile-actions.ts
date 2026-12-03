@@ -77,7 +77,10 @@ const updateSchema = z
   })
   .refine((patch) => Object.values(patch).some((value) => value !== undefined));
 
-const passwordSchema = z.strictObject({ password: z.string().min(1).max(128) });
+const passwordSchema = z.strictObject({
+  currentPassword: z.string().min(1).max(128),
+  password: z.string().min(1).max(128),
+});
 
 /** Altera e-mail e/ou telefone do usuário logado. */
 export async function updateProfileAction(input: unknown): Promise<ProfileActionResult<PublicProfile>> {

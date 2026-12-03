@@ -1,0 +1,38 @@
+[Unit]
+Description=sys-jb production web
+After=network-online.target sysjb-api.service
+Wants=network-online.target sysjb-api.service
+StartLimitIntervalSec=60
+StartLimitBurst=10
+
+[Service]
+Type=simple
+User=sysjb
+Group=sysjb
+WorkingDirectory=/srv/sysjb/current/apps/web
+Environment=NODE_ENV=production
+Environment=NEXT_TELEMETRY_DISABLED=1
+EnvironmentFile=/etc/sysjb/runtime.env
+ExecStart=/usr/local/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=45
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/srv/sysjb/current/apps/web/.next/cache
+StateDirectory=sysjb
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

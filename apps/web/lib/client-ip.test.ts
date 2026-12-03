@@ -44,7 +44,11 @@ describe('IP do visitante (limite de requisições)', () => {
     expect(await ipFor("1.2.3.4'; DROP TABLE users; --")).toBeNull();
     expect(await ipFor('unknown')).toBeNull();
     expect(await ipFor('203.0.113.7', '0')).toBeNull();
-    // Configuração inválida volta ao padrão (1).
-    expect(await ipFor('203.0.113.7', 'abc')).toBe('203.0.113.7');
+  });
+
+  it('configuração inválida falha explicitamente em vez de confiar em um proxy diferente', async () => {
+    for (const hops of ['', 'abc', '-1', '11', '1.5', ' 1 ', '1e0']) {
+      await expect(ipFor('203.0.113.7', hops)).rejects.toThrow('WEB_TRUSTED_PROXY_HOPS');
+    }
   });
 });

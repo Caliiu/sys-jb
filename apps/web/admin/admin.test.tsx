@@ -58,15 +58,25 @@ beforeEach(() => {
 describe('menu do painel (dados)', () => {
   it('agrupa configurações por assunto e mantém as permissões', () => {
     expect(groupTitles(ROLE_PERMISSIONS.MANAGER)).toEqual([
-      undefined, 'Geral', 'Operação', 'Pules', 'Carteira',
-      'Jogos e cotações', 'Pagamentos e bônus', 'Comunicação e marca',
+      undefined,
+      'Geral',
+      'Operação',
+      'Pules',
+      'Carteira',
+      'Jogos e cotações',
+      'Pagamentos e bônus',
+      'Comunicação e marca',
     ]);
     expect(groupTitles(ROLE_PERMISSIONS.SUPPORT)).toEqual([undefined, 'Operação', 'Pules', 'Carteira']);
     expect(groupTitles(['users.read'])).toEqual([undefined, 'Operação', 'Carteira']);
     expect(groupTitles(['quotes.read'])).toEqual(['Jogos e cotações']);
     expect(groupTitles(['commissions.read'])).toEqual(['Pagamentos e bônus', 'Comunicação e marca']);
     expect(groupTitles(['draws.read'])).toEqual(['Jogos e cotações']);
-    expect(navGroupsFor(ROLE_PERMISSIONS.MANAGER).slice(-3).map((group) => group.items.map((item) => item.title))).toEqual([
+    expect(
+      navGroupsFor(ROLE_PERMISSIONS.MANAGER)
+        .slice(-3)
+        .map((group) => group.items.map((item) => item.title)),
+    ).toEqual([
       ['Cotações', 'Loterias', 'Concursos Caixa'],
       ['Bônus', 'Gateway de Pagamento'],
       ['Mural', 'Personalização'],
@@ -164,7 +174,15 @@ describe('layout do painel', () => {
       within(nav())
         .getAllByRole('group')
         .map((g) => g.getAttribute('aria-label')),
-    ).toEqual(['Geral', 'Operação', 'Pules', 'Carteira', 'Jogos e cotações', 'Pagamentos e bônus', 'Comunicação e marca']);
+    ).toEqual([
+      'Geral',
+      'Operação',
+      'Pules',
+      'Carteira',
+      'Jogos e cotações',
+      'Pagamentos e bônus',
+      'Comunicação e marca',
+    ]);
     expect(within(nav()).getByRole('link', { name: 'Recargas' })).toHaveAttribute('href', '/depositos');
     expect(within(nav()).getByRole('link', { name: 'Saques' })).toHaveAttribute('href', '/saques');
     expect(within(nav()).getByRole('link', { name: 'Pules Registradas' })).toHaveAttribute('href', '/bilhetes');
@@ -245,9 +263,10 @@ describe('layout do painel', () => {
 });
 
 describe('login do painel', () => {
-  const fill = async (email: string, password: string) => {
+  const fill = async (email: string, password: string, otp = '123456') => {
     if (email) await userEvent.type(screen.getByLabelText('E-mail'), email);
     if (password) await userEvent.type(screen.getByLabelText('Senha'), password);
+    if (otp) await userEvent.type(screen.getByLabelText('Código do autenticador'), otp);
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
   };
 
@@ -263,8 +282,19 @@ describe('login do painel', () => {
     actions.adminLoginAction.mockResolvedValue({ ok: true, data: null });
     render(<UserAuthForm />);
     await fill('op@banca.test', 'segredo qualquer');
-    expect(actions.adminLoginAction).toHaveBeenCalledWith({ email: 'op@banca.test', password: 'segredo qualquer' });
+    expect(actions.adminLoginAction).toHaveBeenCalledWith({
+      email: 'op@banca.test',
+      password: 'segredo qualquer',
+      otp: '123456',
+    });
     expect(router.replace).toHaveBeenCalledWith('/');
+  });
+
+  it('autenticador ausente: não envia as credenciais', async () => {
+    render(<UserAuthForm />);
+    await fill('op@banca.test', 'segredo qualquer', '');
+    expect(await screen.findByText('Informe os 6 dígitos do autenticador.')).toBeInTheDocument();
+    expect(actions.adminLoginAction).not.toHaveBeenCalled();
   });
 
   it('recusado: mostra a mensagem do servidor e fica na tela', async () => {

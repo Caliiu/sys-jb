@@ -10,6 +10,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => 
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ logout: vi.fn() }) }));
 vi.mock('@/app/caixa-actions', () => ({ placeCaixaTicketAction: vi.fn(), loadCaixaContestsAction: vi.fn() }));
 vi.mock('@/app/lottery-actions', () => ({ placeLotteryTicketsAction: vi.fn(), repeatLotteryTicketAction: vi.fn() }));
+vi.mock('@/app/recharge-actions', () => ({ createPixChargeAction: vi.fn(), depositStatusAction: vi.fn() }));
 
 const { repeatLotteryTicketAction } = await import('@/app/lottery-actions');
 const { default: LotteriesScreen } = await import('./LotteriesScreen');

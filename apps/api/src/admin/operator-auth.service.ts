@@ -4,11 +4,13 @@ import { LoginThrottleService } from '../auth/login-throttle.service.js';
 import { PasswordService } from '../auth/password.service.js';
 import { newSessionToken, sha256 } from '../auth/session-tokens.js';
 import { Errors } from '../common/app-error.js';
+import { APP_CONFIG, type AppConfig } from '../config/config.js';
 import { DatabaseService, enterTenant } from '../database/database.service.js';
 import { TENANT_SELECT, toResolvedTenant } from '../tenancy/tenant-mapper.js';
 import type { ResolvedTenant } from '../tenancy/tenant.types.js';
 import { type OperatorLoginInput, operatorTokenSchema } from './admin.schemas.js';
 import type { AuthenticatedOperator } from './operator.types.js';
+import { decryptTotpSecret, matchingTotpStep } from './operator-totp.js';
 
 /** Duração absoluta da sessão do operador (mais curta que a do cliente). */
 export const OPERATOR_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
@@ -38,10 +40,11 @@ export class OperatorAuthService {
     @Inject(DatabaseService) private readonly db: DatabaseService,
     @Inject(PasswordService) private readonly passwords: PasswordService,
     @Inject(LoginThrottleService) private readonly throttle: LoginThrottleService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   /**
-   * Login por e-mail + senha no painel único: o e-mail (único no sistema) identifica a banca. E-mail
+   * Login por e-mail, senha e TOTP no painel único: o e-mail (único no sistema) identifica a banca. E-mail
    * inexistente, operador ou banca inativos e senha errada têm a mesma resposta e o mesmo custo; as
    * tentativas são contadas por e-mail, existindo ou não.
    */
@@ -66,6 +69,8 @@ export class OperatorAuthService {
           role: true,
           active: true,
           passwordHash: true,
+          mfaSecretCiphertext: true,
+          mfaEnrolledAt: true,
           tenant: { select: { active: true } },
         },
       }),
@@ -76,22 +81,39 @@ export class OperatorAuthService {
       ? await this.passwords.verify(usable.passwordHash, input.password)
       : await this.passwords.verifyDummy(input.password);
 
-    if (!usable || !valid) {
+    let step: number | null = null;
+    if (usable && valid && usable.mfaSecretCiphertext && usable.mfaEnrolledAt) {
+      try {
+        const secret = decryptTotpSecret(usable.mfaSecretCiphertext, this.config.authSecret, usable.id);
+        step = matchingTotpStep(secret, input.otp);
+      } catch {
+        // A missing/rotated encryption key fails closed, without exposing enrollment state.
+      }
+    }
+    if (!usable || !valid || step === null || !usable.mfaSecretCiphertext) {
       await this.recordFailure(identifierHash);
       throw Errors.invalidOperatorCredentials();
     }
 
     const { token, tokenHash } = newSessionToken();
     const expiresAt = new Date(Date.now() + OPERATOR_SESSION_TTL_MS);
-    await this.db.withTenant(usable.tenantId, (tx) =>
-      tx.operatorSession.create({
-        data: { tenantId: usable.tenantId, operatorId: usable.id, tokenHash, expiresAt },
-      }),
-    );
+    const verifiedStep = BigInt(step);
+    const consumed = await this.db.withTenant(usable.tenantId, async (tx) => {
+      const [result] = await tx.$queryRaw<Array<{ consumed: boolean }>>`
+        SELECT operator_mfa_consume(${usable.id}::uuid, ${usable.mfaSecretCiphertext}, ${verifiedStep}) AS consumed`;
+      if (!result?.consumed) return false;
+      await tx.operatorSession.create({
+        data: { tenantId: usable.tenantId, operatorId: usable.id, tokenHash, expiresAt, mfaVerifiedAt: new Date() },
+      });
+      return true;
+    });
+    if (!consumed) {
+      await this.recordFailure(identifierHash);
+      throw Errors.invalidOperatorCredentials();
+    }
     await this.db.client.operatorLoginFailure.deleteMany({ where: { identifierHash } });
 
-    const { passwordHash: _passwordHash, active: _active, tenant: _tenant, tenantId: _tenantId, ...operator } = usable;
-    return { token, expiresAt: expiresAt.toISOString(), operator: toPublicOperator(operator) };
+    return { token, expiresAt: expiresAt.toISOString(), operator: toPublicOperator(usable) };
   }
 
   /**
@@ -103,14 +125,20 @@ export class OperatorAuthService {
     const tokenHash = this.tokenHash(token);
     const found = await this.db.withLookup('app.session_hash', tokenHash, async (tx) => {
       const session = await tx.operatorSession.findFirst({
-        where: { tokenHash, revokedAt: null, expiresAt: { gt: new Date() } },
+        where: { tokenHash, revokedAt: null, expiresAt: { gt: new Date() }, mfaVerifiedAt: { not: null } },
         select: { tenantId: true, operatorId: true },
       });
       if (!session) return null;
 
       await enterTenant(tx, session.tenantId);
       return tx.operator.findFirst({
-        where: { id: session.operatorId, tenantId: session.tenantId, active: true },
+        where: {
+          id: session.operatorId,
+          tenantId: session.tenantId,
+          active: true,
+          mfaSecretCiphertext: { not: null },
+          mfaEnrolledAt: { not: null },
+        },
         select: { id: true, name: true, email: true, role: true, tenant: { select: TENANT_SELECT } },
       });
     });

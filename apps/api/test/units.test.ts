@@ -17,6 +17,7 @@ import {
   asTenant,
   createUser,
   defaultQuoteTableId,
+  fundGames,
   KEYS,
   loginOperator,
   migratorPool,
@@ -60,12 +61,13 @@ it('cadastra uma região sem unidades e rejeita nome duplicado na banca', async 
 const TOMORROW = drawDateOf(new Date().toISOString(), 1);
 let nextNumber = 0;
 
-/** Unidade (jogador) com R$ 100 de Saldo; com `referrer`, cadastrada pelo convite dele. */
+/** Unidade com Saldo JB e Games independentes; com `referrer`, cadastrada pelo convite dele. */
 async function unit(referrer: PublicUser | null = null, balanceCents = 10_000) {
   const person = await createUser(app, 'aurora', referrer ? { inviteCode: String(referrer.displayId) } : {});
   await asTenant(migratorPool, auroraId, (c) =>
     c.query("SELECT wallet_manual_adjust($1, $2, 0, 0, 'fundos de teste')", [person.id, balanceCents]),
   );
+  await fundGames(app, 'aurora', person.id, 10_000);
   const login = await api(app, 'aurora').post('/v1/auth/login', {
     document: person.document,
     password: SYNTHETIC_PASSWORD,
@@ -304,7 +306,7 @@ describe('comissão da unidade', () => {
     expect((await bet(me, 1000)).status).toBe(201);
     expect((await ticket(me, 2000)).status).toBe(201);
     // Na aposta, tudo pendente: só o débito.
-    expect((await detailOf(manager, me.person.id)).wallet.balanceJb).toBe(7_000);
+    expect((await detailOf(manager, me.person.id)).wallet).toMatchObject({ balanceJb: 8_000, balanceGames: 9_000 });
     expect(await commissions()).toEqual([
       expect.objectContaining({
         beneficiary: 'UNIT',
@@ -321,7 +323,7 @@ describe('comissão da unidade', () => {
     await settleAll(app, 'aurora');
     await settleAll(app, 'aurora');
     // 5% de R$ 30 para a unidade; 3% para quem indicou; uma vez só.
-    expect((await detailOf(manager, me.person.id)).wallet.balanceJb).toBe(7_150);
+    expect((await detailOf(manager, me.person.id)).wallet).toMatchObject({ balanceJb: 8_150, balanceGames: 9_000 });
     expect((await detailOf(manager, referrer.id)).wallet.balanceJb).toBe(90);
     expect((await commissions()).every((row) => row.paid)).toBe(true);
     const entries = await asTenant(migratorPool, auroraId, (c) =>
@@ -353,7 +355,7 @@ describe('comissão da unidade', () => {
       amountCents: 500,
       note: 'Bônus de teste',
     });
-    expect((await bet(withBonus, 1000)).status).toBe(201);
+    expect((await ticket(withBonus, 1000)).status).toBe(201);
     // Tudo no bônus: nada de comissão.
     await manager.http.post(`/v1/admin/users/${withBonus.person.id}/wallet/credits`, {
       idempotencyKey: randomUUID(),
@@ -361,7 +363,7 @@ describe('comissão da unidade', () => {
       amountCents: 300,
       note: 'Bônus de teste',
     });
-    expect((await bet(withBonus, 300)).status).toBe(201);
+    expect((await ticket(withBonus, 300)).status).toBe(201);
 
     const toCancel = await ticket(canceled, 800);
     expect(toCancel.status).toBe(201);
@@ -379,9 +381,19 @@ describe('comissão da unidade', () => {
       [canceled.person.id, 800, 80, false, false, 0],
       [blocked.person.id, 400, 40, false, true, null],
     ]);
-    expect((await detailOf(manager, withBonus.person.id)).wallet.balanceJb).toBe(10_000 - 500 + 50);
-    expect((await detailOf(manager, canceled.person.id)).wallet.balanceJb).toBe(10_000);
-    expect((await detailOf(manager, blocked.person.id)).wallet.balanceJb).toBe(10_000 - 400);
+    expect((await detailOf(manager, withBonus.person.id)).wallet).toMatchObject({
+      balanceJb: 10_000 - 500 + 50,
+      balanceGames: 10_000,
+      bonusJb: 0,
+    });
+    expect((await detailOf(manager, canceled.person.id)).wallet).toMatchObject({
+      balanceJb: 10_000,
+      balanceGames: 10_000,
+    });
+    expect((await detailOf(manager, blocked.person.id)).wallet).toMatchObject({
+      balanceJb: 10_000,
+      balanceGames: 9_600,
+    });
   });
 
   it('o banco recusa comissão de unidade para outra pessoa e de indicação para si mesmo', async () => {
@@ -430,7 +442,7 @@ describe('limite diário da unidade', () => {
     ]);
     expect(twoDraws.body.code).toBe('DAILY_LIMIT_EXCEEDED');
     // Recusado não debita nada.
-    expect((await detailOf(manager, me.person.id)).wallet.balanceJb).toBe(9_000);
+    expect((await detailOf(manager, me.person.id)).wallet).toMatchObject({ balanceJb: 10_000, balanceGames: 9_000 });
 
     const exact = await ticket(me, 500);
     expect(exact.status).toBe(201);
@@ -498,6 +510,10 @@ describe('limite diário da unidade', () => {
     expect(statuses).toEqual([201, 201, 201, 409, 409, 409]);
     expect(results.filter((r) => r.status === 409).every((r) => r.body.code === 'DAILY_LIMIT_EXCEEDED')).toBe(true);
     expect((await detailOf(manager, me.person.id)).todaySpentCents).toBe(900);
-    expect((await detailOf(manager, me.person.id)).wallet.balanceJb).toBe(9_100);
+    const wallet = (await detailOf(manager, me.person.id)).wallet;
+    const lotterySuccesses = results.slice(3, 5).filter((result) => result.status === 201).length;
+    expect(wallet.balanceJb).toBe(10_000 - lotterySuccesses * 300);
+    expect(wallet.balanceGames).toBe(10_000 - (3 - lotterySuccesses) * 300);
+    expect(wallet.balanceJb + wallet.balanceGames).toBe(19_100);
   });
 });

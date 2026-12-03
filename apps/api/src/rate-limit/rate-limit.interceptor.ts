@@ -29,9 +29,9 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 /**
  * Limite de requisições em todas as rotas /v1 (roda depois dos guards, então a credencial de serviço já foi
  * conferida e a sessão já é conhecida):
- * - por IP (quando o web informa): todas as requisições (`requests_ip`) e, em login/cadastro, a regra da rota;
+ * - por IP ou bucket compartilhado se ausente: todas as requisições (`requests_ip`) e a regra da rota;
  * - por jogador logado (`user_write` / `user_read`) e por operador (`operator_write` / `operator_read`).
- * Sem o IP (integração direta com a credencial de serviço), só os limites por sessão valem.
+ * IP ausente ou inválido nunca desativa os limites. Webhooks têm buckets próprios, separados do tráfego do app.
  */
 @Injectable()
 export class RateLimitInterceptor implements NestInterceptor {
@@ -47,15 +47,13 @@ export class RateLimitInterceptor implements NestInterceptor {
 
     const entries: Array<{ rule: RateLimitRule; subject: RateLimitSubject }> = [];
     const ip = clientIp(req);
-    if (ip) {
-      const subject: RateLimitSubject = { kind: 'ip', ip };
-      entries.push({ rule: 'requests_ip', subject });
-      const routeRule = this.reflector.getAllAndOverride<RateLimitRule | undefined>(ROUTE_RULE_KEY, [
-        context.getHandler(),
-        context.getClass(),
-      ]);
-      if (routeRule) entries.push({ rule: routeRule, subject });
-    }
+    const subject: RateLimitSubject = ip ? { kind: 'ip', ip } : fallbackSubject(req.path);
+    entries.push({ rule: 'requests_ip', subject });
+    const routeRule = this.reflector.getAllAndOverride<RateLimitRule | undefined>(ROUTE_RULE_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (routeRule) entries.push({ rule: routeRule, subject });
     const write = !READ_METHODS.has(req.method);
     if (req.userSession) {
       entries.push({ rule: write ? 'user_write' : 'user_read', subject: { kind: 'user', id: req.userSession.userId } });
@@ -68,6 +66,14 @@ export class RateLimitInterceptor implements NestInterceptor {
 
     return from(this.limits.hit(entries)).pipe(switchMap(() => next.handle()));
   }
+}
+
+/** Escopos fixos: caminhos arbitrários nunca criam novos buckets. */
+function fallbackSubject(path: string): RateLimitSubject {
+  if (/^\/v1\/integrations\/casino\/?$/.test(path)) return { kind: 'fallback', scope: 'casino' };
+  if (/^\/v1\/integrations\/payments\/[^/]+\/?$/.test(path)) return { kind: 'fallback', scope: 'payments' };
+  if (/^\/v1\/integrations\/results\/?$/.test(path)) return { kind: 'fallback', scope: 'results' };
+  return { kind: 'fallback', scope: 'requests' };
 }
 
 /** Só um IP válido (v4 ou v6); qualquer outra coisa no cabeçalho é ignorada. */

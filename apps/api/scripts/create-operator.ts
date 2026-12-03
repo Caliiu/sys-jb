@@ -81,6 +81,7 @@ try {
 
   console.log(`Operador criado: ${input.data.email} (${input.data.role}) na banca ${input.data.tenant}.`);
   if (!provided) console.log(`Senha gerada (mostrada só agora, guarde): ${password}`);
+  console.log(`Antes do primeiro login, configure o autenticador: pnpm operator:mfa --email ${input.data.email}`);
 } catch (error) {
   const duplicate = error instanceof Error && 'code' in error && error.code === 'P2002';
   console.error(

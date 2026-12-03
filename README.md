@@ -26,15 +26,15 @@ scripts/setup-env.mjs  Gera o .env com segredos aleatórios
 | PostgreSQL       | 17.6 (imagem `postgres:17.6-alpine`)       |
 | TypeScript       | 5.9.3 (strict)                             |
 | NestJS           | 12.1.0 (Express 5)                         |
-| Next.js / React  | 16.3.6 / 19.3.0                            |
-| Prisma           | 7.10.0 com `@prisma/adapter-pg`            |
+| Next.js / React  | 16.5.0 / 19.3.0                            |
+| Prisma           | 7.10.1 com `@prisma/adapter-pg`            |
 | Tailwind CSS     | 4.3.3                                      |
-| Zod              | 4.6.5                                      |
-| Vitest           | 4.1.11                                     |
+| Zod              | 4.6.7                                      |
+| Vitest           | 4.1.12                                     |
 
 Todas as dependências estão com versão exata e fixadas no `pnpm-lock.yaml`.
 
-Sobre as versões: o `latest` do Prisma no npm aponta para um RC da 8, então foi fixada a 7.10.0 estável. O Vitest 5 exige Node 22, então foi usado o 4.1. O TypeScript 7 (port nativo) foi evitado em favor da 5.9.3 por causa dos decorators do NestJS.
+Sobre as versões: o `latest` do Prisma no npm aponta para um RC da 8, então foi fixada a 7.10.1 estável. O Vitest 5 exige Node 22, então foi usado o 4.1. O TypeScript 7 (port nativo) foi evitado em favor da 5.9.3 por causa dos decorators do NestJS.
 
 ## Como rodar
 
@@ -260,31 +260,31 @@ Correções em relação ao original:
 
 Exigem sessão (sem ela, redirecionam para `/login`) e seguem o mesmo modelo do Dashboard: `app/<rota>/page.tsx` (servidor) → `views/` → `components/`. Layout a partir dos prints da pasta `PRINTS/`; cores e logo vêm da banca.
 
-| Rota                               | Tela                                                                                                                                                                                                                      |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/resultados`                      | Lista de atalhos (`lib/section-menus.ts`)                                                                                                                                                                                 |
-| `/relatorios`                      | Lista de atalhos (`lib/section-menus.ts`)                                                                                                                                                                                 |
-| `/relatorios/saldo` e `/:data`     | Consultar saldo: escolha do dia (hoje e 7 anteriores) e o relatório, com "Compartilhar" (PDF)                                                                                                                             |
-| `/relatorios/movimento` e `/:data` | Movimento loterias: escolha do dia (hoje e 7 anteriores) e o total por extração, com "Compartilhar" (PDF)                                                                                                                 |
-| `/relatorios/pule`                 | Consultar pule: por código (`/codigo`, formulário GET) ou por data (`/data` → `/data/:data`, lista do dia)                                                                                                                |
+| Rota                               | Tela                                                                                                                                                                                                                                                          |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/resultados`                      | Lista de atalhos (`lib/section-menus.ts`)                                                                                                                                                                                                                     |
+| `/relatorios`                      | Lista de atalhos (`lib/section-menus.ts`)                                                                                                                                                                                                                     |
+| `/relatorios/saldo` e `/:data`     | Consultar saldo: escolha do dia (hoje e 7 anteriores) e o relatório, com "Compartilhar" (PDF)                                                                                                                                                                 |
+| `/relatorios/movimento` e `/:data` | Movimento loterias: escolha do dia (hoje e 7 anteriores) e o total por extração, com "Compartilhar" (PDF)                                                                                                                                                     |
+| `/relatorios/pule`                 | Consultar pule: por código (`/codigo`, formulário GET) ou por data (`/data` → `/data/:data`, lista do dia)                                                                                                                                                    |
 | `/relatorios/pule/:numero`         | Recibo da pule (o mesmo da compra) com "Compartilhar" (PDF), "Cancelar pule" (só Loterias, nos 5 primeiros minutos depois da aposta e antes do horário de venda, com confirmação e o tempo que resta) e "Menu". `?lista=YYYY-MM-DD` volta para a lista do dia |
-| `/premiadas`                       | Lista de atalhos (`lib/section-menus.ts`)                                                                                                                                                                                 |
-| `/premiadas/consultar`             | Consultar premiadas: escolha do dia (hoje e os 7 anteriores, Brasília)                                                                                                                                                    |
-| `/premiadas/consultar/:data`       | Pules premiadas do jogador no dia do jogo (`YYYY-MM-DD`; fora do período volta à escolha do dia), por extração, com os palpites premiados, o total e "Compartilhar" (PDF)                                                 |
-| `/premiadas/reclame`               | Reclame: código da pule (formulário GET, funciona sem JavaScript) e, com `?pule=N`, o resultado ("Prêmio pago em dd/mm/aa" ou "Prêmio não encontrado") com "Compartilhar" (PDF)                                           |
-| `/recarga-pix`                     | Recarga em duas etapas na mesma rota (a URL não muda): 1) valor (máscara de moeda, mín. R$ 1,00, teto de tela R$ 10.000,00) e destino; 2) pagamento: chave Pix (copia e cola), QR Code sob demanda e contagem de 5 min    |
-| `/saques`                          | "Meus saques" (lista do usuário, vazia enquanto não há saques) e "Novo saque" na mesma rota, sem mudar a URL: 1) Pix, titular e chave; 2) resumo do saldo e valor                                                         |
-| `/configuracoes`                   | Preferências (aposta rápida, notificações, possível prêmio), versão do app e "Baixar aplicativo"                                                                                                                          |
-| `/perfil`                          | Perfil: nome e ID (copiar), telefone ("Alterar") e e-mail editáveis, CPF e nascimento só leitura, senha nova opcional                                                                                                     |
+| `/premiadas`                       | Lista de atalhos (`lib/section-menus.ts`)                                                                                                                                                                                                                     |
+| `/premiadas/consultar`             | Consultar premiadas: escolha do dia (hoje e os 7 anteriores, Brasília)                                                                                                                                                                                        |
+| `/premiadas/consultar/:data`       | Pules premiadas do jogador no dia do jogo (`YYYY-MM-DD`; fora do período volta à escolha do dia), por extração, com os palpites premiados, o total e "Compartilhar" (PDF)                                                                                     |
+| `/premiadas/reclame`               | Reclame: código da pule (formulário GET, funciona sem JavaScript) e, com `?pule=N`, o resultado ("Prêmio pago em dd/mm/aa" ou "Prêmio não encontrado") com "Compartilhar" (PDF)                                                                               |
+| `/recarga-pix`                     | Recarga em duas etapas na mesma rota (a URL não muda): 1) valor (máscara de moeda, mín. R$ 1,00, teto de tela R$ 10.000,00) e destino; 2) pagamento: chave Pix (copia e cola), QR Code sob demanda e contagem de 5 min                                        |
+| `/saques`                          | "Meus saques" (lista do usuário, vazia enquanto não há saques) e "Novo saque" na mesma rota, sem mudar a URL: 1) Pix, titular e chave; 2) resumo do saldo e valor                                                                                             |
+| `/configuracoes`                   | Preferências (aposta rápida, notificações, possível prêmio), versão do app e "Baixar aplicativo"                                                                                                                                                              |
+| `/perfil`                          | Perfil: nome e ID (copiar), telefone ("Alterar") e e-mail editáveis, CPF e nascimento só leitura, senha nova opcional                                                                                                                                         |
 
 Os itens das listas ainda não têm página e avisam "disponível em breve". "Avançar" na recarga valida valor e destino e chama a server action `createPixChargeAction` (`app/recharge-actions.ts`), que exige sessão e revalida o pedido no servidor. Voltar da etapa 2 mantém o que foi digitado; expirado, "Gerar novo Pix" volta ao formulário. O menu lateral e a barra inferior do Dashboard já apontam para essas rotas (`lib/routes.ts`).
 
 **Perfil**: salva de verdade, pela API, sempre na conta da sessão (as rotas `/v1/me*` não recebem id: exigem a credencial de serviço da banca **e** o `X-Session-Token` do cliente; sessão de outra banca, de operador, expirada ou de usuário bloqueado é `401`).
 
 - **Só e-mail e telefone** mudam por aqui (corpo estrito: nome, CPF, nascimento, senha, status, banca e outros campos são recusados). Duplicidade na banca é `409` com o campo, sem revelar valores.
-- **Senha**: a tela pede só "Nova senha" (como no design). A API aplica as regras do cadastro (tamanho, senha comum, não conter CPF, telefone ou nascimento), grava o hash argon2id e **encerra todas as outras sessões** do usuário; a atual continua. Na tela, a senha é conferida contra o telefone que ficará salvo. Se e-mail/telefone e senha são enviados juntos, o perfil é salvo primeiro; se a senha falhar, a tela avisa que os dados foram salvos e a senha não.
+- **Senha**: a tela pede "Senha atual" e "Nova senha". A API aplica as regras do cadastro (tamanho, senha comum, não conter CPF, telefone ou nascimento), grava o hash argon2id e **encerra todas as outras sessões** do usuário; a atual continua. Na tela, a senha é conferida contra o telefone que ficará salvo. Se e-mail/telefone e senha são enviados juntos, o perfil é salvo primeiro; se a senha falhar, a tela avisa que os dados foram salvos e a senha não.
 - **Data de nascimento** vem de `GET /v1/me/profile` (não faz parte do contrato público `PublicUser`).
-- **Riscos aceitos** (decisão do produto): a troca de senha **não exige a senha atual**, então quem tem a sessão aberta consegue trocá-la (mitigado por encerrar as outras sessões, mas não impede quem já está na sessão); o telefone muda **sem verificação por SMS**; e não há trilha de auditoria para alterações feitas pelo próprio cliente (`audit_logs` é de operadores). Para endurecer: exigir `currentPassword` em `POST /v1/me/password` e confirmar telefone por código.
+- **Troca de senha**: `POST /v1/me/password` exige `currentPassword` e `password`. A senha atual é verificada antes da escrita, e uma atualização condicional impede reutilizar o hash antigo em mudanças concorrentes. As outras sessões são revogadas. O telefone ainda muda sem verificação por SMS; alterações feitas pelo próprio cliente ainda não têm trilha em `audit_logs`.
 
 **Configurações**: as três preferências são aplicadas na hora e guardadas **só neste navegador** (`localStorage`), uma por usuário; ao ler, só vale valor booleano (dado adulterado volta ao padrão). Não há backend de preferências, então não sincronizam entre aparelhos.
 
@@ -334,7 +334,7 @@ schemas/             validação dos formulários (regras de @sysjb/contracts)
 
 ## Painel administrativo
 
-Há **um painel só**, em um endereço próprio: `http://admin.localhost:3000` (mesma aplicação web, host diferente). Não existe um painel por banca: o operador entra com e-mail e senha e **a banca é descoberta no login** (cada operador pertence a uma banca). Depois disso ele só enxerga e altera a **própria banca**: a banca vem da sessão do operador e do RLS, nunca do endereço, de campo do formulário ou de header enviado pelo navegador. O visual segue o admin do app original (`trv-clone/admin`); o código foi feito do zero.
+Há **um painel só**, em um endereço próprio: `http://admin.localhost:3000` (mesma aplicação web, host diferente). Não existe um painel por banca: o operador entra com e-mail, senha e código do autenticador e **a banca é descoberta no login** (cada operador pertence a uma banca). Depois disso ele só enxerga e altera a **própria banca**: a banca vem da sessão do operador e do RLS, nunca do endereço, de campo do formulário ou de header enviado pelo navegador. O visual segue o admin do app original (`trv-clone/admin`); o código foi feito do zero.
 
 No host do painel os caminhos são curtos (`/login`, `/usuarios`, `/usuarios/:id`); as páginas vivem em `app/admin` e o `next.config.ts` faz o mapeamento por host. `/admin/...` digitado direto, em qualquer host, responde `404`, e os apps das bancas (`aurora.localhost`…) não têm nenhuma rota do painel.
 
@@ -362,7 +362,22 @@ O **primeiro Gerente** de uma banca nova continua sendo criado por script, com a
 ```bash
 pnpm operator:create --tenant aurora --name "Maria Souza" --email maria@banca.com --role MANAGER
 # perfis: MANAGER, SUPPORT, FINANCE. Sem --password (ou OPERATOR_PASSWORD), gera uma senha forte e a mostra uma vez.
+pnpm operator:mfa --email maria@banca.com
 ```
+
+### Segundo fator obrigatório dos operadores
+
+Todo login do painel exige e-mail, senha e código de seis dígitos de um autenticador TOTP. Depois de criar cada
+operador, execute `pnpm operator:mfa --email <email>` em um terminal administrativo confiável. O comando apresenta
+o segredo/URI para cadastrar no autenticador e só conclui após confirmar um código válido. Para recuperar ou trocar
+o autenticador, repita o mesmo comando de provisionamento. Não há desativação de MFA pelo painel.
+
+O segredo é cifrado com AES-256-GCM usando uma chave derivada de `AUTH_SECRET`, vinculada ao operador. Preserve essa
+chave no backup: trocá-la exige provisionar os autenticadores novamente. Códigos já consumidos são recusados de forma
+atômica no banco. Sessões anteriores à implantação do MFA deixam de autenticar; o provisionamento revoga sessões.
+
+Para atualizar uma instalação existente: faça backup, compile, aplique a nova migration, provisione o MFA de cada
+operador e reinicie os serviços. Não aplique esta migration sem preparar o acesso administrativo ao terminal.
 
 ### Página de usuários
 
@@ -569,11 +584,13 @@ Configurações > Personalização > **Bônus** (`/personalizacao/bonus`, aba pr
 - **Dia da Federal**: como a do dia, mas só em dia com sorteio da Federal na banca (o sorteio ligado ao resultado `fd`, pelo cadastro de sorteios: feriado e sorteio extra contam).
 
 Regras de concessão:
+
 - Cada recarga ganha **só um bônus, o de maior valor** (empate: primeira recarga > Federal > diária). Valor = % da recarga, para baixo no centavo, limitado ao máximo.
 - Só recarga de **Loterias**, paga, de jogador ativo. A de cassino não ganha nem conta como "primeira". Recarga em análise (outro titular) só ganha quando o Gerente libera.
 - Concedido pelo banco (`deposit_bonus_grant`) na **mesma transação** que credita a recarga (`pix_deposit_credit`), uma vez só por recarga (`deposit_bonuses`, somente inclusão), com a movimentação `DEPOSIT_BONUS` ("Bônus de recarga" no extrato).
 
 Uso do bônus:
+
 - Gasto **primeiro** nas apostas de Loterias e Fazendinha (depois Saldo, depois Prêmios). Nunca no cassino.
 - **Não é sacável** e **não expira**. O prêmio de uma aposta feita com bônus vai para os Prêmios normalmente.
 - A comissão de indicação/promotor é calculada **só sobre a parte paga com Saldo e Prêmios**.
@@ -857,7 +874,7 @@ Todas as rotas `/v1` passam por um limite de requisições na API (`RateLimitInt
 
 - **Formato**: `limite/segundos`, várias janelas separadas por vírgula (ex.: `RATE_LIMIT_LOGIN_IP=20/60,100/3600`). Valor inválido impede a API de subir. `RATE_LIMIT_ENABLED=false` desliga tudo (não use em produção).
 - **Contagem no PostgreSQL** (`rate_limit_counters`, janelas fixas alinhadas ao relógio do banco): vale para todas as instâncias da API, sem Redis. Uma ida ao banco por requisição conta todas as regras; contadores vencidos são apagados pela própria API (no máximo uma vez por minuto por instância).
-- **IP do visitante**: a API só é chamada pelo servidor do web, que repassa o IP no cabeçalho `X-Client-IP` (a API só aceita um IP válido, e só em rotas que já passaram pela credencial de serviço). O web lê o IP do `X-Forwarded-For` contando **a partir do fim** o número de proxies confiáveis (`WEB_TRUSTED_PROXY_HOPS`, padrão 1 = um nginx na frente): o que o visitante mandar à esquerda é ignorado, então não dá para forjar outro IP. Sem IP confiável, valem só os limites por sessão.
+- **IP do visitante**: a API só é chamada pelo servidor do web, que repassa o IP no cabeçalho `X-Client-IP` (a API só aceita um IP válido, e só em rotas que já passaram pela credencial de serviço). O web lê o IP do `X-Forwarded-For` contando **a partir do fim** o número de proxies confiáveis (`WEB_TRUSTED_PROXY_HOPS`, padrão 1 = um nginx na frente): o que o visitante mandar à esquerda é ignorado, então não dá para forjar outro IP. Sem IP confiável, um contador compartilhado por escopo aplica os mesmos limites de requisições; limites por sessão continuam valendo. Integrações de cassino, pagamentos e resultados têm escopos separados. WEB_TRUSTED_PROXY_HOPS inválido causa erro explícito.
 - **LGPD**: o IP nunca é gravado em texto, só o HMAC dele (`AUTH_SECRET`), como o CPF no bloqueio de login. Jogador e operador entram pelo id (UUID).
 - **Produção**: o nginx precisa acrescentar o IP real (`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`). Com Cloudflare na frente, o `DEPLOY.md` usa o `real_ip` do nginx (`CF-Connecting-IP`, só das faixas da Cloudflare) e substitui o cabeçalho (`X-Forwarded-For $remote_addr`), mantendo `WEB_TRUSTED_PROXY_HOPS=1`. Contar 2 saltos só é seguro se a origem aceitar conexões apenas do CDN.
 - Testes: `rate-limit.test.ts` (API: login e cadastro por IP, jogador e operador, ação recusada não executada, IP inválido ignorado, IP só como HMAC, health fora, configuração) e `client-ip.test.ts` (web: proxies, IP forjado ignorado, IPv6 e porta). Nas demais suítes da API o limite fica desligado.
@@ -941,7 +958,7 @@ A API chama `maintenance_purge()` ao subir e a cada 24 h (`MaintenanceService`).
 
 - Painel: só a página de usuários existe. O operador ainda não troca a própria senha (o Gerente gera uma nova em Operadores), nem tela para consultar a auditoria (os registros ficam em `audit_logs`).
 - A busca de usuários usa `ILIKE` sem índice de trigrama: adequada para milhares de usuários por banca; com centenas de milhares, criar índice `pg_trgm`.
-- Troca de senha só logado (sem exigir a senha atual, ver "Perfil"); sem recuperação de senha ("esqueci") e sem listar/encerrar sessões avulsas do cliente.
+- Troca de senha só logado, exigindo a senha atual; sem recuperação de senha ("esqueci") e sem listar/encerrar sessões avulsas do cliente.
 - O bloqueio de 5 falhas é por CPF (ou e-mail do operador): um atacante pode bloquear temporariamente o login de um CPF conhecido (efeito colateral aceito do bloqueio por conta). O limite por IP (ver "Limite de requisições") depende de o proxy na frente do web preencher o X-Forwarded-For corretamente; redes móveis com IP compartilhado dividem o mesmo limite por IP (por isso os limites por IP são generosos e os limites finos são por sessão).
 - Linhas antigas de `sessions` não são apagadas (só expiram); falhas de login antigas são limpas a cada falha nova.
 - Redis e BullMQ só previstos; não há filas nem dependências instaladas.

@@ -144,16 +144,16 @@ describe('GET /v1/admin/users/:id/statement', () => {
       to: TODAY,
       player: { id: person.id, displayId: person.displayId, name: person.name },
       openingCents: 0,
-      closingCents: 10_100,
+      closingCents: 10_200,
       creditsCents: 10_500,
-      debitsCents: -400,
+      debitsCents: -300,
       total: 5,
       totalPages: 1,
     });
     expect(
       body.items.map((e) => [e.kind, e.puleNumber, e.totalCents, e.gamesCents, e.balanceAfterCents, e.operatorName]),
     ).toEqual([
-      ['FAZENDINHA_BET', fazendinhaPule, -100, 0, 10_100, null],
+      ['FAZENDINHA_BET', fazendinhaPule, 0, -100, 10_200, null],
       ['LOTTERY_BET', lotteryPule, -300, 0, 10_200, null],
       ['OPERATOR_CREDIT', null, 0, 2_000, 10_500, session.operator.name],
       ['OPERATOR_CREDIT', null, 500, 0, 10_500, session.operator.name],
@@ -164,7 +164,7 @@ describe('GET /v1/admin/users/:id/statement', () => {
     // A paginação não muda o saldo de cada linha.
     const page2 = await statement(session, person.id, `${today}&pageSize=2&page=2`);
     expect(page2.items.map((e) => e.balanceAfterCents)).toEqual([10_500, 10_500]);
-    expect([page2.total, page2.totalPages, page2.closingCents]).toEqual([5, 3, 10_100]);
+    expect([page2.total, page2.totalPages, page2.closingCents]).toEqual([5, 3, 10_200]);
   });
 
   it('o que veio antes do período entra no saldo inicial; período sem lançamentos mantém o saldo', async () => {

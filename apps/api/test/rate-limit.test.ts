@@ -127,20 +127,26 @@ describe('Limite de requisições', () => {
     expect((await writer.http.get('/v1/admin/commissions/settings')).body.referralCommissionBps).toBe(200);
   });
 
-  it('IP inválido no cabeçalho é ignorado; o IP nunca vai em texto para o banco', async () => {
+  it('IP ausente e inválido compartilham um limite; o IP nunca vai em texto para o banco', async () => {
     const ip = randomIp();
     const http = api(app, 'aurora', KEYS.aurora, { 'X-Client-IP': ip });
     await http.get('/v1/tenant');
     const junk = api(app, 'aurora', KEYS.aurora, { 'X-Client-IP': "1.2.3.4'; DROP TABLE users; --" });
-    for (let i = 0; i < 5; i += 1)
+    for (let i = 0; i < 3; i += 1)
       expect((await junk.post('/v1/auth/login', { document: unknownCpf(), password: 'x'.repeat(10) })).status).toBe(
         401,
       );
+    expect429(
+      await api(app, 'aurora').post('/v1/auth/login', {
+        document: unknownCpf(),
+        password: 'x'.repeat(10),
+      }),
+    );
 
     const { rows } = await migratorPool.query<{ key: string }>('SELECT key FROM rate_limit_counters');
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every((row) => !row.key.includes(ip) && !row.key.includes('1.2.3.4'))).toBe(true);
-    expect(rows.every((row) => /^[a-z_]+:[iuo]:[A-Za-z0-9_-]+:\d+$/.test(row.key))).toBe(true);
+    expect(rows.every((row) => /^[a-z_]+:[iuof]:[A-Za-z0-9_-]+:\d+$/.test(row.key))).toBe(true);
   });
 
   it('health fica fora do limite', async () => {

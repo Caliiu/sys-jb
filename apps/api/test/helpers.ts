@@ -15,6 +15,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { createApp } from '../src/app.factory.js';
 import { PasswordService } from '../src/auth/password.service.js';
+import { decryptTotpSecret, encryptTotpSecret, newTotpSecret, totpAtStep } from '../src/admin/operator-totp.js';
 import { type AppConfig, digestKey, parseServiceKeys } from '../src/config/config.js';
 import { PrizeSettlementService } from '../src/prizes/prize-settlement.service.js';
 import { DEFAULT_RATE_LIMIT_RULES } from '../src/rate-limit/rate-limit.rules.js';
@@ -32,6 +33,7 @@ export const KEYS: Record<TenantSlug, string> = {
 /** Credencial do painel administrativo (admin.<domínio>); gerada por execução. */
 export const ADMIN_KEY = randomBytes(24).toString('hex');
 export const ADMIN_HOST = 'admin.test';
+const TEST_AUTH_SECRET = randomBytes(24).toString('hex');
 
 /** Token do webhook de resultados (32 caracteres, o máximo do provedor); gerado por execução. */
 export const RESULTS_WEBHOOK_TOKEN = randomBytes(16).toString('hex');
@@ -49,7 +51,7 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
         .join(','),
     ),
     adminKeyDigest: digestKey(ADMIN_KEY),
-    authSecret: randomBytes(24).toString('hex'),
+    authSecret: TEST_AUTH_SECRET,
     rateLimit: { enabled: false, rules: DEFAULT_RATE_LIMIT_RULES },
     resultsWebhookTokenDigest: digestKey(RESULTS_WEBHOOK_TOKEN),
     // Sem busca agendada nos testes: cada teste de horóscopo chama a sincronização com um provedor falso.
@@ -163,7 +165,7 @@ export async function tenantId(slug: TenantSlug): Promise<string> {
  */
 export async function resetUsers(): Promise<void> {
   await migratorPool.query(
-    'TRUNCATE caixa_contest_cancellations, caixa_quotes, caixa_result_revisions, caixa_results, caixa_schedules, deposit_bonuses, casino_commission_payouts, pix_withdrawals, pix_deposits, payment_gateways, casino_transactions, casino_games, pule_settlements, pule_prizes, push_subscriptions,overdue_snapshots,horoscope_readings,result_consultations, lottery_result_revisions, lottery_results, rate_limit_counters, mural_views, murals, draw_exceptions, draws, lottery_ticket_items, lottery_tickets, traditional_quotes, fazendinha_quotes, quote_tables, wallet_entries, bet_commissions, commission_payouts, commission_closings, tenant_settings, fazendinha_bet_numbers, fazendinha_bets, audit_logs, operator_sessions, operators, operator_login_failures, sessions, login_failures, wallets, users',
+    'TRUNCATE unit_regions, caixa_contest_cancellations, caixa_quotes, caixa_result_revisions, caixa_results, caixa_schedules, deposit_bonuses, casino_commission_payouts, pix_withdrawals, pix_deposits, payment_gateways, casino_transactions, casino_games, pule_settlements, pule_prizes, push_subscriptions,overdue_snapshots,horoscope_readings,result_consultations, lottery_result_revisions, lottery_results, rate_limit_counters, mural_views, murals, draw_exceptions, draws, lottery_ticket_items, lottery_tickets, traditional_quotes, fazendinha_quotes, quote_tables, wallet_entries, bet_commissions, commission_payouts, commission_closings, tenant_settings, fazendinha_bet_numbers, fazendinha_bets, audit_logs, operator_sessions, operators, operator_login_failures, sessions, login_failures, wallets, users',
   );
   await migratorPool.query('SELECT draws_seed_defaults(id) FROM tenants');
 }
@@ -322,6 +324,52 @@ export const OPERATOR_PASSWORD = 'operator horse battery staple';
 const passwords = new PasswordService();
 let operatorSeq = 0;
 
+/** Offline enrollment equivalent for integration fixtures; never called by production code. */
+export async function operatorOtpForTest(email: string): Promise<string> {
+  return migratorPool.connect().then(async (connection) => {
+    try {
+      await connection.query('BEGIN');
+      await connection.query("SELECT set_config('app.login_email', $1, true)", [email.trim().toLowerCase()]);
+      const { rows } = await connection.query<{ id: string; tenant_id: string; mfa_secret_ciphertext: string | null }>(
+        'SELECT id, tenant_id, mfa_secret_ciphertext FROM operators WHERE email = $1',
+        [email.trim().toLowerCase()],
+      );
+      const operator = rows[0];
+      if (!operator) {
+        await connection.query('ROLLBACK');
+        return '000000';
+      }
+      await connection.query("SELECT set_config('app.tenant_id', $1, true)", [operator.tenant_id]);
+      const secret = operator.mfa_secret_ciphertext
+        ? decryptTotpSecret(operator.mfa_secret_ciphertext, TEST_AUTH_SECRET, operator.id)
+        : newTotpSecret();
+      const encrypted = operator.mfa_secret_ciphertext ?? encryptTotpSecret(secret, TEST_AUTH_SECRET, operator.id);
+      // Test login fixtures reset replay state instead of waiting 30 seconds between logins.
+      // Dedicated MFA security tests use the raw HTTP client and do not call this fixture.
+      await connection.query(
+        'UPDATE operators SET mfa_secret_ciphertext = $1, mfa_enrolled_at = COALESCE(mfa_enrolled_at, now()), mfa_last_step = NULL WHERE id = $2',
+        [encrypted, operator.id],
+      );
+      await connection.query('COMMIT');
+      return totpAtStep(secret, Math.floor(Date.now() / 30_000));
+    } catch (error) {
+      await connection.query('ROLLBACK');
+      throw error;
+    } finally {
+      connection.release();
+    }
+  });
+}
+
+export async function operatorLoginForTest(
+  app: INestApplication,
+  email: string,
+  password: string,
+): Promise<request.Response> {
+  const otp = await operatorOtpForTest(email);
+  return consoleApi(app).post('/v1/admin/auth/login', { email, password, otp });
+}
+
 /** Cria um operador (só a credencial de migração pode: a role de runtime não tem INSERT em operators). */
 export async function createOperator(
   tenant: TenantSlug,
@@ -344,7 +392,7 @@ export async function createOperator(
 /** Cria o operador, faz login e devolve um cliente HTTP já autenticado como ele. */
 export async function loginOperator(app: INestApplication, tenant: TenantSlug, options: { role?: OperatorRole } = {}) {
   const { email, password } = await createOperator(tenant, options);
-  const res = await consoleApi(app).post('/v1/admin/auth/login', { email, password });
+  const res = await operatorLoginForTest(app, email, password);
   if (res.status !== 200) throw new Error(`login do operador falhou: ${res.status} ${JSON.stringify(res.body)}`);
   const session = res.body as OperatorLoginResponse;
   return { ...session, email, http: consoleApi(app, { 'X-Operator-Token': session.token }) };

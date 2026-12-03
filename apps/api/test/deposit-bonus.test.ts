@@ -16,6 +16,7 @@ import {
   api,
   asTenant,
   createUser,
+  fundGames,
   loginOperator,
   migratorPool,
   resetUsers,
@@ -345,7 +346,7 @@ describe('Uso do bônus nas apostas', () => {
     expect(await walletOf(promoter.id)).toMatchObject({ balance: 0 });
   });
 
-  it('Fazendinha também gasta o bônus primeiro; sem fundos somando bônus, recusa', async () => {
+  it('Fazendinha exige Games e preserva saldo e bônus das Loterias', async () => {
     const manager = await loginOperator(app, 'aurora');
     await configure(manager, { firstDeposit: on(10000, 30000) });
     const { person, http } = await player();
@@ -361,11 +362,19 @@ describe('Uso do bônus nas apostas', () => {
       numbers,
       prizeCents: fazendinhaPrizeFrom(defaultQuotes(), 'grupo', stakeCents),
     });
+    const withoutGames = await http.post('/v1/fazendinha/bets', bet(100, [5, 4]));
+    expect(withoutGames.status).toBe(409);
+    expect(withoutGames.body.code).toBe('INSUFFICIENT_FUNDS');
+    expect(await walletOf(person.id)).toEqual({ balance: 1000, bonus: 1000, prizes: 0 });
+    await fundGames(app, 'aurora', person.id, 200);
     const ok = await http.post('/v1/fazendinha/bets', bet(100, [5, 4]));
     expect(ok.status, JSON.stringify(ok.body)).toBe(201);
-    expect(await walletOf(person.id)).toEqual({ balance: 1000, bonus: 800, prizes: 0 });
-    // 1.800 disponíveis (saldo + bônus): 2.000 é demais.
+    expect(ok.body.wallet).toMatchObject({ balanceGames: 0, balanceJb: 1000, bonusJb: 1000 });
+    expect(await walletOf(person.id)).toEqual({ balance: 1000, bonus: 1000, prizes: 0 });
+    // As bolsas de Loterias continuam com R$ 20, mas não financiam a Fazendinha.
     const tooMuch = await http.post('/v1/fazendinha/bets', bet(1000, [1, 2]));
     expect(tooMuch.status).toBe(409);
+    expect(tooMuch.body.code).toBe('INSUFFICIENT_FUNDS');
+    expect(await walletOf(person.id)).toEqual({ balance: 1000, bonus: 1000, prizes: 0 });
   });
 });

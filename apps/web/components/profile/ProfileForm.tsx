@@ -11,7 +11,7 @@ import { formatPhoneDisplay, newPasswordProblem, profileChanges, validateProfile
 import { useToast } from '../ui/Toast';
 import PasswordPanel from './PasswordPanel';
 
-type FieldErrors = { phone?: string; email?: string; password?: string };
+type FieldErrors = { phone?: string; email?: string; password?: string; currentPassword?: string };
 
 const labelClass = 'text-[14px] font-bold text-gray-900';
 const inputClass =
@@ -57,6 +57,7 @@ export default function ProfileForm({ profile }: { profile: PublicProfile }) {
   const [email, setEmail] = useState(profile.email ?? '');
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [password, setPassword] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -82,7 +83,8 @@ export default function ProfileForm({ profile }: { profile: PublicProfile }) {
   function closePassword() {
     setPasswordOpen(false);
     setPassword('');
-    setErrors((prev) => ({ ...prev, password: undefined }));
+    setCurrentPassword('');
+    setErrors((prev) => ({ ...prev, password: undefined, currentPassword: undefined }));
   }
 
   /** Falha de uma chamada: sessão encerrada vai ao login; o resto vira erro do campo e mensagem geral. */
@@ -92,6 +94,7 @@ export default function ProfileForm({ profile }: { profile: PublicProfile }) {
       email: failure.fieldErrors?.email,
       phone: failure.fieldErrors?.phone,
       password: failure.fieldErrors?.password,
+      currentPassword: failure.fieldErrors?.currentPassword,
     });
     setFormError(failure.message);
   }
@@ -104,6 +107,7 @@ export default function ProfileForm({ profile }: { profile: PublicProfile }) {
     // Feedback imediato; a API confere tudo de novo. A senha é checada contra o telefone que ficará salvo.
     const invalid: FieldErrors = validateProfileChanges(changes);
     if (wantsPassword) {
+      if (!currentPassword) invalid.currentPassword = 'Informe a senha atual.';
       const problem = newPasswordProblem(password, {
         document: profile.document,
         phone: changes.phone ?? profile.phone,
@@ -123,7 +127,7 @@ export default function ProfileForm({ profile }: { profile: PublicProfile }) {
         profileSaved = true;
       }
       if (wantsPassword) {
-        const result = await changePasswordAction({ password });
+        const result = await changePasswordAction({ password, currentPassword });
         if (!result.ok) {
           showFailure(result);
           if (profileSaved) {
@@ -136,6 +140,7 @@ export default function ProfileForm({ profile }: { profile: PublicProfile }) {
 
       toast.show('Perfil atualizado.');
       setPassword('');
+      setCurrentPassword('');
       setPasswordOpen(false);
       setPhoneEditing(false);
       startTransition(() => router.refresh()); // a tela recarrega com os dados salvos
@@ -263,6 +268,12 @@ export default function ProfileForm({ profile }: { profile: PublicProfile }) {
           setErrors((prev) => ({ ...prev, password: undefined }));
         }}
         error={errors.password ?? null}
+        currentValue={currentPassword}
+        onCurrentChange={(value) => {
+          setCurrentPassword(value);
+          setErrors((prev) => ({ ...prev, currentPassword: undefined }));
+        }}
+        currentError={errors.currentPassword ?? null}
       />
 
       <hr className="border-gray-200" />

@@ -160,7 +160,8 @@ describe('GET /v1/admin/reports/general', () => {
     const ana = await player('Ana Apostadora');
     const bia = await player('Bia Jogadora');
     await player('Caio Parado');
-    await credit(session, ana.person.id, 'balance', 10_000);
+    await credit(session, ana.person.id, 'balance', 9_900);
+    await credit(session, ana.person.id, 'games', 100);
     await credit(session, ana.person.id, 'bonus', 500);
     await credit(session, bia.person.id, 'balance', 3_000);
     await buyLottery(ana, 300);
@@ -202,7 +203,8 @@ describe('GET /v1/admin/reports/general', () => {
     await session.http.put(`/v1/admin/promoters/${promoter.id}`, { commissionBps: 700 });
     const referred = await player('Rita Indicada', { inviteCode: promoter.inviteCode });
     const loose = await player('Lia Solta');
-    await credit(session, referred.person.id, 'balance', 5_000);
+    await credit(session, referred.person.id, 'balance', 4_000);
+    await credit(session, referred.person.id, 'games', 1_000);
     await credit(session, loose.person.id, 'balance', 5_000);
     for (let group = 1; group <= 10; group += 1) await buyFazendinha(referred, group);
     await buyLottery(loose, 200);
@@ -236,7 +238,8 @@ describe('GET /v1/admin/reports/general', () => {
     const promoter = await createUser(app, 'aurora', { name: 'Paula Promotora' });
     await session.http.put(`/v1/admin/promoters/${promoter.id}`, { commissionBps: 700 });
     const referred = await player('Rita Indicada', { inviteCode: promoter.inviteCode });
-    await credit(session, referred.person.id, 'balance', 5_000);
+    await credit(session, referred.person.id, 'balance', 4_000);
+    await credit(session, referred.person.id, 'games', 1_000);
     const res = await session.http.patch(`/v1/admin/users/${referred.person.id}/settings`, { unitCommissionBps: 500 });
     expect(res.status).toBe(200);
     for (let group = 1; group <= 10; group += 1) await buyFazendinha(referred, group);

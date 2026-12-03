@@ -103,6 +103,7 @@ const isFailure = (value: object): value is AdminFailure => 'ok' in value;
 const loginSchema = z.strictObject({
   email: z.string().trim().min(1).max(254),
   password: z.string().min(1).max(128),
+  otp: z.string().regex(/^\d{6}$/),
 });
 
 /** O token fica só no cookie HttpOnly; o navegador não o recebe. */
@@ -163,15 +164,19 @@ export async function searchPlayersAction(search: unknown): Promise<AdminActionR
 const unitIdSchema = z.uuid();
 const unitSettingsSchema = z
   .strictObject({
-    region: z.string().transform((value, ctx) => {
-      if (!value.trim()) return null;
-      const region = parseAdminRegion(value);
-      if (region === null) {
-        ctx.addIssue({ code: 'custom', message: 'Informe um nome de região válido.' });
-        return z.NEVER;
-      }
-      return region;
-    }).nullable().optional(),
+    region: z
+      .string()
+      .transform((value, ctx) => {
+        if (!value.trim()) return null;
+        const region = parseAdminRegion(value);
+        if (region === null) {
+          ctx.addIssue({ code: 'custom', message: 'Informe um nome de região válido.' });
+          return z.NEVER;
+        }
+        return region;
+      })
+      .nullable()
+      .optional(),
     unitCommissionBps: z.number().int().min(0).max(MAX_COMMISSION_BPS).optional(),
     quoteTableId: z.uuid().nullable().optional(),
     giftMilharEnabled: z.boolean().optional(),
@@ -185,10 +190,12 @@ const unitSettingsSchema = z
     collectorCommissionBps: z.number().int().min(0).max(MAX_COMMISSION_BPS).nullable().optional(),
     collectorCommissionBase: z.enum(['gross', 'net']).optional(),
     fazendinhaCollectorCommissionBps: z.number().int().min(0).max(MAX_COMMISSION_BPS).nullable().optional(),
-    unitModalityCommissionBps: z.record(
-      z.string().refine((id) => LOTTERY_MODALITIES.some((modality) => modality.id === id)),
-      z.number().int().min(0).max(MAX_COMMISSION_BPS),
-    ).optional(),
+    unitModalityCommissionBps: z
+      .record(
+        z.string().refine((id) => LOTTERY_MODALITIES.some((modality) => modality.id === id)),
+        z.number().int().min(0).max(MAX_COMMISSION_BPS),
+      )
+      .optional(),
   })
   .refine((body) => Object.keys(body).length > 0);
 
@@ -209,16 +216,21 @@ export async function updateUnitSettingsAction(
 
 const walletNoteSchema = z.string().trim().min(3).max(200);
 
-const unitProfileSchema = z.strictObject({
-  name: z.string().trim().min(1).max(150).optional(),
-  phone: z.string().trim().min(1).max(30).optional(),
-  unitNotes: z.string().trim().max(1000).nullable().optional(),
-  unitType: z.enum(UNIT_TYPES).optional(),
-  webAccessEnabled: z.boolean().optional(),
-  password: z.string().min(1).max(256).optional(),
-}).refine((body) => Object.keys(body).length > 0);
+const unitProfileSchema = z
+  .strictObject({
+    name: z.string().trim().min(1).max(150).optional(),
+    phone: z.string().trim().min(1).max(30).optional(),
+    unitNotes: z.string().trim().max(1000).nullable().optional(),
+    unitType: z.enum(UNIT_TYPES).optional(),
+    webAccessEnabled: z.boolean().optional(),
+    password: z.string().min(1).max(256).optional(),
+  })
+  .refine((body) => Object.keys(body).length > 0);
 
-export async function updateUnitProfileAction(id: unknown, input: unknown): Promise<AdminActionResult<AdminUserDetail>> {
+export async function updateUnitProfileAction(
+  id: unknown,
+  input: unknown,
+): Promise<AdminActionResult<AdminUserDetail>> {
   const unitId = unitIdSchema.safeParse(id);
   const body = unitProfileSchema.safeParse(input);
   if (!unitId.success || !body.success) return invalidInput;

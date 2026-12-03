@@ -12,6 +12,7 @@ import {
   asTenant,
   consoleApi,
   loginOperator,
+  operatorLoginForTest,
   migratorPool,
   resetUsers,
   runtimePool,
@@ -40,7 +41,7 @@ const newOperator = (role: OperatorRole = 'SUPPORT') => {
   return { name: `Operadora Sintética ${seq}`, email: `nova${seq}.${Date.now()}@example.test`, role };
 };
 
-const login = (email: string, password: string) => consoleApi(app).post('/v1/admin/auth/login', { email, password });
+const login = (email: string, password: string) => operatorLoginForTest(app, email, password);
 
 /** Cadastra pelo Gerente e devolve o operador e a senha gerada. */
 async function create(manager: Session, role: OperatorRole = 'SUPPORT') {

@@ -23,6 +23,7 @@ vi.mock('@/lib/server-env', () => ({
 }));
 
 const {
+  adminLoginAction,
   createDrawExceptionAction,
   createQuoteTableAction,
   creditWalletAction,
@@ -59,6 +60,25 @@ beforeEach(() => {
   vi.clearAllMocks();
   headerValues.host = 'admin.localhost:3000';
   readOperatorToken.mockResolvedValue(TOKEN);
+});
+
+describe('adminLoginAction MFA', () => {
+  it('encaminha o código do autenticador junto das credenciais', async () => {
+    apiRequest.mockResolvedValue({ ok: true, status: 200, data: { token: TOKEN, expiresAt: '2030-01-01T00:00:00Z' } });
+    const input = { email: 'op@banca.test', password: 'senha de teste', otp: '012345' };
+    expect(await adminLoginAction(input)).toEqual({ ok: true, data: null });
+    expect(apiRequest).toHaveBeenCalledExactlyOnceWith('admin.localhost', 'POST', '/v1/admin/auth/login', input);
+  });
+
+  it('rejeita código ausente ou malformado sem chamar a API', async () => {
+    for (const otp of [undefined, '', '12345', '1234567', 'abcdef', 123456]) {
+      expect(await adminLoginAction({ email: 'op@banca.test', password: 'senha de teste', otp })).toMatchObject({
+        ok: false,
+        code: 'VALIDATION_ERROR',
+      });
+    }
+    expect(apiRequest).not.toHaveBeenCalled();
+  });
 });
 
 describe('searchPlayersAction', () => {

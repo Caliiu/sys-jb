@@ -12,6 +12,7 @@
     "db:migrate": "pnpm --filter @sysjb/database migrate:deploy",
     "db:seed": "pnpm --filter @sysjb/database seed",
     "operator:create": "pnpm --filter @sysjb/api operator:create",
+    "operator:mfa": "pnpm --filter @sysjb/api operator:mfa",
     "wallet:adjust": "pnpm --filter @sysjb/api wallet:adjust",
     "results:fetch": "pnpm --filter @sysjb/api results:fetch",
     "horoscope:fetch": "pnpm --filter @sysjb/api horoscope:fetch",
@@ -26,5 +27,16 @@
   },
   "devDependencies": {
     "prettier": "3.9.9"
+  },
+  "pnpm": {
+    "overrides": {
+      "body-parser@<2.4.0": "2.4.0",
+      "multer@<2.5.0": "2.5.0",
+      "qs@<6.16.1": "6.16.1",
+      "effect@>=3.0.0 <3.22.1": "3.22.1",
+      "source-map-js@<1.2.2": "1.2.2",
+      "cross-spawn@>=7.0.0 <7.1.0": "7.1.0",
+      "ws@>=8.0.0 <8.23.0": "8.23.0"
+    }
   }
 }

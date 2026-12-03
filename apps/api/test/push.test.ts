@@ -18,6 +18,7 @@ import {
   api,
   asTenant,
   createUser,
+  fundGames,
   KEYS,
   loginOperator,
   migratorPool,
@@ -226,6 +227,7 @@ describe('aviso de "resultado saiu"', () => {
 
   async function bettor() {
     const person = await player();
+    await fundGames(pushApp, 'aurora', person.id, 100);
     await asTenant(migratorPool, auroraId, (c) =>
       c.query('SELECT wallet_manual_adjust($1, $2, 0, 0, $3)', [person.id, 10_000, 'crédito de teste']),
     );

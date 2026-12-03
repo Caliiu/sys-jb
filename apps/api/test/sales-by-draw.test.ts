@@ -16,6 +16,7 @@ import {
   asTenant,
   consoleApi,
   createUser,
+  fundGames,
   KEYS,
   loginOperator,
   migratorPool,
@@ -91,7 +92,8 @@ async function buyLottery({ http }: Player, draw: { name: string; hour: number }
   expect(res.status, JSON.stringify(res.body)).toBe(201);
 }
 
-async function buyFazendinha({ http }: Player, draw: { name: string; hour: number }, group: number) {
+async function buyFazendinha({ person, http }: Player, draw: { name: string; hour: number }, group: number) {
+  await fundGames(app, 'aurora', person.id, 100);
   const res = await http.post('/v1/fazendinha/bets', {
     idempotencyKey: randomUUID(),
     drawDate: TOMORROW,

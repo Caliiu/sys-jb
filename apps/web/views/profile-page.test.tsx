@@ -33,8 +33,9 @@ const emailField = () => screen.getByLabelText(/^Email/);
 const phoneField = () => screen.getByLabelText('Telefone');
 const passwordField = () => screen.getByLabelText('Nova senha');
 
-async function openPassword(ui: Ui) {
+async function openPassword(ui: Ui, authenticate = true) {
   await ui.click(screen.getByRole('button', { name: /Alterar senha/ }));
+  if (authenticate) await ui.type(screen.getByLabelText('Senha atual'), 'senha anterior');
 }
 
 beforeEach(() => {
@@ -201,6 +202,27 @@ describe('Perfil: e-mail', () => {
 });
 
 describe('Perfil: senha', () => {
+  it('exige a senha atual antes de enviar e mostra o erro devolvido pela API', async () => {
+    const ui = userEvent.setup();
+    renderProfile();
+    await openPassword(ui, false);
+    await ui.type(passwordField(), NEW_PASSWORD);
+    await ui.click(save());
+    expect(screen.getByText('Informe a senha atual.')).toBeInTheDocument();
+    expect(changePasswordAction).not.toHaveBeenCalled();
+    changePasswordAction.mockResolvedValue({
+      ok: false,
+      code: 'VALIDATION_ERROR',
+      message: 'Corrija os campos destacados.',
+      fieldErrors: { currentPassword: 'Senha atual incorreta.' },
+    });
+    await ui.type(screen.getByLabelText('Senha atual'), 'errada');
+    await ui.click(save());
+    expect(await screen.findByText('Senha atual incorreta.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Senha atual')).toBeInvalid();
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
   it('"Alterar senha" abre o painel; o X fecha e descarta o que foi digitado', async () => {
     const ui = userEvent.setup();
     renderProfile();
@@ -264,7 +286,10 @@ describe('Perfil: senha', () => {
     await ui.type(passwordField(), NEW_PASSWORD);
     await ui.click(save());
 
-    expect(changePasswordAction).toHaveBeenCalledExactlyOnceWith({ password: NEW_PASSWORD });
+    expect(changePasswordAction).toHaveBeenCalledExactlyOnceWith({
+      password: NEW_PASSWORD,
+      currentPassword: 'senha anterior',
+    });
     expect(updateProfileAction).not.toHaveBeenCalled();
     expect(await screen.findByText('Perfil atualizado.')).toBeInTheDocument();
     expect(screen.queryByLabelText('Nova senha')).toBeNull();

@@ -132,9 +132,11 @@ describe('updateProfileAction', () => {
 });
 
 describe('changePasswordAction', () => {
-  it('envia só a senha nova, com a sessão do cookie', async () => {
+  it('envia senha atual e nova, com a sessão do cookie', async () => {
     apiRequest.mockResolvedValue({ ok: true, status: 204, data: null });
-    expect(await changePasswordAction({ password: 'uma frase totalmente nova 2026' })).toEqual({
+    expect(
+      await changePasswordAction({ password: 'uma frase totalmente nova 2026', currentPassword: 'senha anterior' }),
+    ).toEqual({
       ok: true,
       data: null,
     });
@@ -142,7 +144,7 @@ describe('changePasswordAction', () => {
       'aurora.localhost',
       'POST',
       '/v1/me/password',
-      { password: 'uma frase totalmente nova 2026' },
+      { password: 'uma frase totalmente nova 2026', currentPassword: 'senha anterior' },
       { sessionToken: TOKEN },
     );
   });
@@ -154,7 +156,9 @@ describe('changePasswordAction', () => {
       { password: '' },
       { password: 123 },
       { password: 'x'.repeat(129) },
-      { password: 'ok', currentPassword: 'x' },
+      { password: 'ok' },
+      { password: 'ok', currentPassword: '' },
+      { password: 'ok', currentPassword: 'x'.repeat(129) },
     ];
     for (const input of invalid) {
       expect(await changePasswordAction(input), JSON.stringify(input)).toMatchObject({ code: 'VALIDATION_ERROR' });
@@ -166,15 +170,31 @@ describe('changePasswordAction', () => {
     apiRequest.mockResolvedValue(
       apiError(400, 'VALIDATION_ERROR', { details: [{ field: 'password', message: 'Senha muito comum.' }] }),
     );
-    expect(await changePasswordAction({ password: 'senha123' })).toMatchObject({
+    expect(await changePasswordAction({ password: 'senha123', currentPassword: 'senha anterior' })).toMatchObject({
       ok: false,
       fieldErrors: { password: 'Senha muito comum.' },
     });
   });
 
+  it('senha atual incorreta retorna o erro do campo', async () => {
+    apiRequest.mockResolvedValue(
+      apiError(400, 'VALIDATION_ERROR', {
+        details: [{ field: 'currentPassword', message: 'Senha atual incorreta.' }],
+      }),
+    );
+    expect(
+      await changePasswordAction({ password: 'uma frase totalmente nova 2026', currentPassword: 'errada' }),
+    ).toMatchObject({
+      ok: false,
+      fieldErrors: { currentPassword: 'Senha atual incorreta.' },
+    });
+  });
+
   it('sem sessão, não chama a API', async () => {
     readSessionToken.mockResolvedValue(undefined);
-    expect(await changePasswordAction({ password: 'uma frase totalmente nova 2026' })).toMatchObject({
+    expect(
+      await changePasswordAction({ password: 'uma frase totalmente nova 2026', currentPassword: 'senha anterior' }),
+    ).toMatchObject({
       code: 'SESSION_INVALID',
     });
     expect(apiRequest).not.toHaveBeenCalled();

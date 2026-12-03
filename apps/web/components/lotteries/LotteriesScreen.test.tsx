@@ -105,12 +105,18 @@ describe('Loterias', { timeout: 20_000 }, () => {
     createCharge.mockResolvedValueOnce({
       ok: true,
       charge: {
-        depositId: 'deposit-test', code: 'pix-teste', amountCents: 550,
-        expiresAt: new Date(Date.now() + 60_000).toISOString(), durationSeconds: 60,
+        depositId: 'deposit-test',
+        code: 'pix-teste',
+        amountCents: 550,
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        durationSeconds: 60,
       },
     });
     vi.mocked(depositStatusAction).mockResolvedValueOnce({
-      ok: true, status: 'PAID', wallet: { ...wallet, balanceJb: 650 }, bonusCents: 0,
+      ok: true,
+      status: 'PAID',
+      wallet: { ...wallet, balanceJb: 650 },
+      bonusCents: 0,
     });
     place.mockResolvedValueOnce({ ok: false, code: 'DRAW_CLOSED', message: 'Sorteio encerrado' });
     renderScreen(defaultQuotes(), wallet);
@@ -131,14 +137,22 @@ describe('Loterias', { timeout: 20_000 }, () => {
     expect(screen.getByRole('list', { name: 'Suas apostas' })).toHaveTextContent(/Valendo\s*·\s*MILHAR 2 PRÊMIO/i);
     await advanceToReview();
     await click('Finalizar');
-    expect(place).toHaveBeenCalledWith(expect.objectContaining({
-      drawDate: '2026-09-29',
-      draws: [{ name: 'LT PT RIO 14HS', hour: 14 }],
-      items: [
-        expect.objectContaining({ modality: 'milhar', placement: 'p1', guesses: ['3452'], amountCents: 500 }),
-        expect.objectContaining({ modality: 'milhar', placement: 'p2', guesses: ['3452'], amountCents: 200, parentPosition: 1 }),
-      ],
-    }));
+    expect(place).toHaveBeenCalledWith(
+      expect.objectContaining({
+        drawDate: '2026-09-29',
+        draws: [{ name: 'LT PT RIO 14HS', hour: 14 }],
+        items: [
+          expect.objectContaining({ modality: 'milhar', placement: 'p1', guesses: ['3452'], amountCents: 500 }),
+          expect.objectContaining({
+            modality: 'milhar',
+            placement: 'p2',
+            guesses: ['3452'],
+            amountCents: 200,
+            parentPosition: 1,
+          }),
+        ],
+      }),
+    );
   });
 
   it('mantém a modalidade favorita no topo ao reabrir a lista', async () => {
@@ -156,7 +170,10 @@ describe('Loterias', { timeout: 20_000 }, () => {
     await pickDates('29/09/2026');
     const list = within(screen.getByRole('list', { name: 'Modalidades' }));
     const [first] = list.getAllByRole('listitem');
-    expect(within(first!).getByRole('button', { name: 'Desfavoritar UNIDADE' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(first!).getByRole('button', { name: 'Desfavoritar UNIDADE' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await click('Desfavoritar UNIDADE');
     expect(list.getByRole('button', { name: 'Favoritar UNIDADE' })).toHaveAttribute('aria-pressed', 'false');
   });
@@ -300,6 +317,7 @@ describe('Loterias', { timeout: 20_000 }, () => {
     const modalities = () =>
       within(screen.getByRole('list', { name: 'Modalidades' }))
         .getAllByRole('button')
+        .filter((button) => !/favoritar/i.test(button.getAttribute('aria-label') ?? ''))
         .map((b) => b.textContent);
     await userEvent.type(screen.getByLabelText('Buscar modalidade ou código'), 'dezena');
     expect(modalities()).toEqual(['DEZENA80x', 'DEZENA ESQ80x', 'DEZENA MEIO80x']);

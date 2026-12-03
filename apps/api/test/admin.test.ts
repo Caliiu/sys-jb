@@ -19,6 +19,8 @@ import {
   loginOperator,
   migratorPool,
   OPERATOR_PASSWORD,
+  operatorLoginForTest,
+  operatorOtpForTest,
   resetUsers,
   runtimePool,
   startApp,
@@ -45,8 +47,45 @@ beforeEach(resetUsers);
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
 
-const operatorLogin = (email: string, password: string) =>
-  consoleApi(app).post('/v1/admin/auth/login', { email, password });
+const operatorLogin = (email: string, password: string) => operatorLoginForTest(app, email, password);
+
+describe('MFA obrigatório do painel', () => {
+  it('nega senha sem enrollment ou sem código e mantém a mesma resposta', async () => {
+    const { email, password } = await createOperator('aurora');
+    const beforeEnrollment = await consoleApi(app).post('/v1/admin/auth/login', { email, password, otp: '000000' });
+    await operatorOtpForTest(email);
+    const missingCode = await consoleApi(app).post('/v1/admin/auth/login', { email, password });
+    expect(beforeEnrollment.status).toBe(401);
+    expect(missingCode.status).toBe(401);
+    expect(missingCode.body).toEqual(beforeEnrollment.body);
+    const sessions = await asTenant(migratorPool, auroraId, (c) => c.query('SELECT id FROM operator_sessions'));
+    expect(sessions.rowCount).toBe(0);
+  });
+
+  it('consome o mesmo código no máximo uma vez mesmo em logins concorrentes', async () => {
+    const { email, password } = await createOperator('aurora');
+    const otp = await operatorOtpForTest(email);
+    const responses = await Promise.all([
+      consoleApi(app).post('/v1/admin/auth/login', { email, password, otp }),
+      consoleApi(app).post('/v1/admin/auth/login', { email, password, otp }),
+    ]);
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 401]);
+    expect((await consoleApi(app).post('/v1/admin/auth/login', { email, password, otp })).status).toBe(401);
+  });
+
+  it('sessão legada continua inválida após enrollment e a role runtime não altera MFA', async () => {
+    const session = await loginOperator(app, 'aurora');
+    await asTenant(migratorPool, auroraId, (c) =>
+      c.query('UPDATE operator_sessions SET mfa_verified_at = NULL WHERE operator_id = $1', [session.operator.id]),
+    );
+    expect((await session.http.get('/v1/admin/me')).status).toBe(401);
+    await expect(
+      asTenant(runtimePool, auroraId, (c) =>
+        c.query('UPDATE operators SET mfa_last_step = NULL WHERE id = $1', [session.operator.id]),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+  });
+});
 
 const auditRows = (tenant: string, userId: string) =>
   asTenant(migratorPool, tenant, async (c) => {
@@ -130,7 +169,7 @@ describe('login do operador', () => {
     }
     const viaHeader = await consoleApi(app, { 'X-Tenant': 'boreal', 'X-Forwarded-Host': 'boreal.test' }).post(
       '/v1/admin/auth/login',
-      { email, password },
+      { email, password, otp: await operatorOtpForTest(email) },
     );
     const me = await consoleApi(app, { 'X-Operator-Token': viaHeader.body.token }).get('/v1/admin/me');
     expect(me.body.tenant.slug).toBe('aurora');

@@ -24,6 +24,7 @@ import {
   api,
   asTenant,
   createUser,
+  fundGames,
   KEYS,
   loginOperator,
   migratorPool,
@@ -119,6 +120,7 @@ async function buyLottery(p: Player, items: Array<ReturnType<typeof lotteryItem>
 
 /** Compra palpites da Fazendinha para amanhã; devolve o número do pule. */
 async function buyFazendinha(p: Player, mode: FazendinhaModeId, numbers: number[], draw = RIO_09): Promise<number> {
+  await fundGames(app, p.tenant, p.person.id, 100 * numbers.length);
   const res = await p.http.post('/v1/fazendinha/bets', {
     idempotencyKey: randomUUID(),
     drawDate: TOMORROW,

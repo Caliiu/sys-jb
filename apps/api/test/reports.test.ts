@@ -19,6 +19,7 @@ import {
   api,
   asTenant,
   createUser,
+  fundGames,
   KEYS,
   loginOperator,
   migratorPool,
@@ -46,13 +47,14 @@ const day = (offset: number) => drawDateOf(new Date().toISOString(), offset);
 const TODAY = day(0);
 const TOMORROW = day(1);
 
-async function player(funds = 10_000) {
+async function player(funds = 10_000, gamesFunds = 0) {
   const person = await createUser(app, 'aurora');
   if (funds) {
     await asTenant(migratorPool, auroraId, (c) =>
       c.query("SELECT wallet_manual_adjust($1, $2, 0, 0, 'motivo interno do painel')", [person.id, funds]),
     );
   }
+  if (gamesFunds) await fundGames(app, 'aurora', person.id, gamesFunds);
   const login = await api(app, 'aurora').post('/v1/auth/login', {
     document: person.document,
     password: SYNTHETIC_PASSWORD,
@@ -126,7 +128,7 @@ const lastMinuteOfDay = () => {
 
 describe('GET /v1/me/reports/balance (Consultar saldo)', () => {
   it('saldo anterior, vendas, créditos pelo tipo (nunca o motivo do painel) e o haver do dia', async () => {
-    const { http } = await player(10_000);
+    const { http } = await player(10_000, 200);
     await buyLottery(http, TOMORROW, 'LT PT RIO 14HS', 14);
     await buyFazendinha(http, TOMORROW, 'LT PT RIO 14HS', 14, [4, 5]);
 
@@ -135,14 +137,14 @@ describe('GET /v1/me/reports/balance (Consultar saldo)', () => {
     expect(today.headers['cache-control']).toBe('no-store');
     expect(today.body as BalanceReport).toEqual({
       date: TODAY,
-      salesCents: 300,
+      salesCents: 100,
       commissionCents: 0,
       prizes: [],
       entries: [{ label: 'Ajuste', amountCents: 10_000 }],
       sentCents: 0,
       receivedCents: 0,
       previousCents: 0,
-      balanceCents: 9_700,
+      balanceCents: 9_900,
     });
     expect(JSON.stringify(today.body)).not.toContain('motivo interno');
 
@@ -150,9 +152,10 @@ describe('GET /v1/me/reports/balance (Consultar saldo)', () => {
     const yesterday = await http.get(`/v1/me/reports/balance?date=${day(-1)}`);
     expect(yesterday.body).toMatchObject({ salesCents: 0, entries: [], previousCents: 0, balanceCents: 0 });
 
-    // A carteira fecha com o relatório.
+    // O relatório fecha a carteira JB; a Fazendinha usa os R$ 2,00 separados de Games.
     const me = await http.get('/v1/me');
-    expect(me.body.wallet.totalAvailableJb).toBe(9_700);
+    expect(me.body.wallet.totalAvailableJb).toBe(9_900);
+    expect(me.body.wallet.totalAvailableGames).toBe(0);
   });
 
   it('só enxerga a própria carteira', async () => {
@@ -166,7 +169,7 @@ describe('GET /v1/me/reports/balance (Consultar saldo)', () => {
 
 describe('GET /v1/me/pules (Consultar pule por data)', () => {
   it('pules vendidas no dia, mais recentes primeiro, com o código da extração e os totais', async () => {
-    const { http } = await player();
+    const { http } = await player(10_000, 200);
     const lottery = await buyLottery(http, TOMORROW, 'LT PT RIO 14HS', 14);
     const fazendinha = await buyFazendinha(http, TOMORROW, 'LT BAHIA 15HS', 15, [4, 5]);
     const other = await player();
@@ -225,7 +228,7 @@ describe('GET /v1/me/pules (Consultar pule por data)', () => {
 
 describe('GET /v1/me/pules/:puleNumber (recibo)', () => {
   it('recibo da pule do jogador; de outro jogador ou inexistente responde 404', async () => {
-    const { http } = await player();
+    const { http } = await player(10_000, 200);
     const lottery = await buyLottery(http, TOMORROW, 'LT PT RIO 14HS', 14);
     const fazendinha = await buyFazendinha(http, TOMORROW, 'LT PT RIO 14HS', 14, [4, 5]);
 
@@ -266,7 +269,7 @@ describe('GET /v1/me/reports/lottery-movement (Movimento loterias)', () => {
     'total do jogador por extração do dia (pelo "vale"), com o código gravado na venda',
     async () => {
       const draw = await lateDraw('TREL23');
-      const { http } = await player();
+      const { http } = await player(10_000, 200);
       await buyLottery(http, TODAY, draw.name, draw.hour);
       await buyFazendinha(http, TODAY, draw.name, draw.hour, [1, 2]);
       // Vale amanhã: não entra no movimento de hoje.

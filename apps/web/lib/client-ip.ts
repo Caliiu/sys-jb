@@ -8,8 +8,11 @@ import { headers } from 'next/headers';
  * (um nginx na frente: o web escuta só em 127.0.0.1 e nunca fica exposto direto). 0 = não informa IP à API.
  */
 function trustedProxyHops(): number {
-  const hops = Number(process.env.WEB_TRUSTED_PROXY_HOPS ?? '1');
-  return Number.isInteger(hops) && hops >= 0 && hops <= 10 ? hops : 1;
+  const raw = process.env.WEB_TRUSTED_PROXY_HOPS ?? '1';
+  if (!/^(?:[0-9]|10)$/.test(raw)) {
+    throw new Error('WEB_TRUSTED_PROXY_HOPS: informe um inteiro de 0 a 10');
+  }
+  return Number(raw);
 }
 
 /** "203.0.113.5:51234" -> "203.0.113.5"; "[2001:db8::1]:443" -> "2001:db8::1". */

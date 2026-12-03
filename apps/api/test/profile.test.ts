@@ -212,7 +212,7 @@ describe('POST /v1/me/password', () => {
     const { person, http } = await signIn();
     const before = await storedHash(person.id);
 
-    const res = await http.post('/v1/me/password', { password: NEW_PASSWORD });
+    const res = await http.post('/v1/me/password', { password: NEW_PASSWORD, currentPassword: SYNTHETIC_PASSWORD });
     expect(res.status).toBe(204);
     expect(res.text).toBe('');
 
@@ -225,13 +225,25 @@ describe('POST /v1/me/password', () => {
     expect(after).not.toContain(NEW_PASSWORD);
   });
 
+  it('senha atual incorreta não altera a senha nem encerra sessões', async () => {
+    const { person, http } = await signIn();
+    const before = await storedHash(person.id);
+    const res = await http.post('/v1/me/password', { password: NEW_PASSWORD, currentPassword: 'incorreta' });
+    expect(res.status).toBe(400);
+    expect(res.body.details).toEqual([{ field: 'currentPassword', message: 'Senha atual incorreta.' }]);
+    expect(await storedHash(person.id)).toBe(before);
+    expect((await http.get('/v1/me/profile')).status).toBe(200);
+  });
+
   it('encerra as OUTRAS sessões e mantém a atual', async () => {
     const { person, http } = await signIn();
     const other = (await login('aurora', person.document)).body as LoginResponse; // outro aparelho
     const otherHttp = api(app, 'aurora', KEYS.aurora, { 'X-Session-Token': other.token });
     expect((await otherHttp.get('/v1/me/profile')).status).toBe(200);
 
-    expect((await http.post('/v1/me/password', { password: NEW_PASSWORD })).status).toBe(204);
+    expect(
+      (await http.post('/v1/me/password', { password: NEW_PASSWORD, currentPassword: SYNTHETIC_PASSWORD })).status,
+    ).toBe(204);
 
     expect((await otherHttp.get('/v1/me/profile')).status).toBe(401); // outro aparelho caiu
     expect((await http.get('/v1/me/profile')).status).toBe(200); // esta sessão segue
@@ -245,14 +257,16 @@ describe('POST /v1/me/password', () => {
   it('não encerra as sessões de outros usuários', async () => {
     const mine = await signIn();
     const theirs = await signIn();
-    expect((await mine.http.post('/v1/me/password', { password: NEW_PASSWORD })).status).toBe(204);
+    expect(
+      (await mine.http.post('/v1/me/password', { password: NEW_PASSWORD, currentPassword: SYNTHETIC_PASSWORD })).status,
+    ).toBe(204);
     expect((await theirs.http.get('/v1/me/profile')).status).toBe(200);
   });
 
   it('só altera a senha de quem está na sessão (nunca a de outro usuário)', async () => {
     const mine = await signIn();
     const other = await createUser(app, 'aurora');
-    await mine.http.post('/v1/me/password', { password: NEW_PASSWORD });
+    await mine.http.post('/v1/me/password', { password: NEW_PASSWORD, currentPassword: SYNTHETIC_PASSWORD });
     expect((await login('aurora', other.document)).status).toBe(200); // a senha do outro segue a antiga
   });
 
@@ -268,7 +282,7 @@ describe('POST /v1/me/password', () => {
       longa: 'a'.repeat(129),
     };
     for (const [why, password] of Object.entries(invalid)) {
-      const res = await http.post('/v1/me/password', { password });
+      const res = await http.post('/v1/me/password', { password, currentPassword: SYNTHETIC_PASSWORD });
       expect(res.status, why).toBe(400);
       expect(res.body.code, why).toBe('VALIDATION_ERROR');
       // Todos os problemas apontam para o campo da senha (a de 129 caracteres gera dois avisos).
@@ -285,7 +299,9 @@ describe('POST /v1/me/password', () => {
     for (const body of [
       {},
       { password: 123 },
-      { password: NEW_PASSWORD, currentPassword: 'x' },
+      { password: NEW_PASSWORD },
+      { password: NEW_PASSWORD, currentPassword: '' },
+      { password: NEW_PASSWORD, currentPassword: SYNTHETIC_PASSWORD, extra: true },
       { senha: NEW_PASSWORD },
     ]) {
       expect((await http.post('/v1/me/password', body)).status, JSON.stringify(body)).toBe(400);
@@ -294,7 +310,14 @@ describe('POST /v1/me/password', () => {
 
   it('exige sessão de cliente (a credencial de serviço sozinha não troca senha)', async () => {
     const { person } = await signIn();
-    expect((await api(app, 'aurora').post('/v1/me/password', { password: NEW_PASSWORD })).status).toBe(401);
+    expect(
+      (
+        await api(app, 'aurora').post('/v1/me/password', {
+          password: NEW_PASSWORD,
+          currentPassword: SYNTHETIC_PASSWORD,
+        })
+      ).status,
+    ).toBe(401);
     expect((await login('aurora', person.document)).status).toBe(200);
   });
 
@@ -305,7 +328,7 @@ describe('POST /v1/me/password', () => {
     void operator;
 
     const res = await api(app, 'aurora')
-      .post('/v1/me/password', { password: NEW_PASSWORD })
+      .post('/v1/me/password', { password: NEW_PASSWORD, currentPassword: SYNTHETIC_PASSWORD })
       .set('X-Session-Token', foreign.token);
     expect(res.status).toBe(401);
     expect((await login('aurora', victim.person.document)).status).toBe(200);
@@ -314,7 +337,9 @@ describe('POST /v1/me/password', () => {
   it('a nova senha vale mesmo depois de trocar telefone e e-mail no perfil', async () => {
     const { person, http } = await signIn();
     await http.patch('/v1/me', { phone: '21912345678', email: 'novo@example.test' });
-    expect((await http.post('/v1/me/password', { password: NEW_PASSWORD })).status).toBe(204);
+    expect(
+      (await http.post('/v1/me/password', { password: NEW_PASSWORD, currentPassword: SYNTHETIC_PASSWORD })).status,
+    ).toBe(204);
     expect((await login('aurora', person.document, NEW_PASSWORD)).status).toBe(200);
   });
 });

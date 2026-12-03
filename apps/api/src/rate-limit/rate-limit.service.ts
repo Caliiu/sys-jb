@@ -7,7 +7,10 @@ import type { RateLimitRule } from './rate-limit.rules.js';
 
 /** Sujeito do limite: IP (só o HMAC), jogador (id) ou operador (id). */
 export type RateLimitSubject =
-  { kind: 'ip'; ip: string } | { kind: 'user'; id: string } | { kind: 'operator'; id: string };
+  | { kind: 'ip'; ip: string }
+  | { kind: 'fallback'; scope: 'requests' | 'casino' | 'payments' | 'results' }
+  | { kind: 'user'; id: string }
+  | { kind: 'operator'; id: string };
 
 /** Com que frequência (no máximo) cada instância apaga contadores vencidos. */
 const CLEANUP_EVERY_MS = 60_000;
@@ -76,6 +79,8 @@ export class RateLimitService {
     switch (subject.kind) {
       case 'ip':
         return `i:${createHmac('sha256', this.config.authSecret).update(`ip:${subject.ip}`).digest('base64url')}`;
+      case 'fallback':
+        return `f:missing-client-ip-${subject.scope}`;
       case 'user':
         return `u:${subject.id}`;
       case 'operator':

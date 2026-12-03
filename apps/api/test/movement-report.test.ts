@@ -374,7 +374,8 @@ describe('GET /v1/admin/reports/movement', () => {
     await session.http.patch(`/v1/admin/users/${promoter.id}/settings`, { region: 'PR' });
     await session.http.put(`/v1/admin/promoters/${promoter.id}`, { commissionBps: 700 });
     const referred = await player(session, 'Rita Indicada', 'SC', { inviteCode: promoter.inviteCode });
-    await credit(session, referred.person.id, 'balance', 5_000);
+    await credit(session, referred.person.id, 'balance', 4_000);
+    await credit(session, referred.person.id, 'games', 1_000);
     await session.http.patch(`/v1/admin/users/${referred.person.id}/settings`, { unitCommissionBps: 500 });
     for (let group = 1; group <= 10; group += 1) await buyFazendinha(referred, group);
     // Apuração: R$ 10,00 × (3% + 7%) para a promotora e 5% para a própria unidade.
@@ -382,7 +383,10 @@ describe('GET /v1/admin/reports/movement', () => {
 
     const body = await report(session, `${today}&mode=analytic`);
     const paula = body.items.find((row) => row.unit?.id === promoter.id)!;
-    const filtered = await report(session, `${today}&mode=analytic&region=SC&promoterId=${promoter.id}&userId=${referred.person.id}`);
+    const filtered = await report(
+      session,
+      `${today}&mode=analytic&region=SC&promoterId=${promoter.id}&userId=${referred.person.id}`,
+    );
     expect(filtered.items.map((row) => row.unit?.id)).toEqual([referred.person.id]);
     expect(paula).toMatchObject({ region: 'PR', commissionCents: 100, salesCents: 0, totalCents: -100 });
     const rita = body.items.find((row) => row.unit?.id === referred.person.id)!;

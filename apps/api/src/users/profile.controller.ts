@@ -52,6 +52,6 @@ export class ProfileController {
     @CurrentSession() session: UserSession,
     @Body(new ZodValidationPipe(changePasswordSchema)) body: ChangePasswordInput,
   ): Promise<void> {
-    await this.profile.changePassword(tenant, session, body.password);
+    await this.profile.changePassword(tenant, session, body.currentPassword, body.password);
   }
 }

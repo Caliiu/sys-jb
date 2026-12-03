@@ -48,12 +48,11 @@ const adminRegionSchema = z.string({ error: 'Região inválida.' }).transform((v
 export const createRegionSchema = z.strictObject({ name: adminRegionSchema });
 export type CreateRegionInput = z.output<typeof createRegionSchema>;
 
-export const regionFilterSchema = z.union(
-  [z.literal(MOVEMENT_NO_REGION), adminRegionSchema],
-  { error: 'Região inválida.' },
-).optional();
+export const regionFilterSchema = z
+  .union([z.literal(MOVEMENT_NO_REGION), adminRegionSchema], { error: 'Região inválida.' })
+  .optional();
 
-/** Login do operador por e-mail + senha. Mensagens genéricas: a credencial é decidida no serviço. */
+/** Login do operador por e-mail, senha e TOTP. Mensagens genéricas: a credencial é decidida no serviço. */
 export const operatorLoginSchema = z.strictObject({
   email: z
     .string({ error: 'Informe o e-mail.' })
@@ -62,6 +61,8 @@ export const operatorLoginSchema = z.strictObject({
     .min(1, 'Informe o e-mail.')
     .max(254, 'E-mail inválido.'),
   password: z.string({ error: 'Informe a senha.' }).min(1, 'Informe a senha.').max(128, 'Senha inválida.'),
+  // Missing/invalid codes use the same authentication failure as a wrong password.
+  otp: z.string().max(128).optional(),
 });
 
 export const operatorTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
@@ -133,17 +134,22 @@ export const updateUnitSettingsSchema = z
     giftMilharEnabled: z.boolean({ error: 'Valor inválido.' }).optional(),
     retainPrizes: z.boolean({ error: 'Valor inválido.' }).optional(),
     dailyLimitEnabled: z.boolean({ error: 'Valor inválido.' }).optional(),
-    disabledDrawIds: z.array(z.uuid({ error: 'Extração inválida.' })).max(1000).optional(),
+    disabledDrawIds: z
+      .array(z.uuid({ error: 'Extração inválida.' }))
+      .max(1000)
+      .optional(),
     fazendinhaEnabled: z.boolean().optional(),
     casinoEnabled: z.boolean().optional(),
     collectorId: z.uuid().nullable().optional(),
     collectorCommissionBps: z.number().int().min(0).max(MAX_COMMISSION_BPS).nullable().optional(),
     collectorCommissionBase: z.enum(['gross', 'net']).optional(),
     fazendinhaCollectorCommissionBps: z.number().int().min(0).max(MAX_COMMISSION_BPS).nullable().optional(),
-    unitModalityCommissionBps: z.record(
-      z.string().refine((id) => LOTTERY_MODALITIES.some((modality) => modality.id === id), 'Modalidade inválida.'),
-      z.number().int().min(0).max(MAX_COMMISSION_BPS),
-    ).optional(),
+    unitModalityCommissionBps: z
+      .record(
+        z.string().refine((id) => LOTTERY_MODALITIES.some((modality) => modality.id === id), 'Modalidade inválida.'),
+        z.number().int().min(0).max(MAX_COMMISSION_BPS),
+      )
+      .optional(),
     dailyLimitCents: z
       .number({ error: 'Informe o limite diário.' })
       .int('O limite deve ser em centavos.')
@@ -476,7 +482,10 @@ export const movementReportQuerySchema = z
     promoterId: z.uuid({ error: 'promoterId deve ser um UUID.' }).optional(),
     userId: z.uuid({ error: 'userId deve ser um UUID.' }).optional(),
     mode: z.enum(MOVEMENT_REPORT_MODES, { error: 'Modo inválido.' }).default('synthetic'),
-    includeBalances: z.literal('true').optional().transform((value) => value === 'true'),
+    includeBalances: z
+      .literal('true')
+      .optional()
+      .transform((value) => value === 'true'),
     page: z.coerce.number().int().min(1).max(1_000_000).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(10),
     sort: z.enum(MOVEMENT_REPORT_SORTS, { error: 'Ordenação inválida.' }).optional(),

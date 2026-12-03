@@ -18,6 +18,7 @@ import {
   api,
   asTenant,
   createUser,
+  fundGames,
   KEYS,
   loginOperator,
   migratorPool,
@@ -276,6 +277,7 @@ describe('POST /v1/me/pules/:numero/cancel', () => {
     expect((await cancel(owner, 999_999_999_999)).status).toBe(404);
     expect((await api(app, 'aurora').post(`/v1/me/pules/${pule}/cancel`, {})).status).toBe(401);
 
+    await fundGames(app, 'aurora', owner.person.id, 100);
     const bet = await owner.http.post('/v1/fazendinha/bets', {
       idempotencyKey: randomUUID(),
       drawDate: TOMORROW,
@@ -286,6 +288,7 @@ describe('POST /v1/me/pules/:numero/cancel', () => {
       prizeCents: 88_000,
       numbers: [1],
     });
+    expect(bet.status, JSON.stringify(bet.body)).toBe(201);
     expect((await cancel(owner, bet.body.bet.puleNumber)).status).toBe(404);
     // A pule do dono continua válida.
     expect((await owner.http.get(`/v1/me/pules/${pule}`)).body).toMatchObject({ cancellable: true, canceledAt: null });

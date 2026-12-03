@@ -10,6 +10,9 @@ interface PasswordPanelProps {
   value: string;
   onChange: (value: string) => void;
   error: string | null;
+  currentValue: string;
+  onCurrentChange: (value: string) => void;
+  currentError: string | null;
 }
 
 const PANEL_ID = 'profile-password-panel';
@@ -21,7 +24,17 @@ const lockBadge = (
 );
 
 /** "Alterar senha": um cartão que abre o campo "Nova senha" (em branco = não altera). */
-export default function PasswordPanel({ open, onOpen, onClose, value, onChange, error }: PasswordPanelProps) {
+export default function PasswordPanel({
+  open,
+  onOpen,
+  onClose,
+  value,
+  onChange,
+  error,
+  currentValue,
+  onCurrentChange,
+  currentError,
+}: PasswordPanelProps) {
   const [visible, setVisible] = useState(false);
 
   if (!open) {
@@ -47,9 +60,7 @@ export default function PasswordPanel({ open, onOpen, onClose, value, onChange, 
     <section id={PANEL_ID} className="rounded-xl border border-gray-200 bg-[#F8F8F8] p-3.5">
       <div className="flex items-center gap-3">
         {lockBadge}
-        <label htmlFor="profile-password" className="flex-1 text-[14px] font-bold text-gray-900">
-          Nova senha
-        </label>
+        <span className="flex-1 text-[14px] font-bold text-gray-900">Alterar senha</span>
         <button
           type="button"
           onClick={() => {
@@ -63,7 +74,35 @@ export default function PasswordPanel({ open, onOpen, onClose, value, onChange, 
         </button>
       </div>
 
-      <div className="relative mt-3">
+      <div className="mt-3">
+        <label htmlFor="profile-current-password" className="block text-[14px] font-bold text-gray-900">
+          Senha atual
+        </label>
+        <input
+          id="profile-current-password"
+          type="password"
+          value={currentValue}
+          onChange={(event) => onCurrentChange(event.target.value)}
+          placeholder="Digite sua senha atual"
+          autoComplete="current-password"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={128}
+          aria-invalid={currentError ? true : undefined}
+          aria-describedby={currentError ? 'profile-current-password-error' : undefined}
+          className={`mt-2 h-11 w-full rounded-xl border bg-white px-3.5 text-[16px] text-gray-900 outline-none focus:ring-2 focus:ring-brand-primary/40 ${currentError ? 'border-red-400' : 'border-gray-200'}`}
+        />
+        {currentError && (
+          <p id="profile-current-password-error" role="alert" className="mt-2 text-[12.5px] font-semibold text-red-700">
+            {currentError}
+          </p>
+        )}
+      </div>
+
+      <label htmlFor="profile-password" className="mt-3 block text-[14px] font-bold text-gray-900">
+        Nova senha
+      </label>
+      <div className="relative mt-2">
         <input
           id="profile-password"
           type={visible ? 'text' : 'password'}

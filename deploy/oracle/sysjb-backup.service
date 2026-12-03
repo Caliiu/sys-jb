@@ -1,0 +1,14 @@
+[Unit]
+Description=sys-jb database and configuration backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+ExecStart=/usr/local/sbin/backup-sysjb.sh
+EnvironmentFile=-/etc/sysjb/backup.env
+NoNewPrivileges=true
+PrivateTmp=true

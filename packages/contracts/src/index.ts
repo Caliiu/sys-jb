@@ -68,8 +68,9 @@ export interface UpdateProfileRequest {
   phone?: string;
 }
 
-/** POST /v1/me/password: define a nova senha. As outras sessões do usuário são encerradas. */
+/** POST /v1/me/password: confere a senha atual e define a nova. As outras sessões do usuário são encerradas. */
 export interface ChangePasswordRequest {
+  currentPassword: string;
   password: string;
 }
 

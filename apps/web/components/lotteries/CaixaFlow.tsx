@@ -217,7 +217,16 @@ export default function CaixaFlow({ game, contest: initial, quotes, wallet, onWa
   if (step === 'cart') {
     return (
       <>
-        {bar('Carrinho', () => { if (!busy.current) go('pick'); })}
+        <SectionBar
+          title="Carrinho"
+          back={{
+            onClick: () => {
+              if (!busy.current) go('pick');
+            },
+            label: 'Voltar',
+          }}
+          trailing={<BalancePill wallet={wallet} />}
+        />
         <main className="px-3 py-3 pb-48 space-y-3">
           {contestCard}
           <ul aria-label="Volantes" className="space-y-2">
@@ -239,7 +248,11 @@ export default function CaixaFlow({ game, contest: initial, quotes, wallet, onWa
                 <p className="mt-1 text-[13px] text-gray-500 tabular-nums">
                   {formatBrl(item.amountCents)} · Prêmio possível {formatBrl(caixaItemPrize(item))}
                 </p>
-                {item.quoteCents <= 0 && <p className="text-[13px] text-red-600">Quantidade indisponível. Remova este volante para continuar.</p>}
+                {item.quoteCents <= 0 && (
+                  <p className="text-[13px] text-red-600">
+                    Quantidade indisponível. Remova este volante para continuar.
+                  </p>
+                )}
               </li>
             ))}
             {items.length === 0 && <li className="py-6 text-center text-[14px] text-gray-500">Carrinho vazio.</li>}

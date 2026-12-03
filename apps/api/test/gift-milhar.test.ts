@@ -20,6 +20,7 @@ import {
   asTenant,
   createUser,
   defaultQuoteTableId,
+  fundGames,
   KEYS,
   loginOperator,
   migratorPool,
@@ -321,6 +322,7 @@ describe('Milhar Brinde na venda', () => {
     const manager = await loginOperator(app, 'aurora');
     await enableBanca(manager, { minPuleCents: 1 });
     const me = await unit(manager);
+    await fundGames(app, 'aurora', me.person.id, 600);
     const bet = await me.http.post('/v1/fazendinha/bets', {
       idempotencyKey: randomUUID(),
       drawDate: TOMORROW,

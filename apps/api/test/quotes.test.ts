@@ -28,6 +28,7 @@ import {
   notSunday,
   saleDayWhere,
   defaultQuoteTableId,
+  fundGames,
   setDefaultTraditionalQuote,
 } from './helpers.js';
 
@@ -334,6 +335,8 @@ describe('tabelas de cotação', () => {
       { user_id: common.person.id, quote_table: '800/1/8000', quote_cents: 800_000, prize: 800_000 },
     ]);
 
+    await fundGames(app, 'aurora', vipPlayer.person.id, 100);
+    await fundGames(app, 'aurora', common.person.id, 100);
     const bet = (http: typeof common.http, prizeCents: number, number: number) =>
       http.post('/v1/fazendinha/bets', {
         idempotencyKey: randomUUID(),

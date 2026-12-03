@@ -21,14 +21,14 @@ Jogador ──HTTPS──▶ Cloudflare ──HTTPS 443 (só IPs da Cloudflare)�
 
 **Nos exemplos, troque:**
 
-| Exemplo | Troque por |
-|---|---|
-| `minhabanca.com.br` | domínio da banca (o app dos jogadores) |
-| `meusistema.com.br` | domínio do sistema, onde fica o painel |
+| Exemplo                   | Troque por                                                     |
+| ------------------------- | -------------------------------------------------------------- |
+| `minhabanca.com.br`       | domínio da banca (o app dos jogadores)                         |
+| `meusistema.com.br`       | domínio do sistema, onde fica o painel                         |
 | `admin.meusistema.com.br` | endereço do painel administrativo (um só para todas as bancas) |
-| `minhabanca` | slug da banca (minúsculas, números e hífen) |
-| `203.0.113.10` | IPv4 da VPS |
-| `deploy` | usuário que vai rodar o sistema |
+| `minhabanca`              | slug da banca (minúsculas, números e hífen)                    |
+| `203.0.113.10`            | IPv4 da VPS                                                    |
+| `deploy`                  | usuário que vai rodar o sistema                                |
 
 ---
 
@@ -39,7 +39,7 @@ Jogador ──HTTPS──▶ Cloudflare ──HTTPS 443 (só IPs da Cloudflare)�
 - [ ] **Domínios registrados** (Registro.br ou outro) e acesso ao painel onde eles foram comprados.
 - [ ] **Conta na Cloudflare** (plano Free basta), com verificação em duas etapas ligada.
 - [ ] **Credenciais em mãos**: PlayFivers (gere token e secret **novos** para produção), MisticPay (chave com permissão
-  de saque `WITHDRAW_CREATE`), Loteria Integrada (tokens de resultados, horóscopo e atrasados).
+      de saque `WITHDRAW_CREATE`), Loteria Integrada (tokens de resultados, horóscopo e atrasados).
 
 ---
 
@@ -108,51 +108,52 @@ Faça isso cedo: a troca de DNS pode levar algumas horas para valer, e dá para 
 isso. **Repita para cada domínio** (o da banca e o `meusistema.com.br` do painel). Cada domínio é um "site" separado
 na Cloudflare.
 
-**2.1. Adicionar o domínio.** No painel da Cloudflare: *Add a domain* → digite `minhabanca.com.br` → plano **Free**.
+**2.1. Adicionar o domínio.** No painel da Cloudflare: _Add a domain_ → digite `minhabanca.com.br` → plano **Free**.
 A Cloudflare mostra dois servidores de nome (ex.: `ana.ns.cloudflare.com` e `bob.ns.cloudflare.com`). No painel onde
-o domínio foi registrado (no Registro.br: *domínio > DNS > Alterar servidores DNS*), troque os servidores pelos dois da
+o domínio foi registrado (no Registro.br: _domínio > DNS > Alterar servidores DNS_), troque os servidores pelos dois da
 Cloudflare. Espere o domínio aparecer como **Active** na Cloudflare.
 
-**2.2. Registros DNS** (*DNS > Records*), todos com a nuvem **laranja** (*Proxied*):
+**2.2. Registros DNS** (_DNS > Records_), todos com a nuvem **laranja** (_Proxied_):
 
-| Domínio | Tipo | Nome | Conteúdo |
-|---|---|---|---|
-| `minhabanca.com.br` | A | `@` | `203.0.113.10` |
-| `minhabanca.com.br` | A | `www` | `203.0.113.10` |
-| `meusistema.com.br` | A | `admin` | `203.0.113.10` |
+| Domínio             | Tipo | Nome    | Conteúdo       |
+| ------------------- | ---- | ------- | -------------- |
+| `minhabanca.com.br` | A    | `@`     | `203.0.113.10` |
+| `minhabanca.com.br` | A    | `www`   | `203.0.113.10` |
+| `meusistema.com.br` | A    | `admin` | `203.0.113.10` |
 
-> **Nunca** crie registro com nuvem cinza (*DNS only*) apontando para a VPS (ex.: `ssh.`, `ftp.`, `mail.`). Ele
+> **Nunca** crie registro com nuvem cinza (_DNS only_) apontando para a VPS (ex.: `ssh.`, `ftp.`, `mail.`). Ele
 > mostra o IP da VPS para qualquer um e anula a proteção. Para o SSH, use o IP direto.
 
 **2.3. SSL/TLS:**
 
-- *SSL/TLS > Overview*: modo **Full (strict)**. (*Flexible* causa "muitos redirecionamentos"; *Full* sem *strict*
+- _SSL/TLS > Overview_: modo **Full (strict)**. (_Flexible_ causa "muitos redirecionamentos"; _Full_ sem _strict_
   aceita qualquer certificado na VPS.)
-- *SSL/TLS > Edge Certificates*: **Always Use HTTPS** ligado, **Minimum TLS Version** 1.2.
+- _SSL/TLS > Edge Certificates_: **Always Use HTTPS** ligado, **Minimum TLS Version** 1.2.
 
 **2.4. Segurança (para os webhooks passarem):** PlayFivers, MisticPay e Loteria Integrada chamam o sistema de servidor
 para servidor e não resolvem desafios de navegador.
 
-- *Security > Bots*: **Bot Fight Mode desligado**. No plano Free ele não aceita exceção e bloqueia os webhooks.
-- *Security > WAF > Custom rules > Create rule*:
+- _Security > Bots_: **Bot Fight Mode desligado**. No plano Free ele não aceita exceção e bloqueia os webhooks.
+- _Security > WAF > Custom rules > Create rule_:
   - Nome: `Webhooks`
-  - Expressão (*Edit expression*): `(starts_with(http.request.uri.path, "/integracoes/"))`
+  - Expressão (_Edit expression_): `(starts_with(http.request.uri.path, "/integracoes/"))`
   - Ação: **Skip**, marcando todas as opções de pular que aparecerem (regras personalizadas restantes, rate limiting,
     regras gerenciadas, Browser Integrity Check, Security Level).
   - Deixe essa regra em primeiro lugar.
 
 **2.5. Desempenho e página:**
 
-- *Speed > Optimization*: **Rocket Loader desligado**.
-- *Scrape Shield*: **Email Address Obfuscation desligado**.
+- _Speed > Optimization_: **Rocket Loader desligado**.
+- _Scrape Shield_: **Email Address Obfuscation desligado**.
 
   Os dois alteram os scripts no caminho, e a CSP do site bloqueia script alterado: a página aparece, mas nenhum
   botão funciona (o login do painel só recarrega a tela). Vale **também para o domínio do painel**. Depois de
-  desligar, *Caching > Purge Everything* e teste numa aba anônima.
-- *Caching*: deixe o padrão. A Cloudflare guarda só arquivos estáticos (`/_next/static`, imagens). **Não** crie regra
-  *Cache Everything*: as páginas mudam por banca e por login.
+  desligar, _Caching > Purge Everything_ e teste numa aba anônima.
 
-Confira (depois de *Active*): `nslookup minhabanca.com.br` responde IPs da **Cloudflare** (ex.: `104.21.x.x`,
+- _Caching_: deixe o padrão. A Cloudflare guarda só arquivos estáticos (`/_next/static`, imagens). **Não** crie regra
+  _Cache Everything_: as páginas mudam por banca e por login.
+
+Confira (depois de _Active_): `nslookup minhabanca.com.br` responde IPs da **Cloudflare** (ex.: `104.21.x.x`,
 `172.67.x.x`), não o da VPS. Isso é o esperado.
 
 ---
@@ -214,7 +215,7 @@ cd /srv/sysjb
 
 > Repositório privado: cadastre uma **deploy key** (chave SSH só de leitura) no GitHub para o servidor:
 > `ssh-keygen -t ed25519 -f ~/.ssh/github_deploy` e cole o conteúdo de `~/.ssh/github_deploy.pub` em
-> *Settings > Deploy keys* do repositório.
+> _Settings > Deploy keys_ do repositório.
 
 ---
 
@@ -335,10 +336,14 @@ Confira: `docker compose exec postgres psql -U sysjb_migrator -d sysjb -c "SELEC
 ```bash
 cd /srv/sysjb
 pnpm operator:create --tenant minhabanca --name "Nome do Gerente" --email gerente@minhabanca.com.br --role MANAGER
+pnpm operator:mfa --email gerente@minhabanca.com.br
 ```
 
 A senha gerada aparece **uma única vez** no terminal. Guarde no cofre de senhas. Outros operadores (Financeiro,
-Suporte) o Gerente cadastra pelo painel, em Administração > Operadores.
+Suporte) o Gerente cadastra pelo painel, em Administração > Operadores. Cada operador também precisa provisionar o
+autenticador com `pnpm operator:mfa --email <email>` no terminal administrativo. O comando apresenta a URI/segredo
+TOTP e pede um código válido antes de ativar. O login exige senha e código; não há entrada sem segundo fator.
+Preserve `AUTH_SECRET`: ele também protege os segredos dos autenticadores. A troca exige novo provisionamento.
 
 ---
 
@@ -464,7 +469,7 @@ A lista muda raramente. Para manter em dia, rode uma vez por mês pelo cron do r
 É o certificado que a Cloudflare usa para falar com a VPS. Vale por 15 anos e não precisa renovar. Para **cada
 domínio** (o da banca e o `meusistema.com.br`):
 
-1. Na Cloudflare, no domínio: *SSL/TLS > Origin Server > Create Certificate*.
+1. Na Cloudflare, no domínio: _SSL/TLS > Origin Server > Create Certificate_.
 2. Tipo **RSA**, nomes `minhabanca.com.br` e `*.minhabanca.com.br`, validade **15 anos**.
 3. A chave privada aparece **uma única vez**. Copie as duas partes para a VPS:
 
@@ -575,7 +580,7 @@ sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-Não há bloco na porta 80: a Cloudflare já redireciona para HTTPS (*Always Use HTTPS*) e só fala com a VPS pela 443.
+Não há bloco na porta 80: a Cloudflare já redireciona para HTTPS (_Always Use HTTPS_) e só fala com a VPS pela 443.
 
 ### 11.4. Testes
 
@@ -622,8 +627,8 @@ script do 11.1 de novo e confira `sudo nginx -T | grep real_ip_header`.
 **Loteria Integrada**
 
 1. Libere o IPv4 da VPS no painel do provedor.
-2. Cadastre o webhook de resultados: *URL Receptor* `https://admin.meusistema.com.br/integracoes/resultados` e, no
-   campo *Bearer Token*, o **mesmo valor** do `RESULTS_WEBHOOK_TOKEN` do `.env` (24 a 32 caracteres; o token que o
+2. Cadastre o webhook de resultados: _URL Receptor_ `https://admin.meusistema.com.br/integracoes/resultados` e, no
+   campo _Bearer Token_, o **mesmo valor** do `RESULTS_WEBHOOK_TOKEN` do `.env` (24 a 32 caracteres; o token que o
    painel deles sugere é curto demais para a API). Valor diferente = `401 Token ausente ou inválido` no log deles.
    Esse campo é **também a chave da consulta**: `RESULTS_API_TOKEN` recebe o mesmo valor (senão a consulta dá
    `401 Token invalido`). Trocou no painel deles, troque as duas no `.env` e reinicie a API.
@@ -634,7 +639,7 @@ script do 11.1 de novo e confira `sudo nginx -T | grep real_ip_header`.
 > **Nunca coloque IPs da Cloudflare** em `CASINO_WEBHOOK_IPS` ou `PAYMENTS_WEBHOOK_IPS`. Isso liberaria qualquer pessoa
 > que passe pela Cloudflare. Se o log mostrar um IP da Cloudflare como origem do webhook, o problema está no 11.1.
 >
-> Se um webhook não chega e nada aparece no log do web, a Cloudflare barrou antes: veja *Security > Events* no painel
+> Se um webhook não chega e nada aparece no log do web, a Cloudflare barrou antes: veja _Security > Events_ no painel
 > dela e confira o passo 2.4.
 
 ---
@@ -715,6 +720,8 @@ git pull                                # 2. código novo
 pnpm install --frozen-lockfile          # 3. dependências
 pnpm build                              # 4. compila
 pnpm db:migrate                         # 5. migrations novas (se houver)
+# Na primeira atualização com MFA, provisione cada operador antes do restart:
+# pnpm operator:mfa --email gerente@minhabanca.com.br
 sudo systemctl restart sysjb-api sysjb-web
 curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:4000/health
 ```
@@ -742,38 +749,38 @@ Não precisa compilar de novo. Só mudar `WEB_ADMIN_HOSTNAME` exige rodar `pnpm 
 
 ## Durante um ataque
 
-Se o site ficar lento ou cair por excesso de acessos, ligue *Overview > Under Attack Mode* no domínio afetado. Ele
-mostra um desafio a cada visitante e **bloqueia os webhooks**. Para os webhooks passarem, crie em *Rules >
-Configuration Rules* uma regra para `starts_with(http.request.uri.path, "/integracoes/")` com **Security Level**
-diferente de *I'm Under Attack*. Desligue o modo quando o ataque passar. Recargas cujo aviso não chegou nesse período
+Se o site ficar lento ou cair por excesso de acessos, ligue _Overview > Under Attack Mode_ no domínio afetado. Ele
+mostra um desafio a cada visitante e **bloqueia os webhooks**. Para os webhooks passarem, crie em _Rules >
+Configuration Rules_ uma regra para `starts_with(http.request.uri.path, "/integracoes/")` com **Security Level**
+diferente de _I'm Under Attack_. Desligue o modo quando o ataque passar. Recargas cujo aviso não chegou nesse período
 vão para análise em 15 min (Carteira > Depósitos).
 
 ---
 
 ## Problemas comuns
 
-| Sintoma | Causa provável | O que fazer |
-|---|---|---|
-| Erro **521** da Cloudflare | Nginx parado | `sudo systemctl status nginx` |
-| Erro **522** | Firewall barrando a Cloudflare, ou VPS fora do ar | `sudo ufw status` precisa listar as faixas `cloudflare` na 443; rodar `sudo /usr/local/sbin/cloudflare-ips.sh` |
-| Erro **525** | Domínio sem bloco no Nginx (cai no `ssl_reject_handshake`) | Conferir `server_name` em `/etc/nginx/sites-available/sysjb` |
-| Erro **526** | Certificado da VPS não é o de origem desse domínio | Refazer o passo 11.2 e conferir os caminhos no Nginx |
-| Erro **502** | Web parado | `systemctl status sysjb-web`, `journalctl -u sysjb-web -n 50` |
-| "Muitos redirecionamentos" | SSL/TLS da Cloudflare em *Flexible* | Trocar para **Full (strict)** |
-| Tela quebrada, botões sem resposta; login (banca ou painel) só recarrega a página; F12 > Console mostra "violates the Content Security Policy" | Rocket Loader ou Email Obfuscation ligados naquele domínio | Desligar (passo 2.5), *Purge Everything* e testar em aba anônima |
-| Página "Banca não encontrada" / 404 em tudo | Domínio diferente do cadastrado em `tenants.domain`, ou faltando em `WEB_SERVICE_KEYS` | Conferir o passo 8 e o `.env`; reiniciar os serviços |
-| Painel não abre no `admin.` | `WEB_ADMIN_HOSTNAME` errado ou web compilado antes de ajustar | Corrigir o `.env` e rodar `pnpm build` + restart |
-| Painel mostra "O painel administrativo não está disponível neste endereço" | Falta o par `admin.<domínio>=<ADMIN_SERVICE_KEY>` em `WEB_SERVICE_KEYS` (passo 5), ou `WEB_ADMIN_HOSTNAME` diferente do endereço | Corrigir o `.env` e reiniciar web e API (se mudou o `WEB_ADMIN_HOSTNAME`, `pnpm build` antes) |
-| Login do painel: "Serviço indisponível" | `ADMIN_SERVICE_KEY` diferente do valor em `WEB_SERVICE_KEYS`, ou API não reiniciada depois de mudar o `.env` | Igualar as chaves; `sudo systemctl restart sysjb-api sysjb-web` |
-| Cassino: "Não foi possível abrir o jogo" | IP da VPS não liberado no PlayFivers (403) | Liberar o IPv4 no painel do PlayFivers |
-| Cassino: lobby "Nenhum jogo disponível no momento" | Catálogo não sincronizou (a API sincroniza ao iniciar e a cada 12 h; ex.: IP liberado no PlayFivers depois do start) | `sudo systemctl restart sysjb-api` e `journalctl -u sysjb-api \| grep "catálogo do cassino"` |
-| Cassino: jogo abre mas diz "sem saldo" | Token da URL do webhook diferente do `CASINO_WEBHOOK_TOKEN`, ou API não reiniciada depois de trocar o token | Copiar o token do `.env` para a URL no PlayFivers; `sudo systemctl restart sysjb-api` |
-| Rodadas do cassino não chegam, nada no log do web | Cloudflare barrando o webhook | *Security > Events* na Cloudflare; conferir o passo 2.4 |
-| Rodadas do cassino não chegam, 403 no log do web | `CASINO_WEBHOOK_IPS` sem o IP certo, ou token errado na URL | Ver `journalctl -u sysjb-web` e ajustar |
-| Recarga paga não cai | Aviso do gateway barrado na Cloudflare ou por `PAYMENTS_WEBHOOK_IPS` | Ver o log do web e o *Security > Events*. As recargas afetadas vão para análise em 15 min: o Gerente libera em Carteira > Depósitos |
-| Limite por IP bloqueando todo mundo; log mostra IPs da Cloudflare | `cloudflare-realip.conf` ausente ou desatualizado, ou `WEB_TRUSTED_PROXY_HOPS` diferente de 1 | Rodar o script do 11.1 e conferir o `.env` |
-| API não sobe | Erro de configuração no `.env` (a API valida tudo ao iniciar) | `journalctl -u sysjb-api -n 50` mostra qual variável |
-| Disco cheio | Logs ou backups locais | Ver "Logs e espaço em disco" no `HOSPEDAGEM.md`. **Nunca** apague arquivos de dentro do volume do PostgreSQL |
+| Sintoma                                                                                                                                        | Causa provável                                                                                                                   | O que fazer                                                                                                                         |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Erro **521** da Cloudflare                                                                                                                     | Nginx parado                                                                                                                     | `sudo systemctl status nginx`                                                                                                       |
+| Erro **522**                                                                                                                                   | Firewall barrando a Cloudflare, ou VPS fora do ar                                                                                | `sudo ufw status` precisa listar as faixas `cloudflare` na 443; rodar `sudo /usr/local/sbin/cloudflare-ips.sh`                      |
+| Erro **525**                                                                                                                                   | Domínio sem bloco no Nginx (cai no `ssl_reject_handshake`)                                                                       | Conferir `server_name` em `/etc/nginx/sites-available/sysjb`                                                                        |
+| Erro **526**                                                                                                                                   | Certificado da VPS não é o de origem desse domínio                                                                               | Refazer o passo 11.2 e conferir os caminhos no Nginx                                                                                |
+| Erro **502**                                                                                                                                   | Web parado                                                                                                                       | `systemctl status sysjb-web`, `journalctl -u sysjb-web -n 50`                                                                       |
+| "Muitos redirecionamentos"                                                                                                                     | SSL/TLS da Cloudflare em _Flexible_                                                                                              | Trocar para **Full (strict)**                                                                                                       |
+| Tela quebrada, botões sem resposta; login (banca ou painel) só recarrega a página; F12 > Console mostra "violates the Content Security Policy" | Rocket Loader ou Email Obfuscation ligados naquele domínio                                                                       | Desligar (passo 2.5), _Purge Everything_ e testar em aba anônima                                                                    |
+| Página "Banca não encontrada" / 404 em tudo                                                                                                    | Domínio diferente do cadastrado em `tenants.domain`, ou faltando em `WEB_SERVICE_KEYS`                                           | Conferir o passo 8 e o `.env`; reiniciar os serviços                                                                                |
+| Painel não abre no `admin.`                                                                                                                    | `WEB_ADMIN_HOSTNAME` errado ou web compilado antes de ajustar                                                                    | Corrigir o `.env` e rodar `pnpm build` + restart                                                                                    |
+| Painel mostra "O painel administrativo não está disponível neste endereço"                                                                     | Falta o par `admin.<domínio>=<ADMIN_SERVICE_KEY>` em `WEB_SERVICE_KEYS` (passo 5), ou `WEB_ADMIN_HOSTNAME` diferente do endereço | Corrigir o `.env` e reiniciar web e API (se mudou o `WEB_ADMIN_HOSTNAME`, `pnpm build` antes)                                       |
+| Login do painel: "Serviço indisponível"                                                                                                        | `ADMIN_SERVICE_KEY` diferente do valor em `WEB_SERVICE_KEYS`, ou API não reiniciada depois de mudar o `.env`                     | Igualar as chaves; `sudo systemctl restart sysjb-api sysjb-web`                                                                     |
+| Cassino: "Não foi possível abrir o jogo"                                                                                                       | IP da VPS não liberado no PlayFivers (403)                                                                                       | Liberar o IPv4 no painel do PlayFivers                                                                                              |
+| Cassino: lobby "Nenhum jogo disponível no momento"                                                                                             | Catálogo não sincronizou (a API sincroniza ao iniciar e a cada 12 h; ex.: IP liberado no PlayFivers depois do start)             | `sudo systemctl restart sysjb-api` e `journalctl -u sysjb-api \| grep "catálogo do cassino"`                                        |
+| Cassino: jogo abre mas diz "sem saldo"                                                                                                         | Token da URL do webhook diferente do `CASINO_WEBHOOK_TOKEN`, ou API não reiniciada depois de trocar o token                      | Copiar o token do `.env` para a URL no PlayFivers; `sudo systemctl restart sysjb-api`                                               |
+| Rodadas do cassino não chegam, nada no log do web                                                                                              | Cloudflare barrando o webhook                                                                                                    | _Security > Events_ na Cloudflare; conferir o passo 2.4                                                                             |
+| Rodadas do cassino não chegam, 403 no log do web                                                                                               | `CASINO_WEBHOOK_IPS` sem o IP certo, ou token errado na URL                                                                      | Ver `journalctl -u sysjb-web` e ajustar                                                                                             |
+| Recarga paga não cai                                                                                                                           | Aviso do gateway barrado na Cloudflare ou por `PAYMENTS_WEBHOOK_IPS`                                                             | Ver o log do web e o _Security > Events_. As recargas afetadas vão para análise em 15 min: o Gerente libera em Carteira > Depósitos |
+| Limite por IP bloqueando todo mundo; log mostra IPs da Cloudflare                                                                              | `cloudflare-realip.conf` ausente ou desatualizado, ou `WEB_TRUSTED_PROXY_HOPS` diferente de 1                                    | Rodar o script do 11.1 e conferir o `.env`                                                                                          |
+| API não sobe                                                                                                                                   | Erro de configuração no `.env` (a API valida tudo ao iniciar)                                                                    | `journalctl -u sysjb-api -n 50` mostra qual variável                                                                                |
+| Disco cheio                                                                                                                                    | Logs ou backups locais                                                                                                           | Ver "Logs e espaço em disco" no `HOSPEDAGEM.md`. **Nunca** apague arquivos de dentro do volume do PostgreSQL                        |
 
 Comandos úteis:
 

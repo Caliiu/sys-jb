@@ -135,7 +135,10 @@ export const updateProfileSchema = z
   .refine((patch) => Object.values(patch).some((v) => v !== undefined), 'Informe ao menos um campo para atualizar.');
 
 /** POST /v1/me/password. A checagem contra CPF, telefone e nascimento fica no serviço (precisa dos dados do usuário). */
-export const changePasswordSchema = z.strictObject({ password });
+export const changePasswordSchema = z.strictObject({
+  currentPassword: z.string({ error: 'Informe a senha atual.' }).min(1, 'Informe a senha atual.').max(128),
+  password,
+});
 
 /** Login por CPF + senha. Mensagens genéricas: o erro de credencial é decidido no serviço. */
 export const loginSchema = z.strictObject({

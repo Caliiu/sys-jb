@@ -58,18 +58,28 @@ export class ProfileService {
   }
 
   /**
-   * Define a nova senha. Valida com as regras do cadastro (inclusive não conter CPF, telefone ou data de
+   * Confere a senha atual e define a nova senha. Valida com as regras do cadastro (inclusive não conter CPF, telefone ou data de
    * nascimento) e ENCERRA todas as outras sessões do usuário: a atual continua. Assim, quem tinha a conta
    * aberta em outro aparelho (ou um token roubado) perde o acesso ao trocar a senha.
    */
-  async changePassword(tenant: ResolvedTenant, session: UserSession, password: string): Promise<void> {
+  async changePassword(
+    tenant: ResolvedTenant,
+    session: UserSession,
+    currentPassword: string,
+    password: string,
+  ): Promise<void> {
     const personal = await this.db.withTenant(tenant.id, (tx) =>
       tx.user.findFirst({
         where: { id: session.userId, tenantId: tenant.id },
-        select: { document: true, phone: true, birthDate: true },
+        select: { document: true, phone: true, birthDate: true, passwordHash: true },
       }),
     );
     if (!personal) throw Errors.sessionInvalid();
+    const invalidCurrentPassword = () =>
+      new AppError(400, 'VALIDATION_ERROR', 'Senha atual incorreta.', [
+        { field: 'currentPassword', message: 'Senha atual incorreta.' },
+      ]);
+    if (!(await this.passwords.verify(personal.passwordHash, currentPassword))) throw invalidCurrentPassword();
 
     const problem = passwordProblem(password, {
       document: personal.document,
@@ -82,8 +92,12 @@ export class ProfileService {
     // Hash fora da transação: o argon2 é lento de propósito e não deve segurar conexão do pool.
     const passwordHash = await this.passwords.hash(password);
     await this.db.withTenant(tenant.id, async (tx) => {
-      if (!(await this.users.setPasswordHash(tx, tenant.id, session.userId, passwordHash)))
-        throw Errors.sessionInvalid();
+      // Compare-and-set: uma troca concorrente invalida a senha que acabamos de conferir.
+      const { count } = await tx.user.updateMany({
+        where: { id: session.userId, tenantId: tenant.id, status: 'ACTIVE', passwordHash: personal.passwordHash },
+        data: { passwordHash },
+      });
+      if (count !== 1) throw invalidCurrentPassword();
       await tx.session.updateMany({
         where: { tenantId: tenant.id, userId: session.userId, revokedAt: null, id: { not: session.sessionId } },
         data: { revokedAt: new Date() },

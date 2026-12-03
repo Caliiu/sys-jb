@@ -46,7 +46,13 @@ export function UnitModalityCommissions({
                 size="sm"
                 variant="ghost"
                 aria-label={`Remover comissão de ${label}`}
-                onClick={() => setModalityRates(({ [id]: _removed, ...rest }) => rest)}
+                onClick={() =>
+                  setModalityRates((rates) => {
+                    const next = { ...rates };
+                    delete next[id];
+                    return next;
+                  })
+                }
               >
                 Remover
               </Button>

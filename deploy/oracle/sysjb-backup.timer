@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily sys-jb backup
+
+[Timer]
+OnCalendar=*-*-* 06:30:00 UTC
+RandomizedDelaySec=300
+Persistent=true
+Unit=sysjb-backup.service
+
+[Install]
+WantedBy=timers.target
