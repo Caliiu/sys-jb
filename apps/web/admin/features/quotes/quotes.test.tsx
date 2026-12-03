@@ -89,14 +89,14 @@ function renderQuotes({
   );
 }
 
-const valuesTable = () => screen.getByRole('table', { name: /Tabela de pagamento/ });
+const valuesTable = () => screen.getByRole('group', { name: /Tabela de pagamento/ });
 const rowOf = (code: string) =>
   within(valuesTable())
-    .getAllByRole('row')
+    .queryAllByRole('row')
     .find((row) => within(row).queryAllByRole('cell')[0]?.textContent === code)!;
 
 /** Abre as famílias da tabela de valores (a tabela abre recolhida). */
-async function openFamilies(...names: RegExp[]) {
+async function openGroups(...names: RegExp[]) {
   for (const name of names) await userEvent.click(within(valuesTable()).getByRole('button', { name }));
 }
 
@@ -284,7 +284,7 @@ describe('Cotações: linhas da tabela (helpers)', () => {
 describe('Cotações: tela', { timeout: 20_000 }, () => {
   it('seletor com a padrão marcada; valores com código, descrição e valor em reais à direita', async () => {
     renderQuotes({ canManage: false });
-    await openFamilies(/^Centena · /, /^Fazendinha centena · /, /^Milhar Brinde · /);
+    await openGroups(/^Tradicional /, /^Fazendinha /);
     const picker = screen.getByRole('combobox', { name: 'Tabela de pagamento' });
     expect(picker).toHaveTextContent('Tabela VIP');
     expect(screen.getByText('800/1/8000')).toBeInTheDocument();
@@ -327,17 +327,18 @@ describe('Cotações: tela', { timeout: 20_000 }, () => {
     expect(screen.getByText('Nenhuma modalidade encontrada para esse filtro.')).toBeInTheDocument();
   });
 
-  it('famílias recolhíveis: abre recolhida, abre uma família, expande todas; o filtro abre as que têm resultado', async () => {
+  it('cards recolhíveis: Tradicional reúne suas modalidades; a busca abre os cards relevantes', async () => {
     renderQuotes({ canManage: false });
-    const familyButton = (name: RegExp) => within(valuesTable()).getByRole('button', { name });
+    const groupButton = (name: RegExp) => within(valuesTable()).getByRole('button', { name });
     // Recolhida: só os cabeçalhos das famílias, com a quantidade de códigos.
     expect(rowOf('C')).toBeUndefined();
-    expect(familyButton(/^Duque de dezena · 27 códigos$/)).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(familyButton(/^Duque de dezena/));
-    expect(familyButton(/^Duque de dezena/)).toHaveAttribute('aria-expanded', 'true');
+    expect(groupButton(/^Tradicional /)).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(groupButton(/^Tradicional /));
+    expect(groupButton(/^Tradicional /)).toHaveAttribute('aria-expanded', 'true');
     expect(within(rowOf('DDM10')).getAllByRole('cell')[1]).toHaveTextContent('DUQUE DEZ MEIO 10D');
-    expect(rowOf('C')).toBeUndefined();
-    await userEvent.click(familyButton(/^Duque de dezena/));
+    expect(rowOf('C')).toBeDefined();
+    expect(rowOf('FZC100')).toBeUndefined();
+    await userEvent.click(groupButton(/^Tradicional /));
     expect(rowOf('DDM10')).toBeUndefined();
 
     await userEvent.click(screen.getByRole('button', { name: 'Expandir todas' }));
@@ -352,14 +353,14 @@ describe('Cotações: tela', { timeout: 20_000 }, () => {
 
     await userEvent.type(screen.getByRole('searchbox', { name: 'Filtrar por código ou descrição' }), 'tgm1');
     expect(within(rowOf('TGM10')).getAllByRole('cell')[1]).toHaveTextContent('TERNO GP MEIO 10D');
-    expect(familyButton(/^Terno de grupo · 1 código$/)).toBeDisabled();
+    expect(groupButton(/^Tradicional 1 código/)).toBeDisabled();
     expect(screen.queryByRole('button', { name: /Expandir todas|Recolher todas/ })).not.toBeInTheDocument();
   });
 
-  it('edição: a família mostra quantos valores mudaram; erro em família recolhida abre a família', async () => {
+  it('edição: o card mostra quantos valores mudaram e abre quando há erro', async () => {
     renderQuotes();
     await userEvent.click(screen.getByRole('button', { name: /Editar valores/ }));
-    const family = () => within(valuesTable()).getByRole('button', { name: /^Milhar · / });
+    const family = () => within(valuesTable()).getByRole('button', { name: /^Tradicional / });
     await userEvent.click(family());
     const mc = within(rowOf('MC')).getByRole('textbox', { name: 'Valor do pagamento MC (MILHAR E CT)' });
     expect(mc).toHaveAccessibleDescription(MILHAR_CENTENA_HINT);
@@ -398,7 +399,7 @@ describe('Cotações: tela', { timeout: 20_000 }, () => {
     actions.saveQuoteValuesAction.mockResolvedValue({ ok: true, data: saved });
     renderQuotes();
     // Só as famílias editadas (abrir todas deixa ~180 campos na tela).
-    await openFamilies(/^Centena · /, /^Fazendinha grupo · /, /^Milhar Brinde · /);
+    await openGroups(/^Tradicional /, /^Fazendinha /);
     await userEvent.click(screen.getByRole('button', { name: /Editar valores/ }));
     expect(screen.getByRole('combobox', { name: 'Tabela de pagamento' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Salvar valores' })).toBeDisabled();
@@ -441,7 +442,7 @@ describe('Cotações: tela', { timeout: 20_000 }, () => {
       fieldErrors: { 'tradicional:grupo': 'O prêmio máximo é R$ 1.000.000,00.' },
     });
     renderQuotes();
-    await openFamilies(/^Grupo · /);
+    await openGroups(/^Tradicional /);
     await userEvent.click(screen.getByRole('button', { name: /Editar valores/ }));
     const grupo = within(rowOf('G')).getByRole('textbox');
     await userEvent.type(grupo, '5');
@@ -460,7 +461,7 @@ describe('Cotações: tela', { timeout: 20_000 }, () => {
   it('sessão encerrada ao salvar leva ao login', async () => {
     actions.saveQuoteValuesAction.mockResolvedValue({ ok: false, code: 'SESSION_INVALID', message: 'x' });
     renderQuotes();
-    await openFamilies(/^Unidade · /);
+    await openGroups(/^Tradicional /);
     await userEvent.click(screen.getByRole('button', { name: /Editar valores/ }));
     await userEvent.type(within(rowOf('U')).getByRole('textbox'), '1');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar valores' }));

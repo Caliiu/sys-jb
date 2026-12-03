@@ -17,7 +17,6 @@ import { cn } from '@/admin/lib/utils';
 import { ADMIN_ROUTES } from '@/lib/admin/admin-routes';
 import {
   filterQuoteRows,
-  groupQuoteRows,
   QUOTE_PRIZE_HELP,
   type QuoteGameId,
   type QuoteRow,
@@ -46,9 +45,22 @@ const QUOTE_VIEWS = {
 } as const;
 type QuoteView = keyof typeof QUOTE_VIEWS;
 const TRADITIONAL_10_REFERENCE = new Set<TraditionalQuoteModality>([
-  'unidade', 'grupo', 'dezena', 'centena', 'milhar', 'duque_gp', 'terno_gp', 'quadra_gp',
-  'quina_gp_8_5', 'sena_gp_10_6', 'duque_dez', 'terno_dez_seco', 'terno_dez', 'palpitao',
-  'passe_vai', 'passe_vai_vem',
+  'unidade',
+  'grupo',
+  'dezena',
+  'centena',
+  'milhar',
+  'duque_gp',
+  'terno_gp',
+  'quadra_gp',
+  'quina_gp_8_5',
+  'sena_gp_10_6',
+  'duque_dez',
+  'terno_dez_seco',
+  'terno_dez',
+  'palpitao',
+  'passe_vai',
+  'passe_vai_vem',
 ]);
 
 type QuoteValuesTableProps = {
@@ -101,10 +113,10 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
   // Famílias abertas (a tabela abre recolhida). Com filtro, as famílias com resultado aparecem abertas.
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const filtering = reference !== null || filter.trim() !== '';
-  const allFamilies = useMemo(() => [...new Set(rows.map((row) => row.family))], [rows]);
-  const allExpanded = allFamilies.every((family) => expanded.has(family));
+  const allGroups = useMemo(() => [...new Set(rows.map((row) => row.game))], [rows]);
+  const allExpanded = allGroups.every((family) => expanded.has(family));
 
-  const toggleFamily = (family: string) =>
+  const toggleGroup = (family: string) =>
     setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(family)) next.delete(family);
@@ -114,7 +126,7 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
 
   /** Abre as famílias destas linhas (as que voltaram com erro): o erro não fica escondido. */
   const expandRows = (keys: readonly string[]) => {
-    const families = rows.filter((row) => keys.includes(row.key)).map((row) => row.family);
+    const families = rows.filter((row) => keys.includes(row.key)).map((row) => row.game);
     if (families.length > 0) setExpanded((prev) => new Set([...prev, ...families]));
   };
 
@@ -193,8 +205,8 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
   const groups = GAMES.map((game) => ({
     ...game,
     title: reference ? QUOTE_VIEWS[reference] : game.title,
-    families: groupQuoteRows(visible.filter((row) => row.game === game.id)),
-  })).filter((group) => group.families.length > 0);
+    rows: visible.filter((row) => row.game === game.id),
+  })).filter((group) => group.rows.length > 0);
 
   return (
     <section aria-label="Valores de pagamento" className="flex flex-col gap-3">
@@ -224,7 +236,7 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
             <Button
               type="button"
               variant="ghost"
-              onClick={() => setExpanded(allExpanded ? new Set() : new Set(allFamilies))}
+              onClick={() => setExpanded(allExpanded ? new Set() : new Set(allGroups))}
             >
               {allExpanded ? <ChevronsDownUp /> : <ChevronsUpDown />}
               {allExpanded ? 'Recolher todas' : 'Expandir todas'}
@@ -255,127 +267,123 @@ export function QuoteValuesTable({ table, canManage, onEditingChange }: QuoteVal
         </p>
       )}
 
-      <div className="overflow-hidden rounded-md border">
-        <Table aria-label={`Tabela de pagamento ${current.name}`} aria-busy={pending || undefined}>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-16 sm:w-28">Código</TableHead>
-              <TableHead>Descrição</TableHead>
-              <TableHead className="w-28 text-right whitespace-normal sm:w-48">Valor do pagamento (R$)</TableHead>
-            </TableRow>
-          </TableHeader>
-          {groups.length > 0 && (
-            <TableBody>
-              {groups.map((group) => (
-                <Fragment key={group.id}>
-                  <TableRow className="bg-muted/40 hover:bg-muted/40">
-                    <TableHead colSpan={3} scope="colgroup" className="h-9 text-xs">
-                      {group.title} <span className="font-normal text-muted-foreground">· {group.hint}</span>
-                    </TableHead>
-                  </TableRow>
-                  {group.families.map((family) => {
-                    const open = filtering || expanded.has(family.id);
-                    const changes = family.rows.filter(
-                      (row) => draft[row.key] !== undefined && draft[row.key] !== row.prizeCents,
-                    ).length;
-                    const failed = family.rows.some((row) => errors[row.key]);
-                    return (
-                      <Fragment key={family.id}>
-                        <TableRow className="hover:bg-transparent">
-                          <TableHead colSpan={3} scope="colgroup" className="h-auto p-0">
-                            <button
-                              type="button"
-                              aria-expanded={open}
-                              disabled={filtering}
-                              onClick={() => toggleFamily(family.id)}
-                              className="flex w-full items-center gap-2 px-2 py-2 text-left text-sm font-medium outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:hover:bg-transparent"
+      <div
+        role="group"
+        aria-label={`Tabela de pagamento ${current.name}`}
+        aria-busy={pending || undefined}
+        className="space-y-5"
+      >
+        {groups.map((group) => {
+          const open = filtering || expanded.has(group.id);
+          const changes = group.rows.filter(
+            (row) => draft[row.key] !== undefined && draft[row.key] !== row.prizeCents,
+          ).length;
+          const failed = group.rows.some((row) => errors[row.key]);
+          return (
+            <div key={group.id} className="overflow-hidden rounded-xl border bg-card shadow-sm">
+              <button
+                type="button"
+                aria-expanded={open}
+                disabled={filtering}
+                onClick={() => toggleGroup(group.id)}
+                className="flex w-full items-center gap-3 px-4 py-4 text-left text-sm font-medium outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:hover:bg-transparent"
+              >
+                {open ? (
+                  <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                ) : (
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                )}
+                <span className="min-w-0">
+                  <span className="block text-base font-semibold">{group.title}</span>{' '}
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {group.rows.length} {plural(group.rows.length, 'código', 'códigos')} · {group.hint}
+                  </span>
+                </span>
+                <span className="ms-auto flex gap-1">
+                  {changes > 0 && (
+                    <Badge variant="secondary">
+                      {changes} {plural(changes, 'alterado', 'alterados')}
+                    </Badge>
+                  )}
+                  {failed && <Badge variant="destructive">Com erro</Badge>}
+                </span>
+              </button>
+              {open && (
+                <div className="border-t">
+                  <Table aria-label={group.title}>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-16 sm:w-28">Código</TableHead>
+                        <TableHead>Descrição</TableHead>
+                        <TableHead className="w-28 text-right whitespace-normal sm:w-48">
+                          Valor do pagamento (R$)
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+
+                    <TableBody>
+                      {group.rows.map((row) => {
+                        const value = draft[row.key] ?? row.prizeCents;
+                        const error = errors[row.key];
+                        const changed = value !== row.prizeCents;
+                        const id = row.key.replace(/:/g, '-');
+                        const errorId = `quote-${id}-error`;
+                        const hintId = row.hint ? `quote-${id}-hint` : undefined;
+                        const describedBy = [error ? errorId : null, hintId].filter(Boolean).join(' ');
+                        return (
+                          <Fragment key={row.key}>
+                            <TableRow
+                              data-changed={changed || undefined}
+                              className={cn(changed && 'bg-accent/50', row.hint && 'border-b-0')}
                             >
-                              {open ? (
-                                <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                              ) : (
-                                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                              )}
-                              {family.title}{' '}
-                              <span className="font-normal text-muted-foreground">
-                                · {family.rows.length} {plural(family.rows.length, 'código', 'códigos')}
-                              </span>
-                              <span className="ms-auto flex gap-1">
-                                {changes > 0 && (
-                                  <Badge variant="secondary">
-                                    {changes} {plural(changes, 'alterado', 'alterados')}
-                                  </Badge>
+                              <TableCell className="ps-4 font-mono text-xs font-medium sm:ps-8">{row.code}</TableCell>
+                              <TableCell className="whitespace-normal">{row.description}</TableCell>
+                              <TableCell className="text-right tabular-nums">
+                                {editing ? (
+                                  <div className="ms-auto flex w-28 flex-col gap-1 sm:w-44">
+                                    <MoneyInput
+                                      aria-label={`Valor do pagamento ${row.code} (${row.description})`}
+                                      value={value}
+                                      allowZero
+                                      maxCents={MAX_QUOTE_PRIZE_CENTS}
+                                      onValueChange={(cents) => change(row, cents ?? 0)}
+                                      disabled={pending}
+                                      aria-invalid={!!error}
+                                      aria-describedby={describedBy || undefined}
+                                      className="h-8 text-right"
+                                    />
+                                    <FieldError id={errorId} message={error} />
+                                  </div>
+                                ) : row.prizeCents === 0 ? (
+                                  <span className="inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-muted-foreground">
+                                    <Badge variant="outline">Desligada</Badge>
+                                    {formatCents(0)}
+                                  </span>
+                                ) : (
+                                  formatCents(row.prizeCents)
                                 )}
-                                {failed && <Badge variant="destructive">Com erro</Badge>}
-                              </span>
-                            </button>
-                          </TableHead>
-                        </TableRow>
-                        {open &&
-                          family.rows.map((row) => {
-                            const value = draft[row.key] ?? row.prizeCents;
-                            const error = errors[row.key];
-                            const changed = value !== row.prizeCents;
-                            const id = row.key.replace(/:/g, '-');
-                            const errorId = `quote-${id}-error`;
-                            const hintId = row.hint ? `quote-${id}-hint` : undefined;
-                            const describedBy = [error ? errorId : null, hintId].filter(Boolean).join(' ');
-                            return (
-                              <Fragment key={row.key}>
-                                <TableRow
-                                  data-changed={changed || undefined}
-                                  className={cn(changed && 'bg-accent/50', row.hint && 'border-b-0')}
-                                >
-                                  <TableCell className="ps-4 font-mono text-xs font-medium sm:ps-8">
-                                    {row.code}
-                                  </TableCell>
-                                  <TableCell className="whitespace-normal">{row.description}</TableCell>
-                                  <TableCell className="text-right tabular-nums">
-                                    {editing ? (
-                                      <div className="ms-auto flex w-28 flex-col gap-1 sm:w-44">
-                                        <MoneyInput
-                                          aria-label={`Valor do pagamento ${row.code} (${row.description})`}
-                                          value={value}
-                                          allowZero
-                                          maxCents={MAX_QUOTE_PRIZE_CENTS}
-                                          onValueChange={(cents) => change(row, cents ?? 0)}
-                                          disabled={pending}
-                                          aria-invalid={!!error}
-                                          aria-describedby={describedBy || undefined}
-                                          className="h-8 text-right"
-                                        />
-                                        <FieldError id={errorId} message={error} />
-                                      </div>
-                                    ) : row.prizeCents === 0 ? (
-                                      <span className="inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-muted-foreground">
-                                        <Badge variant="outline">Desligada</Badge>
-                                        {formatCents(0)}
-                                      </span>
-                                    ) : (
-                                      formatCents(row.prizeCents)
-                                    )}
-                                  </TableCell>
-                                </TableRow>
-                                {/* Dica abaixo da linha, na largura toda (no celular não espreme a descrição). */}
-                                {row.hint && (
-                                  <TableRow className={cn('hover:bg-transparent', changed && 'bg-accent/50')}>
-                                    <TableCell colSpan={3} className="ps-4 pt-0 whitespace-normal sm:ps-8">
-                                      <p id={hintId} className="max-w-prose text-xs text-muted-foreground">
-                                        {row.hint}
-                                      </p>
-                                    </TableCell>
-                                  </TableRow>
-                                )}
-                              </Fragment>
-                            );
-                          })}
-                      </Fragment>
-                    );
-                  })}
-                </Fragment>
-              ))}
-            </TableBody>
-          )}
-        </Table>
+                              </TableCell>
+                            </TableRow>
+                            {/* Dica abaixo da linha, na largura toda (no celular não espreme a descrição). */}
+                            {row.hint && (
+                              <TableRow className={cn('hover:bg-transparent', changed && 'bg-accent/50')}>
+                                <TableCell colSpan={3} className="ps-4 pt-0 whitespace-normal sm:ps-8">
+                                  <p id={hintId} className="max-w-prose text-xs text-muted-foreground">
+                                    {row.hint}
+                                  </p>
+                                </TableCell>
+                              </TableRow>
+                            )}
+                          </Fragment>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </div>
+          );
+        })}
         {groups.length === 0 && (
           <p role="status" className="border-t px-4 py-8 text-center text-sm text-muted-foreground">
             {filter.trim() ? 'Nenhuma modalidade encontrada para esse filtro.' : 'Tabela sem modalidades.'}
