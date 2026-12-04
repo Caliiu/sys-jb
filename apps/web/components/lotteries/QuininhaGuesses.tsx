@@ -81,7 +81,7 @@ export default function QuininhaGuesses({
           <ul className="mt-3 space-y-2">
             {guesses.map((guess, index) => (
               <li key={index} className="flex items-center gap-2 rounded-xl bg-slate-50 p-2">
-                <div className="flex min-w-0 flex-1 flex-wrap justify-center gap-1">
+                <div className="flex min-w-0 flex-1 flex-wrap justify-start gap-1">
                   {guess.map((number) => (
                     <GuessPill key={number} value={number} />
                   ))}

@@ -212,7 +212,7 @@ export default function PalpitesScreen({ ticket, sold, onPurchased, onSoldOut, o
 
         <h2 className="text-[14px] text-gray-600 mt-4">Seus palpites</h2>
         {selected.length > 0 && (
-          <ul aria-label="Seus palpites" className="mt-2 flex max-h-24 flex-wrap justify-center gap-2 overflow-y-auto">
+          <ul aria-label="Seus palpites" className="mt-2 flex max-h-24 flex-wrap justify-start gap-2 overflow-y-auto">
             {selected.map((value) => (
               <li key={value}>
                 <GuessPill value={palpiteLabel(mode.id, value)}

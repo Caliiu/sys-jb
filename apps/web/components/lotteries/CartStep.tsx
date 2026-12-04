@@ -282,7 +282,7 @@ function EditItemSheet({
       <div className="mt-1">
         <GuessInput modality={item.modality} guesses={guesses} onChange={setGuesses} inputClassName="h-12 bg-gray-50" />
       </div>
-      <ul aria-label="Palpites da aposta" className="mt-1 flex flex-wrap justify-center gap-2">
+      <ul aria-label="Palpites da aposta" className="mt-1 flex flex-wrap justify-start gap-2">
         {guesses.map((guess) => (
           <li key={guess}>
             <GuessPill value={formatGuess(item.modality, guess)} remove={{

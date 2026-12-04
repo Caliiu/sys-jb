@@ -307,12 +307,9 @@ export default function LotteriesScreen({
   }
 
   function toggleDay(day: LotteryDay) {
-    if (selectedDays.some(({ date }) => date === day.date)) {
-      setSelectedDays(selectedDays.filter(({ date }) => date !== day.date));
-      setDrawsByDate({ ...drawsByDate, [day.date]: [] });
-    } else {
-      setSelectedDays([...selectedDays, day].sort((a, b) => a.date.localeCompare(b.date)));
-    }
+    const alreadySelected = selectedDays[0]?.date === day.date;
+    setSelectedDays(alreadySelected ? [] : [day]);
+    setDrawsByDate({});
     purchaseKey.current = null;
   }
 

@@ -419,72 +419,35 @@ describe('Loterias', { timeout: 20_000 }, () => {
     }
   });
 
-  it('usa o mesmo carrinho em duas datas, revisa os subtotais e envia uma compra', async () => {
+  it('troca a data do carrinho sem levar as extrações da data anterior', async () => {
     place.mockResolvedValue({ ok: false, code: 'INSUFFICIENT_FUNDS', message: 'Saldo indisponível' });
     renderScreen();
-    // A ordem da revisão segue o calendário, mesmo selecionando a última data primeiro.
-    await buildCart('30/09/2026', '29/09/2026');
-    expect(heading()).toBe('Carrinho');
-    expect(screen.getByRole('region', { name: 'Subtotal por loteria' })).toHaveTextContent(/R\$\s*1,00/);
+    await buildCart('29/09/2026');
     await click('Avançar');
-    expect(heading()).toBe('Loterias');
-    expect(screen.getByRole('button', { name: 'Avançar' })).toBeDisabled();
     await click(/^RIO\/FEDERAL/);
     await userEvent.click(screen.getByRole('checkbox', { name: /LT PT RIO 14HS/ }));
     await click('Alterar datas');
-    expect(heading()).toBe('Data');
-    expect(screen.getByRole('button', { name: /29\/09\/2026/, pressed: true })).toBeInTheDocument();
+
+    await click(/30\/09\/2026/);
+    expect(screen.getByRole('button', { name: /29\/09\/2026/, pressed: false })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /30\/09\/2026/, pressed: true })).toBeInTheDocument();
     await click('Avançar');
-    expect(heading()).toBe('Carrinho');
     expect(screen.getByRole('list', { name: 'Suas apostas' })).toHaveTextContent('3452');
     await click('Avançar');
     await click(/^RIO\/FEDERAL/);
-    expect(screen.getByRole('checkbox', { name: /LT PT RIO 14HS/ })).toBeChecked();
-    await click('Avançar');
-    expect(heading()).toBe('Loterias');
-    expect(screen.getByRole('button', { name: 'Avançar' })).toBeDisabled();
-    if (!screen.queryByRole('list', { name: 'Extrações RIO/FEDERAL' })) await click(/^RIO\/FEDERAL/);
+    expect(screen.getByRole('checkbox', { name: /LT PT RIO 14HS/ })).not.toBeChecked();
     await userEvent.click(screen.getByRole('checkbox', { name: /LT PT RIO 09HS/ }));
     await userEvent.click(screen.getByRole('checkbox', { name: /LT PT RIO 11HS/ }));
     await click('Avançar');
 
     expect(heading()).toBe('Finalizar');
-    const firstDay = within(screen.getByRole('region', { name: 'Apostas de 29/09/2026' }));
-    const secondDay = within(screen.getByRole('region', { name: 'Apostas de 30/09/2026' }));
-    expect(firstDay.getByRole('article', { name: 'Resumo LT PT RIO 14HS' })).toHaveTextContent('3452');
-    expect(secondDay.getByRole('article', { name: 'Resumo LT PT RIO 09HS' })).toHaveTextContent('3452');
-    expect(secondDay.getByRole('article', { name: 'Resumo LT PT RIO 11HS' })).toHaveTextContent('3452');
-    expect(firstDay.getByText(/Subtotal do dia/)).toHaveTextContent(/R\$\s*1,00/);
-    expect(secondDay.getByText(/Subtotal do dia/)).toHaveTextContent(/R\$\s*2,00/);
-    expect(screen.getByRole('region', { name: 'Total a pagar' })).toHaveTextContent(/R\$\s*3,00/);
-
+    expect(screen.getByRole('article', { name: 'Resumo LT PT RIO 09HS' })).toHaveTextContent('3452');
     await click('Finalizar');
-    expect(place).toHaveBeenCalledExactlyOnceWith({
-      idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/),
-      giftGuess: null,
-      game: 'tradicional',
-      selections: [
-        { drawDate: '2026-09-29', draws: [{ name: 'LT PT RIO 14HS', hour: 14 }] },
-        {
-          drawDate: '2026-09-30',
-          draws: [
-            { name: 'LT PT RIO 09HS', hour: 9 },
-            { name: 'LT PT RIO 11HS', hour: 11 },
-          ],
-        },
-      ],
-      items: [
-        {
-          modality: 'milhar',
-          placement: 'p1',
-          guesses: ['3452'],
-          amountCents: 100,
-          split: 'total',
-          quoteCents: 800000,
-        },
-      ],
-    });
+    expect(place).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      drawDate: '2026-09-30',
+      draws: [{ name: 'LT PT RIO 09HS', hour: 9 }, { name: 'LT PT RIO 11HS', hour: 11 }],
+    }));
+    expect(place.mock.calls[0]?.[0]).not.toHaveProperty('selections');
   });
 
   it('reabrir a aposta e avançar de novo não a duplica no carrinho', async () => {

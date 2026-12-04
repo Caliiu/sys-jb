@@ -34,7 +34,7 @@ export function GuessChips({
   onRemove: (guess: string) => void;
 }) {
   return (
-    <ul aria-label="Meus palpites" className="flex flex-wrap justify-center gap-2">
+    <ul aria-label="Meus palpites" className="flex flex-wrap justify-start gap-2">
       {guesses.map((guess) => (
         <li key={guess} className="min-w-0">
           <GuessPill value={formatGuess(modality, guess)}
