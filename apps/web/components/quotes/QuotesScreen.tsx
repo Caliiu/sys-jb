@@ -6,6 +6,7 @@ import {
   FAZENDINHA_MODE_CODES,
   FAZENDINHA_MODES,
   type PublicQuotes,
+  type TraditionalQuoteModality,
   isCaixaGame,
 } from '@sysjb/contracts';
 import { ChevronRight } from 'lucide-react';
@@ -16,15 +17,19 @@ import { quotesReceipt } from '@/lib/quotes-pdf';
 import { ROUTES } from '@/lib/routes';
 import ReceiptScreen from '../receipt/ReceiptScreen';
 import SectionBar from '../section/SectionBar';
-import { useToast } from '../ui/Toast';
 
-type Game = 'tradicional' | 'fazendinha' | CaixaGame;
+type Game = 'tradicional' | 'tradicional-10' | 'uruguaia' | 'fazendinha' | CaixaGame;
 
-/** Jogos da lista (os que ainda não existem no sistema avisam "em breve"). */
-const GAMES: Array<{ label: string; game?: Game }> = [
+const TRADICIONAL_10_REPORT = [
+  'unidade', 'grupo', 'dezena', 'centena', 'milhar', 'duque_gp', 'terno_gp', 'quadra_gp',
+  'quina_gp_8_5', 'sena_gp_10_6', 'duque_dez', 'terno_dez_seco', 'terno_dez', 'palpitao',
+  'passe_vai', 'passe_vai_vem',
+] as const satisfies readonly TraditionalQuoteModality[];
+
+const GAMES: Array<{ label: string; game: Game }> = [
   { label: 'TRADICIONAL', game: 'tradicional' },
-  { label: 'TRADICIONAL 1/10' },
-  { label: 'LOT. URUGUAIA' },
+  { label: 'TRADICIONAL 1/10', game: 'tradicional-10' },
+  { label: 'LOT. URUGUAIA', game: 'uruguaia' },
   { label: 'QUININHA', game: 'quininha' },
   { label: 'SENINHA', game: 'seninha' },
   { label: 'SUPER15', game: 'super15' },
@@ -33,6 +38,8 @@ const GAMES: Array<{ label: string; game?: Game }> = [
 
 const GAME_TITLES: Record<Game, string> = {
   tradicional: 'Tradicional',
+  'tradicional-10': 'Tradicional 1/10',
+  uruguaia: 'Lot. Uruguaia',
   fazendinha: 'Fazendinha',
   quininha: CAIXA_GAME_INFO.quininha.label,
   seninha: CAIXA_GAME_INFO.seninha.label,
@@ -49,6 +56,14 @@ interface QuotesScreenProps {
 /** Linhas da tabela de um jogo: rótulo e prêmio para o valor indicado. Prêmio 0 = não oferecido. */
 function rowsFor(quotes: PublicQuotes, game: Game): Array<{ label: string; prizeCents: number }> {
   if (game === 'tradicional') return quotes.traditional.map((q) => ({ label: q.label, prizeCents: q.prizeCents }));
+  if (game === 'tradicional-10' || game === 'uruguaia') {
+    const byModality = new Map(quotes.traditional.map((quote) => [quote.modality, quote]));
+    return TRADICIONAL_10_REPORT.flatMap((modality) => {
+      if (game === 'uruguaia' && modality === 'milhar') return [];
+      const quote = byModality.get(modality);
+      return quote ? [{ label: quote.label, prizeCents: quote.prizeCents }] : [];
+    });
+  }
   // Quininha, Seninha e Super15: prêmio para cada R$ 1,00 com N dezenas marcadas.
   if (isCaixaGame(game)) {
     return quotes.caixa.filter((q) => q.game === game).map((q) => ({ label: q.label, prizeCents: q.prizeCents }));
@@ -66,7 +81,6 @@ function rowsFor(quotes: PublicQuotes, game: Game): Array<{ label: string; prize
 
 /** Relatórios > Cotações: lista de jogos e a tabela de prêmios da banca de cada um. */
 export default function QuotesScreen({ quotes, sellerId, nowIso }: QuotesScreenProps) {
-  const toast = useToast();
   const [game, setGame] = useState<Game | null>(null);
 
   if (!game) {
@@ -80,7 +94,6 @@ export default function QuotesScreen({ quotes, sellerId, nowIso }: QuotesScreenP
                 <button
                   type="button"
                   onClick={() => {
-                    if (!item.game) return toast.comingSoon(item.label);
                     setGame(item.game);
                     window.scrollTo(0, 0);
                   }}
@@ -98,6 +111,7 @@ export default function QuotesScreen({ quotes, sellerId, nowIso }: QuotesScreenP
   }
 
   const rows = rowsFor(quotes, game);
+  const dryBetNote = game === 'tradicional' || game === 'uruguaia';
   const valuePerUnit = formatBrl(100).replace(' ', '');
 
   const receipt = quotesReceipt({
@@ -105,7 +119,7 @@ export default function QuotesScreen({ quotes, sellerId, nowIso }: QuotesScreenP
     consultedAt: formatDateTimeSeconds(nowIso),
     tableLabel: quotes.tableLabel,
     valuePerUnit,
-    dryBetNote: game === 'tradicional',
+    dryBetNote,
     rows: rows.map((r) => ({ label: r.label, value: formatBrl(r.prizeCents) })),
   });
 
@@ -133,7 +147,7 @@ export default function QuotesScreen({ quotes, sellerId, nowIso }: QuotesScreenP
         </p>
       )}
 
-      {game === 'tradicional' && (
+      {dryBetNote && (
         <p className="px-3 py-3 border-b border-gray-200">
           Para <strong>Duque GP</strong> e <strong>Terno GP</strong>
           <br />

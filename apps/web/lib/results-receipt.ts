@@ -1,4 +1,4 @@
-import { type PublicDraw, type PublicLotteryResult, resultOfDraw } from '@sysjb/contracts';
+import { CAIXA_GAME_INFO, caixaContestLabel, type PublicCaixaResult, type PublicDraw, type PublicLotteryResult, resultOfDraw } from '@sysjb/contracts';
 import { formatCalendarDate } from './datetime';
 import type { ReceiptPdfContent, ReceiptSection } from './receipt-pdf';
 import { resultPrizeParts } from './result-format';
@@ -30,6 +30,7 @@ export interface ResultsReceiptInput {
   /** YYYY-MM-DD. */
   date: string;
   results: DrawResult[];
+  caixa?: PublicCaixaResult[];
   sellerId: number;
   /** "30/09/2026 09:34:40" */
   consultedAt: string;
@@ -54,6 +55,12 @@ export function resultsReceipt(input: ResultsReceiptInput): ReceiptPdfContent {
       };
     }),
   ]);
+  for (const result of input.caixa ?? []) {
+    draws.push([
+      { left: [{ text: `› ${CAIXA_GAME_INFO[result.game].contestName}`, bold: true }], right: caixaContestLabel(result.contest) },
+      { left: [{ text: result.numbers.join(' · '), bold: true }] },
+    ]);
+  }
   return {
     title: 'Resultados',
     sellerId: input.sellerId,

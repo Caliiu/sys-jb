@@ -6,15 +6,16 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { useLocalStorageItem } from '@/hooks/useLocalStorageItem';
 import { FAVORITES_KEY } from '@/lib/lotteries';
 
-interface DrawGroupsPickerProps {
+interface DrawGroupsPickerProps<T extends Pick<PublicDraw, 'name' | 'group'>> {
   /** Grupos na ordem do cadastro (os favoritos sobem para o topo). */
-  groups: DrawGroup<PublicDraw>[];
+  groups: DrawGroup<T>[];
   /** Chaves dos sorteios marcados (ver `keyOf`). */
   selected: string[];
   onChange: (keys: string[]) => void;
-  keyOf: (draw: PublicDraw) => string;
+  keyOf: (draw: T) => string;
   /** Informação à direita de cada sorteio (ex.: horário de venda na compra). */
-  aside?: (draw: PublicDraw) => ReactNode;
+  aside?: (draw: T) => ReactNode;
+  multipleOpen?: boolean;
 }
 
 /**
@@ -22,7 +23,9 @@ interface DrawGroupsPickerProps {
  * compra e nos resultados), contador de marcados e os sorteios do grupo com marcação redonda; vários podem ser
  * escolhidos.
  */
-export default function DrawGroupsPicker({ groups, selected, onChange, keyOf, aside }: DrawGroupsPickerProps) {
+export default function DrawGroupsPicker<T extends Pick<PublicDraw, 'name' | 'group'>>({
+  groups, selected, onChange, keyOf, aside, multipleOpen = false,
+}: DrawGroupsPickerProps<T>) {
   const favoritesItem = useLocalStorageItem(FAVORITES_KEY);
   const favorites = useMemo<string[]>(() => {
     try {
@@ -32,7 +35,7 @@ export default function DrawGroupsPicker({ groups, selected, onChange, keyOf, as
       return [];
     }
   }, [favoritesItem.raw]);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string[]>([]);
 
   const sorted = [...groups].sort((a, b) => Number(favorites.includes(b.label)) - Number(favorites.includes(a.label)));
 
@@ -47,7 +50,7 @@ export default function DrawGroupsPicker({ groups, selected, onChange, keyOf, as
     <ul aria-label="Loterias" className="space-y-3">
       {sorted.map((group) => {
         const count = group.draws.filter((d) => selected.includes(keyOf(d))).length;
-        const isOpen = open === group.label;
+        const isOpen = open.includes(group.label);
         const favorite = favorites.includes(group.label);
         const panelId = `draws-${group.label.replace(/[^A-Za-z0-9]+/g, '-')}`;
         return (
@@ -66,7 +69,7 @@ export default function DrawGroupsPicker({ groups, selected, onChange, keyOf, as
               </button>
               <button
                 type="button"
-                onClick={() => setOpen(isOpen ? null : group.label)}
+                onClick={() => setOpen(isOpen ? open.filter((label) => label !== group.label) : multipleOpen ? [...open, group.label] : [group.label])}
                 aria-expanded={isOpen}
                 aria-controls={panelId}
                 className="flex flex-1 items-center gap-2 text-left"

@@ -63,10 +63,10 @@ describe('Resultado loterias: uma rota só', () => {
     flow();
 
     // Dia: hoje e os 7 anteriores.
-    expect(screen.getByRole('heading', { name: 'Resultados' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Voltar para resultados' })).toHaveAttribute('href', '/resultados');
-    const days = within(screen.getByRole('navigation', { name: 'Resultados' })).getAllByRole('button');
-    expect(days.map((b) => b.textContent)).toEqual([
+    expect(screen.getByRole('heading', { name: 'Data' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Voltar ao início' })).toHaveAttribute('href', '/');
+    const days = within(screen.getByRole('list', { name: 'Datas' })).getAllByRole('button');
+    expect(days.map((b) => b.textContent?.slice(0, 10))).toEqual([
       '30/09/2026',
       '29/09/2026',
       '28/09/2026',
@@ -78,7 +78,7 @@ describe('Resultado loterias: uma rota só', () => {
     ]);
 
     // Loterias do dia: marca na ordem inversa do cadastro.
-    await ui.click(screen.getByRole('button', { name: '30/09/2026' }));
+    await ui.click(screen.getByRole('button', { name: /30\/09\/2026/ }));
     expect(screen.getByRole('heading', { name: 'Loterias' })).toBeInTheDocument();
     await ui.click(screen.getByRole('button', { name: /^RIO\/FEDERAL/ }));
     await ui.click(screen.getByRole('checkbox', { name: 'LT FEDERAL' }));
@@ -88,7 +88,8 @@ describe('Resultado loterias: uma rota só', () => {
     // Resultado: só as escolhidas que já têm resultado, com número, grupo e bicho.
     expect(await screen.findByText('7.977 G.20')).toBeInTheDocument();
     expect(loadResultsAction).toHaveBeenCalledExactlyOnceWith('2026-09-30');
-    expect(screen.getByRole('heading', { name: 'Resultados' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Resultado' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Apostar agora' })).toHaveAttribute('href', '/loterias');
     expect(screen.getByText('LT PT RIO 09HS')).toBeInTheDocument();
     expect(screen.queryByText('LT FEDERAL')).toBeNull();
     expect(screen.getByText('VENDEDOR: 1366864')).toBeInTheDocument();
@@ -107,7 +108,7 @@ describe('Resultado loterias: uma rota só', () => {
     expect(screen.getByRole('heading', { name: 'Loterias' })).toBeInTheDocument();
     expect(screen.getByLabelText('2 escolhidas')).toBeInTheDocument();
     await ui.click(screen.getByRole('button', { name: 'Voltar para as datas' }));
-    expect(screen.getByRole('navigation', { name: 'Resultados' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Datas' })).toBeInTheDocument();
   });
 
   it('o link da notificação abre direto no resultado e o endereço fica /resultados/loterias', () => {
@@ -120,6 +121,27 @@ describe('Resultado loterias: uma rota só', () => {
     });
     expect(screen.getByText('7.977 G.20')).toBeInTheDocument();
     expect(window.location.pathname + window.location.search).toBe('/resultados/loterias');
+  });
+
+  it('consulta um concurso da Caixa pela data sem usar a consulta de extrações tradicionais', async () => {
+    const ui = userEvent.setup();
+    renderWithProviders(withInvite(
+      <ResultsFlow nowIso={NOW} schedule={TEST_SCHEDULE} sellerId={1366864}
+        start={{ step: 'draws', date: '2026-09-30', selected: [] }}
+        caixaResults={[
+          { game: 'quininha', contest: 6800, drawDate: '2026-09-30', numbers: ['01', '02', '03', '04', '05'] },
+          { game: 'super15', contest: 3800, drawDate: '2026-09-29', numbers: [] },
+        ]} />,
+    ));
+    await ui.click(screen.getByRole('button', { name: /^RIO\/FEDERAL/ }));
+    await ui.click(screen.getByRole('button', { name: /^LOTERIAS CAIXA/ }));
+    expect(screen.getByRole('list', { name: 'Extrações RIO/FEDERAL' })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'LOTOFÁCIL' })).not.toBeInTheDocument();
+    await ui.click(screen.getByRole('checkbox', { name: 'QUINA' }));
+    await ui.click(screen.getByRole('button', { name: 'Avançar' }));
+    expect(await screen.findByText('Concurso 6800')).toBeInTheDocument();
+    expect(screen.getByText('01 · 02 · 03 · 04 · 05')).toBeInTheDocument();
+    expect(loadResultsAction).not.toHaveBeenCalled();
   });
 
   it('falha na consulta avisa e continua nas loterias; sessão encerrada vai para o login', async () => {
@@ -162,7 +184,7 @@ describe('Resultado loterias: escolha das extrações', () => {
         .getAllByRole('button', { expanded: false })
         .map((b) => b.textContent),
     ).toEqual(['RIO/FEDERAL0', 'NACIONAL0', 'BAHIA0', 'CAPITAL0']);
-    expect(screen.getByRole('button', { name: 'Avançar' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Selecione uma loteria' })).toBeDisabled();
 
     await ui.click(screen.getByRole('button', { name: /^RIO\/FEDERAL/ }));
     const panel = screen.getByRole('list', { name: 'Extrações RIO/FEDERAL' });
@@ -184,7 +206,7 @@ describe('Resultado loterias: escolha das extrações', () => {
     expect(screen.getByLabelText('1 escolhida')).toBeInTheDocument();
     await ui.click(screen.getByRole('button', { name: /^RIO\/FEDERAL/ }));
     await ui.click(screen.getByRole('checkbox', { name: 'LT PT RIO 09HS' }));
-    expect(screen.getByRole('button', { name: 'Avançar' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Selecione uma loteria' })).toBeDisabled();
   });
 
   it('consultando: o botão fica desabilitado', () => {
@@ -199,6 +221,14 @@ describe('Resultado loterias: escolha das extrações', () => {
     const groups = within(screen.getByRole('list', { name: 'Loterias' })).getAllByRole('listitem');
     expect(groups[0]).toHaveTextContent('BAHIA');
     expect(JSON.parse(window.localStorage.getItem('sysjb:lottery-favorites')!)).toEqual(['BAHIA']);
+  });
+
+  it('permite fechar o aviso de favoritos e guarda a escolha', async () => {
+    drawsScreen();
+    expect(screen.getByText(/Toque na estrela para favoritar/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Fechar dica de favoritos' }));
+    expect(screen.queryByText(/Toque na estrela para favoritar/)).not.toBeInTheDocument();
+    expect(window.localStorage.getItem('sysjb:results:favorite-draws-hint-dismissed')).toBe('1');
   });
 
   it('dia sem loterias avisa', () => {
@@ -219,7 +249,7 @@ describe('Resultado loterias: resultado', () => {
     renderWithProviders(
       withInvite(<ResultsScreen back={{ onClick: onBack, label: 'Voltar para as loterias' }} receipt={receipt} />),
     );
-    expect(screen.getByRole('heading', { name: 'Resultados' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Resultado' })).toBeInTheDocument();
     expect(screen.getByText('VENDEDOR: 1366864')).toBeInTheDocument();
     expect(screen.getByText('30/09/2026 09:34:40')).toBeInTheDocument();
     expect(screen.getByText('30/09/2026')).toBeInTheDocument();

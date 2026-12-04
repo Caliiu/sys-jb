@@ -14,6 +14,7 @@ export const ROUTES = {
   caixaResults: CAIXA_RESULTS_VIEW_PATH,
   reports: '/relatorios',
   quotes: '/relatorios/cotacoes',
+  quotedNumbers: '/relatorios/cotadas',
   balanceReport: '/relatorios/saldo',
   lotteryMovement: '/relatorios/movimento',
   puleLookup: '/relatorios/pule',

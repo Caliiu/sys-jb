@@ -61,10 +61,9 @@ describe('SectionMenuPage', () => {
     expect(screen.getByRole('link', { name: 'Cotações' })).toHaveAttribute('href', '/relatorios/cotacoes');
   });
 
-  it('atalho sem página avisa "em breve"', async () => {
+  it('Cotadas leva à página do relatório', () => {
     renderWithProviders(<SectionMenuPage tenant={tenant} user={user} menu={REPORTS_MENU} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Cotadas' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Cotadas: disponível em breve.');
+    expect(screen.getByRole('link', { name: 'Cotadas' })).toHaveAttribute('href', '/relatorios/cotadas');
   });
 
   it('voltar leva ao início e o menu lateral abre', async () => {

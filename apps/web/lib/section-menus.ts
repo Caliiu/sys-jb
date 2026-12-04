@@ -29,7 +29,7 @@ export const REPORTS_MENU: SectionMenu = {
     { label: 'Consultar pule', href: ROUTES.puleLookup },
     { label: 'Movimento loterias', href: ROUTES.lotteryMovement },
     { label: 'Cotações', href: ROUTES.quotes },
-    { label: 'Cotadas' },
+    { label: 'Cotadas', href: ROUTES.quotedNumbers },
   ],
 };
 

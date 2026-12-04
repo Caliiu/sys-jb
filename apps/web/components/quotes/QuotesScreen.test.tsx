@@ -25,7 +25,7 @@ function renderScreen() {
 }
 
 describe('Relatórios > Cotações', () => {
-  it('lista os jogos; os que ainda não existem avisam "em breve"', async () => {
+  it('lista os jogos e abre as 15 cotações da Lot. Uruguaia', async () => {
     renderScreen();
     expect(screen.getByRole('heading', { level: 1, name: 'Cotações' })).toBeInTheDocument();
     const games = within(screen.getByRole('list', { name: 'Jogos' })).getAllByRole('button');
@@ -39,7 +39,16 @@ describe('Relatórios > Cotações', () => {
       'FAZENDINHA',
     ]);
     await userEvent.click(screen.getByRole('button', { name: 'LOT. URUGUAIA' }));
-    expect(screen.getByRole('status')).toHaveTextContent('LOT. URUGUAIA: disponível em breve.');
+    const table = screen.getByRole('table', { name: 'Cotações Lot. Uruguaia' });
+    expect(within(table).getAllByRole('row')).toHaveLength(15);
+    const main = screen.getByRole('main');
+    expect(main).toHaveTextContent(/Tabela de cotação\s*800\/1\/8000/);
+    expect(main).toHaveTextContent(/Valor pra cada\s*R\$1,00/);
+    expect(main).toHaveTextContent(/Duque GP.*Terno GP.*aposta seca/);
+    expect(rowOf('DUQUE GP')).toHaveTextContent('R$ 180,00');
+    expect(rowOf('TERNO GP')).toHaveTextContent('R$ 1.800,00');
+    expect(rowOf('TERNO DEZ SECO')).toHaveTextContent('R$ 10.000,00');
+    expect(screen.queryByRole('rowheader', { name: 'MILHAR' })).not.toBeInTheDocument();
   });
 
   it('Quininha, Seninha e Super15: os códigos da tabela de pagamentos com o prêmio para R$ 1,00', async () => {
@@ -52,6 +61,18 @@ describe('Relatórios > Cotações', () => {
     await userEvent.click(screen.getByRole('button', { name: 'SUPER15' }));
     expect(rowOf('SUPER15 17D')).toHaveTextContent('R$ 5.000,00');
     expect(rowOf('SUPER15 23D')).toHaveTextContent('R$ 3,00');
+  });
+
+  it('mostra as 16 cotações da Tradicional 1/10', async () => {
+    renderScreen();
+    await userEvent.click(screen.getByRole('button', { name: 'TRADICIONAL 1/10' }));
+    const table = screen.getByRole('table', { name: 'Cotações Tradicional 1/10' });
+    expect(within(table).getAllByRole('row')).toHaveLength(16);
+    expect(screen.getByRole('main')).toHaveTextContent(/Tabela de cotação\s*800\/1\/8000/);
+    expect(screen.getByRole('main')).toHaveTextContent(/Valor pra cada\s*R\$1,00/);
+    expect(rowOf('UNIDADE')).toHaveTextContent('R$ 8,00');
+    expect(rowOf('TERNO DEZ SECO')).toHaveTextContent('R$ 10.000,00');
+    expect(rowOf('PASSE VAI VEM')).toHaveTextContent('R$ 45,00');
   });
 
   it('Tradicional: cabeçalho do vendedor, tabela 800/1/8000, aviso do Duque/Terno e os prêmios', async () => {

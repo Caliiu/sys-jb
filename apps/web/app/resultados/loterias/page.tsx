@@ -4,6 +4,7 @@ import ResultsFlow, { type ResultsStep } from '@/components/results/ResultsFlow'
 import PlayerShell from '@/components/section/PlayerShell';
 import { TenantUnavailable } from '@/components/ui/Notice';
 import { loadDraws } from '@/lib/draws';
+import { loadCaixaResults } from '@/lib/caixa';
 import { resolveRequest } from '@/lib/request-context';
 import { loadResults } from '@/lib/results';
 import { parseResultDrawIds } from '@/lib/routes';
@@ -24,7 +25,7 @@ export default async function Page({
   if (!ctx.ok) return <TenantUnavailable hostname={ctx.hostname} message={ctx.message} />;
   if (!ctx.me) unauthorized();
 
-  const schedule = await loadDraws(ctx.hostname);
+  const [schedule, caixa] = await Promise.all([loadDraws(ctx.hostname), loadCaixaResults(ctx.hostname)]);
   if (!schedule) {
     return (
       <TenantUnavailable hostname={ctx.hostname} message="Não foi possível carregar as loterias. Tente novamente." />
@@ -50,7 +51,8 @@ export default async function Page({
 
   return (
     <PlayerShell tenant={ctx.tenant} inviteCode={ctx.me.inviteCode}>
-      <ResultsFlow nowIso={nowIso} schedule={schedule} sellerId={ctx.me.displayId} start={start} />
+      <ResultsFlow nowIso={nowIso} schedule={schedule} caixaResults={caixa?.results}
+        sellerId={ctx.me.displayId} start={start} />
     </PlayerShell>
   );
 }
