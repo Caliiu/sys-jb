@@ -18,7 +18,7 @@ export default function Header({ userName, unitId, menuOpen, menuId, onMenuClick
 
       <div className="flex-1 min-w-0">
         <p className="truncate text-base font-bold leading-tight text-white sm:text-lg">Olá, {userName}</p>
-        <p className="mt-1 text-xs leading-tight text-white/85">ID: {unitId}</p>
+        <p className="mt-1 text-xs leading-tight text-white/85">ID: <strong>{unitId}</strong></p>
       </div>
 
       <MenuButton open={menuOpen} controlsId={menuId} onClick={onMenuClick} />

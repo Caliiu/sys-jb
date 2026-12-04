@@ -246,8 +246,15 @@ export function BrandingFormCard({ branding, canManage }: BrandingFormProps) {
     else if (removeLogo) data.set('removeLogo', '1');
 
     startTransition(async () => {
-      const result = await saveBrandingAction(data);
+      const saving: ReturnType<typeof saveBrandingAction> = picked
+        ? fetch('/configuracoes/personalizacao/logo', { method: 'POST', body: data }).then((response) => response.json())
+        : saveBrandingAction(data);
+      const result = await saving.catch(() => null);
       setConfirming(false);
+      if (result === null) {
+        setMessage('Não foi possível confirmar o salvamento. Tente novamente. Se o erro persistir, atualize a página e selecione a imagem novamente.');
+        return;
+      }
       if (!result.ok) {
         if (result.code === 'SESSION_INVALID') router.replace(ADMIN_ROUTES.login);
         setErrors(result.fieldErrors ?? {});

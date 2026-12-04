@@ -1,5 +1,7 @@
 'use client';
 
+import GuessPill from '../ui/GuessPill';
+
 import { Inbox, Sparkles, Trash2 } from 'lucide-react';
 import { caixaBoard } from '@/lib/caixa-picker';
 
@@ -79,11 +81,9 @@ export default function QuininhaGuesses({
           <ul className="mt-3 space-y-2">
             {guesses.map((guess, index) => (
               <li key={index} className="flex items-center gap-2 rounded-xl bg-slate-50 p-2">
-                <div className="flex flex-1 flex-wrap gap-1">
+                <div className="flex min-w-0 flex-1 flex-wrap justify-center gap-1">
                   {guess.map((number) => (
-                    <span key={number} className="grid size-7 place-items-center rounded-full bg-brand-primary text-xs font-bold text-white">
-                      {number}
-                    </span>
+                    <GuessPill key={number} value={number} />
                   ))}
                 </div>
                 <button type="button" onClick={() => onRemove(index)} aria-label={`Remover palpite ${index + 1}`} className="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-brand-primary shadow-sm">

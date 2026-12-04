@@ -1,7 +1,7 @@
 import { type AdminBranding, DEFAULT_HOME_LAYOUT, type HomeLayout, ROLE_PERMISSIONS } from '@sysjb/contracts';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), prefetch: vi.fn() };
 vi.mock('next/navigation', () => ({
@@ -86,6 +86,7 @@ beforeEach(() => {
   URL.createObjectURL = vi.fn(() => 'blob:logo');
   URL.revokeObjectURL = vi.fn();
 });
+afterEach(() => vi.unstubAllGlobals());
 
 describe('Personalização: abas', () => {
   it('abas por permissão e aba aberta: a da URL se permitida, senão a primeira', () => {
@@ -157,7 +158,8 @@ describe('Personalização: Identidade visual', () => {
   });
 
   it('salva depois de confirmar: FormData com os campos e a logo nova; avisa e recarrega', async () => {
-    actions.saveBrandingAction.mockResolvedValue({ ok: true, data: { ...BRANDING, name: 'Sorte Grande' } });
+    const upload = vi.fn().mockResolvedValue(Response.json({ ok: true, data: { ...BRANDING, name: 'Sorte Grande' } }));
+    vi.stubGlobal('fetch', upload);
     renderTabs();
     const form = brandingForm();
     await userEvent.clear(within(form).getByLabelText('Nome da banca'));
@@ -173,11 +175,14 @@ describe('Personalização: Identidade visual', () => {
     expect(preview().querySelector('img')).toHaveAttribute('src', 'blob:logo');
 
     await userEvent.click(within(form).getByRole('button', { name: 'Salvar identidade visual' }));
-    expect(actions.saveBrandingAction).not.toHaveBeenCalled();
+    expect(upload).not.toHaveBeenCalled();
     expect(confirmDialog()).toHaveTextContent('Salvar a identidade visual?');
     await userEvent.click(within(confirmDialog()).getByRole('button', { name: 'Salvar' }));
 
-    const sent = actions.saveBrandingAction.mock.calls[0]![0] as FormData;
+    expect(upload).toHaveBeenCalledExactlyOnceWith('/configuracoes/personalizacao/logo', {
+      method: 'POST', body: expect.any(FormData),
+    });
+    const sent = upload.mock.calls[0]![1].body as FormData;
     expect(Object.fromEntries([...sent.entries()].filter(([key]) => key !== 'logo'))).toEqual({
       name: 'Sorte Grande',
       primaryColor: '#DF2120',
@@ -191,6 +196,18 @@ describe('Personalização: Identidade visual', () => {
     expect(toast.success).toHaveBeenCalledWith('Identidade visual salva. Os jogadores já veem a nova versão.');
     expect(router.refresh).toHaveBeenCalled();
     expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('mantém a logo selecionada se o envio falhar antes de confirmar o salvamento', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>Cloudflare</html>', { status: 403 })));
+    renderTabs();
+    const form = brandingForm();
+    await userEvent.upload(within(form).getByLabelText('Logo'), new File(['png'], 'logo.png', { type: 'image/png' }));
+    await userEvent.click(within(form).getByRole('button', { name: 'Salvar identidade visual' }));
+    await userEvent.click(within(confirmDialog()).getByRole('button', { name: 'Salvar' }));
+    expect(await within(form).findByText(/Não foi possível confirmar o salvamento/)).toBeInTheDocument();
+    expect(within(form).getByText('logo.png')).toBeInTheDocument();
+    expect(within(form).getByRole('button', { name: 'Salvar identidade visual' })).toBeEnabled();
   });
 
   it('remove a logo enviada (volta à padrão) e descarta alterações', async () => {

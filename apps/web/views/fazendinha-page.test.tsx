@@ -218,7 +218,9 @@ describe('FazendinhaPage', () => {
     expect(receipt).toHaveTextContent(/VALE\s*28\/09\/2026/);
     expect(receipt).toHaveTextContent(/LT PT RIO 11HS\s*#562229026/);
     expect(receipt).toHaveTextContent('FAZENDINHA GP');
-    expect(within(receipt).getByLabelText('Palpites')).toHaveTextContent(/04\s+05/);
+    expect(within(within(receipt).getByRole('list', { name: 'Palpites' })).getAllByRole('listitem').map(
+      (item) => item.textContent,
+    )).toEqual(['04', '05']);
     expect(receipt).toHaveTextContent('R$ 1,00 / CADA');
     expect(receipt).toHaveTextContent('TOTAL JOGO: R$ 2,00');
     expect(screen.getByRole('button', { name: 'Ocultar saldo' })).toHaveTextContent('8,00');

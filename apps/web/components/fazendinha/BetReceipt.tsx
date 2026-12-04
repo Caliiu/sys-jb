@@ -1,5 +1,7 @@
 'use client';
 
+import GuessPill from '../ui/GuessPill';
+
 import type { PublicFazendinhaBet } from '@sysjb/contracts';
 import { FileText } from 'lucide-react';
 import { formatBrl } from '@/lib/currency';
@@ -90,9 +92,9 @@ export default function BetReceipt({ bet, onNewBet }: BetReceiptProps) {
 
         <div className={`${row} space-y-3`}>
           <p className="font-bold">FAZENDINHA {MODE_CODE[bet.mode]}</p>
-          <p aria-label="Palpites" className="tabular-nums">
-            {numbers.join('  ')}
-          </p>
+          <ul aria-label="Palpites" className="flex flex-wrap justify-center gap-2">
+            {numbers.map((number, index) => <li key={index}><GuessPill value={number} /></li>)}
+          </ul>
           <p>› {formatBrl(bet.stakeCents)} / CADA</p>
         </div>
 

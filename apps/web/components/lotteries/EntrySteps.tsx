@@ -1,5 +1,7 @@
 'use client';
 
+import GuessPill from '../ui/GuessPill';
+
 import { type LotteryModality, type LotterySplit, formatGuess, randomLotteryGuess } from '@sysjb/contracts';
 import { ClipboardPaste, Dices } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
@@ -32,17 +34,11 @@ export function GuessChips({
   onRemove: (guess: string) => void;
 }) {
   return (
-    <ul aria-label="Meus palpites" className="flex flex-wrap gap-2">
+    <ul aria-label="Meus palpites" className="flex flex-wrap justify-center gap-2">
       {guesses.map((guess) => (
-        <li key={guess}>
-          <button
-            type="button"
-            onClick={() => onRemove(guess)}
-            aria-label={`Remover palpite ${formatGuess(modality, guess)}`}
-            className="rounded-lg bg-gray-100 px-3 py-1.5 text-[14px] font-bold text-gray-900 tabular-nums active:scale-95 transition-transform"
-          >
-            {formatGuess(modality, guess)}
-          </button>
+        <li key={guess} className="min-w-0">
+          <GuessPill value={formatGuess(modality, guess)}
+            remove={{ label: `Remover palpite ${formatGuess(modality, guess)}`, onClick: () => onRemove(guess) }} />
         </li>
       ))}
     </ul>

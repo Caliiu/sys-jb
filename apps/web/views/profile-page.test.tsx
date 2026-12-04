@@ -49,7 +49,7 @@ describe('Perfil: tela', () => {
     renderProfile();
     expect(screen.getByRole('heading', { level: 1, name: 'Perfil' })).toBeInTheDocument();
     expect(screen.getByText('Pessoa Sintética')).toBeInTheDocument();
-    expect(screen.getByText('100042')).toBeInTheDocument();
+    expect(screen.getByText('100042', { selector: 'strong' }).parentElement).toHaveTextContent('ID: 100042');
     expect(screen.getByRole('link', { name: 'Voltar ao início' })).toHaveAttribute('href', '/');
 
     expect(phoneField()).toHaveValue('(11) 9 1234 5678');

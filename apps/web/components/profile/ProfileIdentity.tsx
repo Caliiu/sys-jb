@@ -32,9 +32,8 @@ export default function ProfileIdentity({ name, displayId }: ProfileIdentityProp
       </div>
 
       <div className="flex shrink-0 items-center gap-2 text-white">
-        <p className="text-[17px] font-extrabold tabular-nums">
-          <span className="sr-only">ID </span>
-          {displayId}
+        <p className="text-[17px] tabular-nums">
+          ID: <strong>{displayId}</strong>
         </p>
         <button
           type="button"

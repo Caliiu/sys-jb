@@ -266,7 +266,7 @@ describe('Loterias', { timeout: 20_000 }, () => {
     renderScreen();
     expect(heading()).toBe('Nova aposta');
     expect(screen.getByText('Olá, Pessoa Sintética')).toBeInTheDocument();
-    expect(screen.getByText('100042')).toBeInTheDocument();
+    expect(screen.getByText('100042', { selector: 'strong' }).parentElement).toHaveTextContent('ID: 100042');
     expect(screen.getByRole('list', { name: 'Etapa 1 de 9' })).toBeInTheDocument();
     await click(/Lot\. Uruguaia/);
     expect(screen.getByRole('status')).toHaveTextContent('Lot. Uruguaia: disponível em breve.');

@@ -65,7 +65,8 @@ describe('RechargePage: valor e destino', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Recarga Pix' })).toBeInTheDocument();
     // Topo como no dashboard: nome e ID do jogador.
     expect(screen.getByText(`Olá, ${user.name}`)).toBeInTheDocument();
-    expect(screen.getByText(String(user.displayId))).toBeInTheDocument();
+    expect(screen.getByText(String(user.displayId), { selector: 'strong' }).parentElement)
+      .toHaveTextContent(`ID: ${user.displayId}`);
     expect(amount()).toHaveValue('R$ 0,00');
     expect(screen.getByText('Saldo atual:').parentElement).toHaveTextContent('Saldo atual: R$ 1.235,00');
     expect(screen.getByRole('img', { name: 'Etapa 1 de 2' })).toBeInTheDocument();

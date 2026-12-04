@@ -1,5 +1,7 @@
 'use client';
 
+import GuessPill from '../ui/GuessPill';
+
 import type { PlaceFazendinhaBetResponse } from '@sysjb/contracts';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -210,17 +212,11 @@ export default function PalpitesScreen({ ticket, sold, onPurchased, onSoldOut, o
 
         <h2 className="text-[14px] text-gray-600 mt-4">Seus palpites</h2>
         {selected.length > 0 && (
-          <ul aria-label="Seus palpites" className="flex flex-wrap gap-2 mt-2 max-h-24 overflow-y-auto">
+          <ul aria-label="Seus palpites" className="mt-2 flex max-h-24 flex-wrap justify-center gap-2 overflow-y-auto">
             {selected.map((value) => (
               <li key={value}>
-                <button
-                  type="button"
-                  onClick={() => toggle(value)}
-                  aria-label={`Remover ${describe(value)}`}
-                  className="min-w-10 h-10 rounded-md border border-brand-primary px-2 text-[15px] text-gray-800 tabular-nums active:scale-95 transition-transform"
-                >
-                  {palpiteLabel(mode.id, value)}
-                </button>
+                <GuessPill value={palpiteLabel(mode.id, value)}
+                  remove={{ label: `Remover ${describe(value)}`, onClick: () => toggle(value) }} />
               </li>
             ))}
           </ul>

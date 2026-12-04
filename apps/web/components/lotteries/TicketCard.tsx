@@ -1,5 +1,7 @@
 'use client';
 
+import GuessPill from '../ui/GuessPill';
+
 import { ChevronRight } from 'lucide-react';
 import { formatBrl, formatCents } from '@/lib/currency';
 import { formatBirthDate, formatShortCalendarDate } from '@/lib/datetime';
@@ -110,11 +112,9 @@ export default function TicketCard(props: TicketCardProps) {
           <div key={i} className={`${row} space-y-2`}>
             <p className="font-bold">{item.title}</p>
             {item.guesses.length > 0 && (
-              <ul className="flex flex-wrap gap-2 normal-case">
+              <ul className="flex flex-wrap justify-center gap-2 normal-case">
                 {item.guesses.map((guess, index) => (
-                  <li key={index} className="max-w-full break-words rounded-md bg-gray-100 px-2.5 py-1 font-bold tabular-nums">
-                    {guess}
-                  </li>
+                  <li key={index} className="min-w-0"><GuessPill value={guess} /></li>
                 ))}
               </ul>
             )}

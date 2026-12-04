@@ -1,5 +1,7 @@
 'use client';
 
+import GuessPill from '../ui/GuessPill';
+
 import {
   CAIXA_CLOSED_MESSAGES,
   CAIXA_GAME_INFO,
@@ -420,7 +422,9 @@ export default function CaixaFlow({ game, contest: initial, quotes, wallet, sell
                           onClick={() => changeCart(items.filter((_, i) => !indexes.includes(i)))}><Trash2 className="size-4" aria-hidden /></button>
                       </div>
                     </div>
-                    {indexes.map((i) => <p key={i} className="w-fit break-words rounded-md bg-slate-100 px-2 py-1 text-sm font-semibold">{items[i]!.numbers.join('-')}</p>)}
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {indexes.map((i) => <GuessPill key={i} value={items[i]!.numbers.join('-')} />)}
+                    </div>
                     <p className="text-sm font-semibold">{formatBrl(item.amountCents)} <span className="text-xs text-slate-500">/ CADA</span></p>
                     {item.quoteCents <= 0 && <p className="text-sm text-red-600">Quantidade indisponível. Edite ou remova esta aposta.</p>}
                   </li>
@@ -520,7 +524,9 @@ export default function CaixaFlow({ game, contest: initial, quotes, wallet, sell
                     <Trash2 className="w-4 h-4" aria-hidden />
                   </button>
                 </div>
-                <p className="mt-1 text-[14px] font-semibold tabular-nums text-gray-700">{item.numbers.join(' ')}</p>
+                <div className="mt-2 flex flex-wrap justify-center gap-2">
+                  {item.numbers.map((number) => <GuessPill key={number} value={number} />)}
+                </div>
                 <p className="mt-1 text-[13px] text-gray-500 tabular-nums">
                   {formatBrl(item.amountCents)} · Prêmio possível {formatBrl(caixaItemPrize(item))}
                 </p>

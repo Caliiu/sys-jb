@@ -52,7 +52,7 @@ export default function LotteryBar({
             <TenantLogo size={36} className="w-9 h-9 shrink-0" decorative />
             <div className="flex-1 min-w-0">
               <p className="text-white text-[13px] font-bold leading-tight truncate">Olá, {userName}</p>
-              <p className="text-white/75 text-[11px] leading-tight">{displayId}</p>
+              <p className="text-white/75 text-[11px] leading-tight">ID: <strong>{displayId}</strong></p>
             </div>
             <BalancePill wallet={wallet} />
             <MenuButton open={menuOpen} controlsId={SIDE_MENU_ID} onClick={() => setMenuOpen((v) => !v)} />

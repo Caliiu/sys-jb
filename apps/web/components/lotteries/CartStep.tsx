@@ -1,5 +1,7 @@
 'use client';
 
+import GuessPill from '../ui/GuessPill';
+
 import { LOTTERY_LIMITS, formatGuess } from '@sysjb/contracts';
 import { ArrowUpRight, CalendarDays, Info, Pencil, Plus, Ticket, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -119,11 +121,9 @@ export default function CartStep({
                   <Trash2 className="w-4 h-4 text-brand-primary" aria-hidden />
                 </button>
               </div>
-              <ul className="mt-2 flex flex-wrap gap-2">
+              <ul className="mt-2 flex flex-wrap justify-center gap-2">
                 {item.guesses.map((guess) => (
-                  <li key={guess} className="rounded-lg bg-gray-100 px-3 py-1 text-[14px] font-bold tabular-nums">
-                    {formatGuess(item.modality, guess)}
-                  </li>
+                  <li key={guess} className="min-w-0"><GuessPill value={formatGuess(item.modality, guess)} /></li>
                 ))}
               </ul>
               <p className="mt-2 text-[16px] font-bold text-gray-900 tabular-nums">
@@ -282,17 +282,13 @@ function EditItemSheet({
       <div className="mt-1">
         <GuessInput modality={item.modality} guesses={guesses} onChange={setGuesses} inputClassName="h-12 bg-gray-50" />
       </div>
-      <ul aria-label="Palpites da aposta" className="mt-1 flex flex-wrap gap-2">
+      <ul aria-label="Palpites da aposta" className="mt-1 flex flex-wrap justify-center gap-2">
         {guesses.map((guess) => (
           <li key={guess}>
-            <button
-              type="button"
-              onClick={() => setGuesses(guesses.filter((g) => g !== guess))}
-              aria-label={`Remover palpite ${formatGuess(item.modality, guess)}`}
-              className="rounded-lg bg-gray-100 px-3 py-1.5 text-[14px] font-bold tabular-nums"
-            >
-              {formatGuess(item.modality, guess)}
-            </button>
+            <GuessPill value={formatGuess(item.modality, guess)} remove={{
+              label: `Remover palpite ${formatGuess(item.modality, guess)}`,
+              onClick: () => setGuesses(guesses.filter((value) => value !== guess)),
+            }} />
           </li>
         ))}
       </ul>
